@@ -1,0 +1,78 @@
+{
+	"animations": [
+		{
+			"anim": "idle",
+			"name": "Senpai Idle",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "singUP",
+			"name": "SENPAI UP NOTE",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				5,
+				37
+			]
+		},
+		{
+			"anim": "singLEFT",
+			"name": "SENPAI LEFT NOTE",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				40,
+				0
+			]
+		},
+		{
+			"anim": "singRIGHT",
+			"name": "SENPAI RIGHT NOTE",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "singDOWN",
+			"name": "SENPAI DOWN NOTE",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				14,
+				0
+			]
+		}
+	],
+	"image": "characters/senpai",
+	"scale": 6,
+	"sing_duration": 4,
+	"healthicon": "senpai",
+	"position": [
+		150,
+		360
+	],
+	"camera_position": [
+		-250,
+		-330
+	],
+	"flip_x": false,
+	"no_antialiasing": true,
+	"healthbar_colors": [
+		255,
+		170,
+		111
+	]
+}

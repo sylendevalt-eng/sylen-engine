@@ -1,0 +1,122 @@
+{
+	"animations": [
+		{
+			"anim": "idle",
+			"name": "Pico Idle Dance",
+			"fps": 24,
+			"loop": true,
+			"indices": [],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "singUP",
+			"name": "pico Up note0",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-29,
+				27
+			]
+		},
+		{
+			"anim": "singDOWN",
+			"name": "Pico Down Note0",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				200,
+				-70
+			]
+		},
+		{
+			"anim": "singLEFT",
+			"name": "Pico Note Right0",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				65,
+				9
+			]
+		},
+		{
+			"anim": "singRIGHT",
+			"name": "Pico NOTE LEFT0",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-68,
+				-7
+			]
+		},
+		{
+			"anim": "singRIGHTmiss",
+			"name": "Pico NOTE LEFT miss",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-60,
+				41
+			]
+		},
+		{
+			"anim": "singLEFTmiss",
+			"name": "Pico Note Right Miss",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				62,
+				64
+			]
+		},
+		{
+			"anim": "singUPmiss",
+			"name": "pico Up note miss",
+			"fps": 24,
+			"loop": true,
+			"indices": [],
+			"offsets": [
+				-19,
+				67
+			]
+		},
+		{
+			"anim": "singDOWNmiss",
+			"name": "Pico Down Note MISS",
+			"fps": 24,
+			"loop": true,
+			"indices": [],
+			"offsets": [
+				210,
+				-28
+			]
+		}
+	],
+	"image": "characters/Pico_FNF_assetss",
+	"scale": 1,
+	"sing_duration": 4,
+	"healthicon": "pico",
+	"position": [
+		0,
+		300
+	],
+	"camera_position": [
+		0,
+		0
+	],
+	"flip_x": true,
+	"no_antialiasing": false,
+	"healthbar_colors": [
+		183,
+		216,
+		85
+	]
+}

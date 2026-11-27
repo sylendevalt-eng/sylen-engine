@@ -1,0 +1,98 @@
+{
+	"animations": [
+		{
+			"anim": "singUP",
+			"name": "spooky UP NOTE",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-20,
+				26
+			]
+		},
+		{
+			"anim": "singDOWN",
+			"name": "spooky DOWN note",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-50,
+				-130
+			]
+		},
+		{
+			"anim": "singLEFT",
+			"name": "note sing left",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				130,
+				-10
+			]
+		},
+		{
+			"anim": "singRIGHT",
+			"name": "spooky sing right",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-130,
+				-14
+			]
+		},
+		{
+			"anim": "danceLeft",
+			"name": "spooky dance idle",
+			"fps": 12,
+			"loop": false,
+			"indices": [
+				0,
+				2,
+				6
+			],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "danceRight",
+			"name": "spooky dance idle",
+			"fps": 12,
+			"loop": false,
+			"indices": [
+				8,
+				10,
+				12,
+				14
+			],
+			"offsets": [
+				0,
+				0
+			]
+		}
+	],
+	"image": "characters/spooky_kids_assets",
+	"scale": 1,
+	"sing_duration": 4,
+	"healthicon": "spooky",
+	"position": [
+		0,
+		200
+	],
+	"camera_position": [
+		0,
+		0
+	],
+	"flip_x": false,
+	"no_antialiasing": false,
+	"healthbar_colors": [
+		213,
+		126,
+		0
+	]
+}

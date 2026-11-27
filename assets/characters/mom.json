@@ -1,0 +1,78 @@
+{
+	"animations": [
+		{
+			"anim": "idle",
+			"name": "Mom Idle",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "singUP",
+			"name": "Mom Up Pose",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				14,
+				71
+			]
+		},
+		{
+			"anim": "singDOWN",
+			"name": "MOM DOWN POSE",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				20,
+				-160
+			]
+		},
+		{
+			"anim": "singLEFT",
+			"name": "Mom Left Pose",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				250,
+				-23
+			]
+		},
+		{
+			"anim": "singRIGHT",
+			"name": "Mom Pose Left",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				10,
+				-60
+			]
+		}
+	],
+	"image": "characters/Mom_Assets",
+	"scale": 1,
+	"sing_duration": 4,
+	"healthicon": "mom",
+	"position": [
+		0,
+		0
+	],
+	"camera_position": [
+		0,
+		100
+	],
+	"flip_x": false,
+	"no_antialiasing": false,
+	"healthbar_colors": [
+		216,
+		85,
+		142
+	]
+}

@@ -1,0 +1,122 @@
+{
+	"animations": [
+		{
+			"anim": "idle",
+			"name": "Parent Christmas Idle",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "singUP",
+			"name": "Parent Up Note Dad",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-47,
+				24
+			]
+		},
+		{
+			"anim": "singDOWN",
+			"name": "Parent Down Note Dad",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-31,
+				-29
+			]
+		},
+		{
+			"anim": "singLEFT",
+			"name": "Parent Left Note Dad",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-30,
+				16
+			]
+		},
+		{
+			"anim": "singRIGHT",
+			"name": "Parent Right Note Dad",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-1,
+				-23
+			]
+		},
+		{
+			"anim": "singUP-alt",
+			"name": "Parent Up Note Mom",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-47,
+				24
+			]
+		},
+		{
+			"anim": "singDOWN-alt",
+			"name": "Parent Down Note Mom",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-30,
+				-27
+			]
+		},
+		{
+			"anim": "singLEFT-alt",
+			"name": "Parent Left Note Mom",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-30,
+				15
+			]
+		},
+		{
+			"anim": "singRIGHT-alt",
+			"name": "Parent Right Note Mom",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-1,
+				-24
+			]
+		}
+	],
+	"image": "characters/mom_dad_christmas_assets",
+	"scale": 1,
+	"sing_duration": 4,
+	"healthicon": "parents",
+	"position": [
+		-500,
+		0
+	],
+	"camera_position": [
+		0,
+		0
+	],
+	"flip_x": false,
+	"no_antialiasing": false,
+	"healthbar_colors": [
+		176,
+		102,
+		207
+	]
+}

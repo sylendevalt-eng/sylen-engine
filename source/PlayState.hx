@@ -527,104 +527,77 @@ class PlayState extends MusicBeatState
 			add(stageCurtains);
 		}
 
-		var gfVersion:String = 'gf';
-
+		// Base positions of the three character slots (Psych Engine values).
+		// Characters add their own "position" from their character file on top.
+		var BF_X:Float = 770, BF_Y:Float = 100, GF_X:Float = 400, GF_Y:Float = 130, DAD_X:Float = 100, DAD_Y:Float = 100;
 		switch (curStage)
 		{
 			case 'limo':
-				gfVersion = 'gf-car';
-			case 'mall' | 'mallEvil':
-				gfVersion = 'gf-christmas';
-			case 'school':
-				gfVersion = 'gf-pixel';
-			case 'schoolEvil':
-				gfVersion = 'gf-pixel';
+				BF_X += 260;
+				BF_Y -= 220;
+				bfCamOffset = [-200, 0];
+			case 'mall':
+				BF_X += 200;
+				bfCamOffset = [0, -100];
+			case 'mallEvil':
+				BF_X += 320;
+				DAD_Y -= 80;
+			case 'school' | 'schoolEvil':
+				BF_X += 200;
+				BF_Y += 220;
+				GF_X += 180;
+				GF_Y += 300;
+				bfCamOffset = [-100, -100];
 		}
 
-		if (curStage == 'limo')
-			gfVersion = 'gf-car';
+		// Girlfriend: the chart's choice, otherwise the stage's usual one
+		var gfVersion:String = SONG.gfVersion;
+		if (gfVersion == null || gfVersion == '' || gfVersion == 'gf')
+		{
+			gfVersion = 'gf';
+			switch (curStage)
+			{
+				case 'limo':
+					gfVersion = 'gf-car';
+				case 'mall' | 'mallEvil':
+					gfVersion = 'gf-christmas';
+				case 'school' | 'schoolEvil':
+					gfVersion = 'gf-pixel';
+			}
+		}
 
-		gf = new Character(400, 130, gfVersion);
+		gf = new Character(0, 0, gfVersion);
+		startCharacterPos(gf, GF_X, GF_Y);
 		gf.scrollFactor.set(0.95, 0.95);
 
-		dad = new Character(100, 100, SONG.player2);
-
-		var camPos:FlxPoint = new FlxPoint(dad.getGraphicMidpoint().x, dad.getGraphicMidpoint().y);
-
-		switch (SONG.player2)
+		dad = new Character(0, 0, SONG.player2);
+		startCharacterPos(dad, DAD_X, DAD_Y);
+		if (dad.curCharacter.startsWith('gf'))
 		{
-			case 'gf':
-				dad.setPosition(gf.x, gf.y);
-				gf.visible = false;
-				if (isStoryMode)
-				{
-					camPos.x += 600;
-					tweenCamIn();
-				}
-
-			case "spooky":
-				dad.y += 200;
-			case "monster":
-				dad.y += 100;
-			case 'monster-christmas':
-				dad.y += 130;
-			case 'dad':
-				camPos.x += 400;
-			case 'pico':
-				camPos.x += 600;
-				dad.y += 300;
-			case 'parents-christmas':
-				dad.x -= 500;
-			case 'senpai':
-				dad.x += 150;
-				dad.y += 360;
-				camPos.set(dad.getGraphicMidpoint().x + 300, dad.getGraphicMidpoint().y);
-			case 'senpai-angry':
-				dad.x += 150;
-				dad.y += 360;
-				camPos.set(dad.getGraphicMidpoint().x + 300, dad.getGraphicMidpoint().y);
-			case 'spirit':
-				dad.x -= 150;
-				dad.y += 100;
-				camPos.set(dad.getGraphicMidpoint().x + 300, dad.getGraphicMidpoint().y);
+			// Girlfriend as the opponent (Tutorial): she takes her own spot
+			startCharacterPos(dad, GF_X, GF_Y);
+			gf.visible = false;
 		}
 
-		boyfriend = new Boyfriend(770, 450, SONG.player1);
-
-		// REPOSITIONING PER STAGE
-		switch (curStage)
+		var camPos:FlxPoint = new FlxPoint(gf.getGraphicMidpoint().x + gf.cameraPosition[0], gf.getGraphicMidpoint().y + gf.cameraPosition[1]);
+		if (dad.curCharacter.startsWith('gf') && isStoryMode)
 		{
-			case 'limo':
-				boyfriend.y -= 220;
-				boyfriend.x += 260;
+			camPos.x += 600;
+			tweenCamIn();
+		}
 
-				resetFastCar();
-				add(fastCar);
+		boyfriend = new Boyfriend(0, 0, SONG.player1);
+		startCharacterPos(boyfriend, BF_X, BF_Y);
 
-			case 'mall':
-				boyfriend.x += 200;
-
-			case 'mallEvil':
-				boyfriend.x += 320;
-				dad.y -= 80;
-			case 'school':
-				boyfriend.x += 200;
-				boyfriend.y += 220;
-				gf.x += 180;
-				gf.y += 300;
-			case 'schoolEvil':
-				// trailArea.scrollFactor.set();
-
-				var evilTrail = new FlxTrail(dad, null, 4, 24, 0.3, 0.069);
-				// evilTrail.changeValuesEnabled(false, false, false, false);
-				// evilTrail.changeGraphic()
-				add(evilTrail);
-				// evilTrail.scrollFactor.set(1.1, 1.1);
-
-				boyfriend.x += 200;
-				boyfriend.y += 220;
-				gf.x += 180;
-				gf.y += 300;
+		if (curStage == 'limo')
+		{
+			resetFastCar();
+			add(fastCar);
+		}
+		if (curStage == 'schoolEvil')
+		{
+			var evilTrail = new FlxTrail(dad, null, 4, 24, 0.3, 0.069);
+			add(evilTrail);
 		}
 
 		add(gf);
@@ -696,11 +669,11 @@ class PlayState extends MusicBeatState
 		scoreTxt.scrollFactor.set();
 		add(scoreTxt);
 
-		iconP1 = new HealthIcon(SONG.player1, true);
+		iconP1 = new HealthIcon(boyfriend.healthIcon, true);
 		iconP1.y = healthBar.y - (iconP1.height / 2);
 		add(iconP1);
 
-		iconP2 = new HealthIcon(SONG.player2, false);
+		iconP2 = new HealthIcon(dad.healthIcon, false);
 		iconP2.y = healthBar.y - (iconP2.height / 2);
 		add(iconP2);
 
@@ -1299,6 +1272,37 @@ class PlayState extends MusicBeatState
 	var startedCountdown:Bool = false;
 	var canPause:Bool = true;
 
+	/** Which character the camera is on: 0 = Boyfriend, 1 = opponent, -1 = not set yet. **/
+	var camTarget:Int = -1;
+	/** Extra camera offset when looking at Boyfriend on this stage. **/
+	var bfCamOffset:Array<Float> = [0, 0];
+	/** Extra camera offset when looking at the opponent on this stage. **/
+	var dadCamOffset:Array<Float> = [0, 0];
+
+	/** Put a character at a slot position plus the character's own offset. **/
+	function startCharacterPos(char:Character, x:Float, y:Float):Void
+	{
+		char.x = x + char.positionArray[0];
+		char.y = y + char.positionArray[1];
+	}
+
+	/** Point the camera at the opponent (true) or Boyfriend (false), like Psych Engine. **/
+	function moveCamera(opponent:Bool):Void
+	{
+		if (opponent)
+		{
+			camFollow.setPosition(dad.getMidpoint().x + 150, dad.getMidpoint().y - 100);
+			camFollow.x += dad.cameraPosition[0] + dadCamOffset[0];
+			camFollow.y += dad.cameraPosition[1] + dadCamOffset[1];
+		}
+		else
+		{
+			camFollow.setPosition(boyfriend.getMidpoint().x - 100, boyfriend.getMidpoint().y - 100);
+			camFollow.x -= boyfriend.cameraPosition[0] - bfCamOffset[0];
+			camFollow.y += boyfriend.cameraPosition[1] + bfCamOffset[1];
+		}
+	}
+
 	function returnToEditor():Void
 	{
 		if (FlxG.sound.music != null)
@@ -1418,10 +1422,10 @@ class PlayState extends MusicBeatState
 
 		if (FlxG.keys.justPressed.NINE)
 		{
-			if (iconP1.animation.curAnim.name == 'bf-old')
-				iconP1.animation.play(SONG.player1);
+			if (iconP1.char == 'bf-old')
+				iconP1.changeIcon(boyfriend.healthIcon);
 			else
-				iconP1.animation.play('bf-old');
+				iconP1.changeIcon('bf-old');
 		}
 
 		switch (curStage)
@@ -1553,54 +1557,20 @@ class PlayState extends MusicBeatState
 				// trace(PlayState.SONG.notes[curSectionIndex()].mustHitSection);
 			}
 
-			if (camFollow.x != dad.getMidpoint().x + 150 && !PlayState.SONG.notes[curSectionIndex()].mustHitSection)
+			var mustHit = PlayState.SONG.notes[curSectionIndex()].mustHitSection;
+			if (camTarget != (mustHit ? 0 : 1))
 			{
-				camFollow.setPosition(dad.getMidpoint().x + 150, dad.getMidpoint().y - 100);
-				// camFollow.setPosition(lucky.getMidpoint().x - 120, lucky.getMidpoint().y + 210);
-
-				switch (dad.curCharacter)
+				camTarget = mustHit ? 0 : 1;
+				moveCamera(!mustHit);
+				if (!mustHit)
 				{
-					case 'mom':
-						camFollow.y = dad.getMidpoint().y;
-					case 'senpai':
-						camFollow.y = dad.getMidpoint().y - 430;
-						camFollow.x = dad.getMidpoint().x - 100;
-					case 'senpai-angry':
-						camFollow.y = dad.getMidpoint().y - 430;
-						camFollow.x = dad.getMidpoint().x - 100;
+					if (dad.curCharacter == 'mom')
+						vocals.volume = 1;
+					if (SONG.song.toLowerCase() == 'tutorial')
+						tweenCamIn();
 				}
-
-				if (dad.curCharacter == 'mom')
-					vocals.volume = 1;
-
-				if (SONG.song.toLowerCase() == 'tutorial')
-				{
-					tweenCamIn();
-				}
-			}
-
-			if (PlayState.SONG.notes[curSectionIndex()].mustHitSection && camFollow.x != boyfriend.getMidpoint().x - 100)
-			{
-				camFollow.setPosition(boyfriend.getMidpoint().x - 100, boyfriend.getMidpoint().y - 100);
-
-				switch (curStage)
-				{
-					case 'limo':
-						camFollow.x = boyfriend.getMidpoint().x - 300;
-					case 'mall':
-						camFollow.y = boyfriend.getMidpoint().y - 200;
-					case 'school':
-						camFollow.x = boyfriend.getMidpoint().x - 200;
-						camFollow.y = boyfriend.getMidpoint().y - 200;
-					case 'schoolEvil':
-						camFollow.x = boyfriend.getMidpoint().x - 200;
-						camFollow.y = boyfriend.getMidpoint().y - 200;
-				}
-
-				if (SONG.song.toLowerCase() == 'tutorial')
-				{
+				else if (SONG.song.toLowerCase() == 'tutorial')
 					FlxTween.tween(FlxG.camera, {zoom: 1}, (Conductor.stepCrochet * 4 / 1000), {ease: FlxEase.elasticInOut});
-				}
 			}
 		}
 

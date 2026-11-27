@@ -1,0 +1,78 @@
+{
+	"animations": [
+		{
+			"anim": "idle",
+			"name": "monster idle",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "singUP",
+			"name": "monster up note",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-20,
+				50
+			]
+		},
+		{
+			"anim": "singDOWN",
+			"name": "monster down",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-30,
+				-40
+			]
+		},
+		{
+			"anim": "singLEFT",
+			"name": "Monster left note",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-30,
+				0
+			]
+		},
+		{
+			"anim": "singRIGHT",
+			"name": "Monster Right note",
+			"fps": 24,
+			"loop": false,
+			"indices": [],
+			"offsets": [
+				-51,
+				0
+			]
+		}
+	],
+	"image": "characters/Monster_Assets",
+	"scale": 1,
+	"sing_duration": 4,
+	"healthicon": "monster",
+	"position": [
+		0,
+		100
+	],
+	"camera_position": [
+		0,
+		0
+	],
+	"flip_x": false,
+	"no_antialiasing": false,
+	"healthbar_colors": [
+		245,
+		255,
+		111
+	]
+}
