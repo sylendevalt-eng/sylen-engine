@@ -243,6 +243,7 @@ class ChartEditorState extends MusicBeatState
 	var checkIssues:Array<CheckIssue> = [];
 	var helpOverlay:FlxSpriteGroup = null;
 	var autosaveTimer:Float = 0;
+	var savedSoundKeys:Array<Array<FlxKey>> = null;
 
 	public function new(?newSession:EditorSession)
 	{
@@ -444,6 +445,11 @@ class ChartEditorState extends MusicBeatState
 		UI.reset();
 		if (Main.fpsCounter != null)
 			Main.fpsCounter.visible = false;
+		// The game's 0 / - / + volume keys would fire while typing numbers
+		savedSoundKeys = [FlxG.sound.muteKeys, FlxG.sound.volumeDownKeys, FlxG.sound.volumeUpKeys];
+		FlxG.sound.muteKeys = [];
+		FlxG.sound.volumeDownKeys = [];
+		FlxG.sound.volumeUpKeys = [];
 		FlxG.mouse.visible = true;
 		if (FlxG.sound.music != null)
 			FlxG.sound.music.stop();
@@ -537,7 +543,7 @@ class ChartEditorState extends MusicBeatState
 		audio.applyVolumes();
 		waveInst = null;
 		waveVocals = [];
-		if (!EditorSettings.lowEnd || true)
+		if (true)
 		{
 			if (s.instPath != null)
 				waveInst = WaveformData.fromFile(s.instPath);
@@ -1007,6 +1013,9 @@ class ChartEditorState extends MusicBeatState
 	override function update(elapsed:Float)
 	{
 		UI.beginFrame();
+		// A text box that was focused at the start of the frame owns this frame's keys
+		// (so Enter that confirms a value doesn't also start a playtest).
+		var wasTyping = UI.typing;
 		super.update(elapsed);
 
 		updatePlayback(elapsed);
@@ -1018,7 +1027,7 @@ class ChartEditorState extends MusicBeatState
 		}
 		else
 		{
-			if (UI.popup == null && !UI.typing)
+			if (UI.popup == null && !UI.typing && !wasTyping)
 				handleKeys(elapsed);
 			handleMouse(elapsed);
 			handleAutosave(elapsed);
@@ -2091,9 +2100,11 @@ class ChartEditorState extends MusicBeatState
 			return;
 		var e = history.begin("Starting BPM");
 		var beats = keepOnBeats.checked ? notesToBeats(e) : null;
+		var headBeat = chart.timeToBeat(songTime);
 		e.modifyMeta();
 		chart.meta.bpm = v;
 		chart.rebuildTiming();
+		songTime = Math.max(0, chart.beatToTime(headBeat));
 		if (beats != null)
 			notesFromBeats(beats);
 		history.commit(e);
@@ -2138,9 +2149,13 @@ class ChartEditorState extends MusicBeatState
 		chart.ensureSectionsUntil(chart.sectionStartTime(i + 1) + 1);
 		var e = history.begin(label);
 		var beats = (timing || label == "Section length") && keepOnBeats.checked ? notesToBeats(e) : null;
+		var headBeat = chart.timeToBeat(songTime);
 		e.modifySections();
 		f(chart.sections[i]);
 		chart.rebuildTiming();
+		songTime = Math.max(0, chart.beatToTime(headBeat));
+		if (audio.hasInst())
+			chart.ensureSectionsUntil(audio.length);
 		if (beats != null)
 			notesFromBeats(beats);
 		history.commit(e);
@@ -3617,6 +3632,12 @@ class ChartEditorState extends MusicBeatState
 		EditorSettings.flush();
 		if (Main.fpsCounter != null)
 			Main.fpsCounter.visible = true;
+		if (savedSoundKeys != null)
+		{
+			FlxG.sound.muteKeys = savedSoundKeys[0];
+			FlxG.sound.volumeDownKeys = savedSoundKeys[1];
+			FlxG.sound.volumeUpKeys = savedSoundKeys[2];
+		}
 		super.destroy();
 	}
 }
