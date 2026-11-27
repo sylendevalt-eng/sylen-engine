@@ -83,10 +83,19 @@ class TitleState extends MusicBeatState
 				StoryMenuState.weekUnlocked[0] = true;
 		}
 
+		#if sys
+		// Developer shortcut: start the game with CLAUDE_EDITOR=<song> to open the chart editor directly.
+		var editSong = Sys.getEnv("CLAUDE_EDITOR");
+		if (editSong != null && editSong != "")
+		{
+			FlxG.switchState(editors.chart.ChartEditorState.openSong(editSong));
+			return;
+		}
+		#end
 		#if FREEPLAY
 		FlxG.switchState(new FreeplayState());
 		#elseif CHARTING
-		FlxG.switchState(new ChartingState());
+		FlxG.switchState(new editors.chart.ChartEditorState());
 		#else
 		new FlxTimer().start(1, function(tmr:FlxTimer)
 		{
@@ -274,7 +283,7 @@ class TitleState extends MusicBeatState
 
 				var version:String = "v" + Application.current.meta.get('version');
 
-				if (version.trim() != NGio.GAME_VER_NUMS && !OutdatedSubState.leftState)
+				if (NGio.GAME_VER_NUMS != "" && version.trim() != NGio.GAME_VER_NUMS && !OutdatedSubState.leftState)
 				{
 					trace('OLD VERSION!');
 					FlxG.switchState(new OutdatedSubState());

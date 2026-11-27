@@ -1,8 +1,8 @@
 package;
 
 import Section.SwagSection;
-import haxe.Json;
-import haxe.format.JsonParser;
+import chart.ChartData;
+import chart.ChartIO;
 import lime.utils.Assets;
 
 using StringTools;
@@ -11,25 +11,34 @@ typedef SwagSong =
 {
 	var song:String;
 	var notes:Array<SwagSection>;
-	var bpm:Int;
+	var bpm:Float;
 	var needsVoices:Bool;
 	var speed:Float;
-
 	var player1:String;
 	var player2:String;
 	var validScore:Bool;
+	@:optional var gfVersion:String;
+	@:optional var stage:String;
+	@:optional var offset:Float;
 }
 
 class Song
 {
 	public var song:String;
 	public var notes:Array<SwagSection>;
-	public var bpm:Int;
+	public var bpm:Float;
 	public var needsVoices:Bool = true;
 	public var speed:Float = 1;
 
 	public var player1:String = 'bf';
 	public var player2:String = 'dad';
+
+	/**
+		The chart most recently loaded through `loadFromJson`, in Claude Engine's
+		own model (absolute lanes, note types, events). The game still plays from
+		the returned SwagSong; this is kept for newer systems (editor, events).
+	**/
+	public static var lastChart:Chart;
 
 	public function new(song, notes, bpm)
 	{
@@ -38,39 +47,56 @@ class Song
 		this.bpm = bpm;
 	}
 
+	/** Path of a song's chart inside the game folder, e.g. assets/data/bopeebo/bopeebo-hard.json **/
+	public static function chartPath(jsonInput:String, folder:String):String
+		return 'assets/data/' + folder.toLowerCase() + '/' + jsonInput.toLowerCase() + '.json';
+
 	public static function loadFromJson(jsonInput:String, ?folder:String):SwagSong
 	{
-		var rawJson = Assets.getText('assets/data/' + folder.toLowerCase() + '/' + jsonInput.toLowerCase() + '.json').trim();
-
-		while (!rawJson.endsWith("}"))
+		if (folder == null)
+			folder = jsonInput;
+		var path = chartPath(jsonInput, folder);
+		var raw = readText(path);
+		if (raw == null)
+			throw 'Chart not found: $path';
+		var chart = ChartIO.parse(raw, path);
+		// Psych-style events.json shared by all difficulties
+		var eventsRaw = readText('assets/data/' + folder.toLowerCase() + '/events.json');
+		if (eventsRaw != null)
 		{
-			rawJson = rawJson.substr(0, rawJson.length - 1);
-			// LOL GOING THROUGH THE BULLSHIT TO CLEAN IDK WHATS STRANGE
-		}
-
-		// FIX THE CASTING ON WINDOWS/NATIVE
-		// Windows???
-		// trace(songData);
-
-		// trace('LOADED FROM JSON: ' + songData.notes);
-		/* 
-			for (i in 0...songData.notes.length)
+			try
 			{
-				trace('LOADED FROM JSON: ' + songData.notes[i].sectionNotes);
-				// songData.notes[i].sectionNotes = songData.notes[i].sectionNotes
+				ChartIO.mergeEventsFile(chart, eventsRaw);
 			}
-
-				daNotes = songData.notes;
-				daSong = songData.song;
-				daBpm = songData.bpm; */
-
-		return parseJSONshit(rawJson);
+			catch (e:Dynamic)
+			{
+				trace('Could not read events.json: $e');
+			}
+		}
+		lastChart = chart;
+		return ChartIO.toSwagSong(chart);
 	}
 
+	/** Kept for compatibility with older code: parse chart text into a SwagSong. **/
 	public static function parseJSONshit(rawJson:String):SwagSong
 	{
-		var swagShit:SwagSong = cast Json.parse(rawJson).song;
-		swagShit.validScore = true;
-		return swagShit;
+		var chart = ChartIO.parse(rawJson);
+		lastChart = chart;
+		return ChartIO.toSwagSong(chart);
+	}
+
+	/**
+		Read a text file. On desktop the file on disk wins, so charts saved by the
+		editor (or edited by hand) are picked up without rebuilding the game.
+	**/
+	public static function readText(path:String):String
+	{
+		#if sys
+		if (sys.FileSystem.exists(path))
+			return sys.io.File.getContent(path);
+		#end
+		if (Assets.exists(path))
+			return Assets.getText(path);
+		return null;
 	}
 }

@@ -183,6 +183,9 @@ class NGio
 
 	inline static public function logEvent(event:String)
 	{
+		// No Newgrounds connection (e.g. no API key): nothing to log.
+		if (NG.core == null)
+			return;
 		NG.core.calls.event.logEvent(event).send();
 		trace('should have logged: ' + event);
 	}

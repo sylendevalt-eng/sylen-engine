@@ -84,6 +84,15 @@ class PlayState extends MusicBeatState
 	private var generatedMusic:Bool = false;
 	private var startingSong:Bool = false;
 
+	// ---- Claude Engine: chart editor playtests, events, note types ----
+	/** True while playing a test started from the chart editor. **/
+	var editorTest:Bool = false;
+	var testStart:Float = 0;
+	var extraVocals:Array<FlxSound> = [];
+	var songEvents:Array<chart.ChartData.ChartEvent> = [];
+	var camForced:Bool = false;
+	var baseScrollSpeed:Float = 1;
+
 	private var iconP1:HealthIcon;
 	private var iconP2:HealthIcon;
 	private var camHUD:FlxCamera;
@@ -124,6 +133,15 @@ class PlayState extends MusicBeatState
 
 	override public function create()
 	{
+		var t = editors.chart.ChartEditorState.test;
+		editorTest = t != null;
+		testStart = editorTest && t.quick ? t.startTime : 0;
+		songEvents = [];
+		if (Song.lastChart != null)
+			for (e in Song.lastChart.events)
+				songEvents.push(e);
+		songEvents.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+		baseScrollSpeed = SONG.speed;
 		// var gameCam:FlxCamera = FlxG.camera;
 		camGame = new FlxCamera();
 		camHUD = new FlxCamera();
@@ -853,7 +871,7 @@ class PlayState extends MusicBeatState
 
 		talking = false;
 		startedCountdown = true;
-		Conductor.songPosition = 0;
+		Conductor.songPosition = testStart;
 		Conductor.songPosition -= Conductor.crochet * 5;
 
 		var swagCounter:Int = 0;
@@ -968,8 +986,19 @@ class PlayState extends MusicBeatState
 		lastReportedPlayheadPosition = 0;
 
 		if (!paused)
-			FlxG.sound.playMusic("assets/music/" + SONG.song + "_Inst" + TitleState.soundExt, 1, false);
+		{
+			if (editorTest)
+				FlxG.sound.playMusic(editors.chart.EditorAudio.loadSound(editors.chart.ChartEditorState.test.instPath), 1, false);
+			else
+				FlxG.sound.playMusic("assets/music/" + SONG.song + "_Inst" + TitleState.soundExt, 1, false);
+		}
 		FlxG.sound.music.onComplete = endSong;
+		if (testStart > 0)
+		{
+			FlxG.sound.music.time = testStart;
+			vocals.time = testStart;
+			Conductor.songPosition = testStart;
+		}
 		vocals.play();
 	}
 
@@ -984,7 +1013,22 @@ class PlayState extends MusicBeatState
 
 		curSong = songData.song;
 
-		if (SONG.needsVoices)
+		if (editorTest)
+		{
+			var tv = editors.chart.ChartEditorState.test.vocals;
+			vocals = new FlxSound();
+			if (SONG.needsVoices && tv.length > 0)
+			{
+				vocals.loadEmbedded(editors.chart.EditorAudio.loadSound(tv[0].path));
+				for (i in 1...tv.length)
+				{
+					var ex = new FlxSound().loadEmbedded(editors.chart.EditorAudio.loadSound(tv[i].path));
+					FlxG.sound.list.add(ex);
+					extraVocals.push(ex);
+				}
+			}
+		}
+		else if (SONG.needsVoices)
 			vocals = new FlxSound().loadEmbedded("assets/music/" + curSong + "_Voices" + TitleState.soundExt);
 		else
 			vocals = new FlxSound();
@@ -1010,6 +1054,9 @@ class PlayState extends MusicBeatState
 			{
 				var daStrumTime:Float = songNotes[0];
 				var daNoteData:Int = Std.int(songNotes[1] % 4);
+				if (daStrumTime < testStart - 1)
+					continue;
+				var daType:String = songNotes.length > 3 && songNotes[3] != null ? Std.string(songNotes[3]) : "";
 
 				var gottaHitNote:Bool = section.mustHitSection;
 
@@ -1026,6 +1073,9 @@ class PlayState extends MusicBeatState
 
 				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote);
 				swagNote.sustainLength = songNotes[2];
+				swagNote.noteType = daType;
+				if (daType == "Hurt Note")
+					swagNote.color = 0xFF5A1A22;
 				swagNote.scrollFactor.set(0, 0);
 
 				var susLength:Float = swagNote.sustainLength;
@@ -1039,6 +1089,9 @@ class PlayState extends MusicBeatState
 
 					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true);
 					sustainNote.scrollFactor.set();
+					sustainNote.noteType = daType;
+					if (daType == "Hurt Note")
+						sustainNote.color = 0xFF5A1A22;
 					unspawnNotes.push(sustainNote);
 
 					sustainNote.mustPress = gottaHitNote;
@@ -1220,6 +1273,8 @@ class PlayState extends MusicBeatState
 
 	function resyncVocals():Void
 	{
+		if (FlxG.sound.music == null)
+			return;
 		vocals.pause();
 
 		FlxG.sound.music.play();
@@ -1231,6 +1286,118 @@ class PlayState extends MusicBeatState
 	private var paused:Bool = false;
 	var startedCountdown:Bool = false;
 	var canPause:Bool = true;
+
+	function returnToEditor():Void
+	{
+		if (FlxG.sound.music != null)
+			FlxG.sound.music.stop();
+		if (vocals != null)
+			vocals.stop();
+		for (ex in extraVocals)
+			ex.stop();
+		var diffs = ["easy", "normal", "hard"];
+		if (editorTest && editors.chart.ChartEditorState.session != null)
+		{
+			editors.chart.ChartEditorState.test = null;
+			FlxG.switchState(new editors.chart.ChartEditorState());
+		}
+		else
+			FlxG.switchState(editors.chart.ChartEditorState.openSong(SONG.song, diffs[storyDifficulty], Math.max(0, Conductor.songPosition)));
+	}
+
+	/** Run chart events (Psych 1.0 names) whose time has come. Events Claude Engine doesn't know are skipped. **/
+	function processEvents():Void
+	{
+		while (songEvents.length > 0 && songEvents[0].time <= Conductor.songPosition)
+		{
+			var e = songEvents.shift();
+			if (e.time < testStart - 1)
+				continue;
+			try
+			{
+				runEvent(e.name, e.value1, e.value2);
+			}
+			catch (err:Dynamic)
+			{
+				trace('Event "${e.name}" failed: $err');
+			}
+		}
+	}
+
+	function eventTarget(v:String, ?fallback:Character):Character
+	{
+		switch (v.trim().toLowerCase())
+		{
+			case "bf" | "boyfriend" | "0":
+				return boyfriend;
+			case "gf" | "girlfriend" | "2":
+				return gf;
+			case "dad" | "opponent" | "1":
+				return dad;
+		}
+		return fallback != null ? fallback : dad;
+	}
+
+	function runEvent(name:String, v1:String, v2:String):Void
+	{
+		var f1 = Std.parseFloat(v1), f2 = Std.parseFloat(v2);
+		switch (name)
+		{
+			case "Hey!":
+				var who = v1.trim().toLowerCase();
+				if (who != "gf" && who != "girlfriend" && who != "1")
+					boyfriend.playAnim('hey', true);
+				if (who != "bf" && who != "boyfriend" && who != "0")
+					gf.playAnim('cheer', true);
+			case "Set GF Speed":
+				var sp = Std.parseInt(v1);
+				gfSpeed = (sp == null || sp < 1) ? 1 : sp;
+			case "Add Camera Zoom":
+				if (FlxG.camera.zoom < 1.35)
+				{
+					FlxG.camera.zoom += Math.isNaN(f1) ? 0.015 : f1;
+					camHUD.zoom += Math.isNaN(f2) ? 0.03 : f2;
+				}
+			case "Play Animation":
+				var ch = eventTarget(v2, dad);
+				if (ch.animation.getByName(v1) != null)
+					ch.playAnim(v1, true);
+			case "Camera Follow Pos":
+				if (Math.isNaN(f1) && Math.isNaN(f2))
+					camForced = false;
+				else
+				{
+					camForced = true;
+					camFollow.setPosition(Math.isNaN(f1) ? 0 : f1, Math.isNaN(f2) ? 0 : f2);
+				}
+			case "Screen Shake":
+				for (pair in [{v: v1, cam: FlxG.camera}, {v: v2, cam: camHUD}])
+				{
+					var parts = pair.v.split(",");
+					var dur = Std.parseFloat(parts[0]);
+					var amt = parts.length > 1 ? Std.parseFloat(parts[1]) : Math.NaN;
+					if (!Math.isNaN(dur) && !Math.isNaN(amt) && dur > 0 && amt != 0)
+						pair.cam.shake(amt, dur);
+				}
+			case "Change Scroll Speed":
+				var mult = Math.isNaN(f1) ? 1 : f1;
+				var target = baseScrollSpeed * mult;
+				if (Math.isNaN(f2) || f2 <= 0)
+					SONG.speed = target;
+				else
+					FlxTween.num(SONG.speed, target, f2, {ease: FlxEase.linear}, function(v) SONG.speed = v);
+			case "Play Sound":
+				var path = 'assets/sounds/' + v1.trim() + TitleState.soundExt;
+				if (openfl.utils.Assets.exists(path))
+					FlxG.sound.play(path, Math.isNaN(f2) ? 1 : f2);
+			default:
+				// Unknown here; kept in the chart for Psych Engine.
+		}
+	}
+
+	/** Section playing right now. Time-based, so charts with sections of any length work. **/
+	function curSectionIndex():Int
+		return Conductor.sectionIndexAt(SONG, Conductor.songPosition);
 
 	override public function update(elapsed:Float)
 	{
@@ -1264,7 +1431,28 @@ class PlayState extends MusicBeatState
 
 		super.update(elapsed);
 
+		processEvents();
+		for (ex in extraVocals)
+		{
+			ex.volume = vocals.volume;
+			if (vocals.playing && !ex.playing)
+			{
+				ex.time = vocals.time;
+				ex.play();
+			}
+			else if (!vocals.playing && ex.playing)
+				ex.pause();
+			else if (vocals.playing && Math.abs(ex.time - vocals.time) > 30)
+				ex.time = vocals.time;
+		}
+
 		scoreTxt.text = "Score:" + songScore;
+
+		if (editorTest && FlxG.keys.justPressed.ESCAPE)
+		{
+			returnToEditor();
+			return;
+		}
 
 		if (FlxG.keys.justPressed.ENTER && startedCountdown && canPause)
 		{
@@ -1277,7 +1465,7 @@ class PlayState extends MusicBeatState
 
 		if (FlxG.keys.justPressed.SEVEN)
 		{
-			FlxG.switchState(new ChartingState());
+			returnToEditor();
 		}
 
 		// FlxG.watch.addQuick('VOL', vocals.amplitudeLeft);
@@ -1320,7 +1508,7 @@ class PlayState extends MusicBeatState
 			if (startedCountdown)
 			{
 				Conductor.songPosition += FlxG.elapsed * 1000;
-				if (Conductor.songPosition >= 0)
+				if (Conductor.songPosition >= testStart)
 					startSong();
 			}
 		}
@@ -1347,14 +1535,14 @@ class PlayState extends MusicBeatState
 			// Conductor.lastSongPos = FlxG.sound.music.time;
 		}
 
-		if (generatedMusic && PlayState.SONG.notes[Std.int(curStep / 16)] != null)
+		if (generatedMusic && !camForced && PlayState.SONG.notes[curSectionIndex()] != null)
 		{
 			if (curBeat % 4 == 0)
 			{
-				// trace(PlayState.SONG.notes[Std.int(curStep / 16)].mustHitSection);
+				// trace(PlayState.SONG.notes[curSectionIndex()].mustHitSection);
 			}
 
-			if (camFollow.x != dad.getMidpoint().x + 150 && !PlayState.SONG.notes[Std.int(curStep / 16)].mustHitSection)
+			if (camFollow.x != dad.getMidpoint().x + 150 && !PlayState.SONG.notes[curSectionIndex()].mustHitSection)
 			{
 				camFollow.setPosition(dad.getMidpoint().x + 150, dad.getMidpoint().y - 100);
 				// camFollow.setPosition(lucky.getMidpoint().x - 120, lucky.getMidpoint().y + 210);
@@ -1380,7 +1568,7 @@ class PlayState extends MusicBeatState
 				}
 			}
 
-			if (PlayState.SONG.notes[Std.int(curStep / 16)].mustHitSection && camFollow.x != boyfriend.getMidpoint().x - 100)
+			if (PlayState.SONG.notes[curSectionIndex()].mustHitSection && camFollow.x != boyfriend.getMidpoint().x - 100)
 			{
 				camFollow.setPosition(boyfriend.getMidpoint().x - 100, boyfriend.getMidpoint().y - 100);
 
@@ -1459,6 +1647,9 @@ class PlayState extends MusicBeatState
 			trace("User is cheating!");
 		}
 
+		if (editorTest && health <= 0)
+			health = 0.001; // playtests never end in a game over
+
 		if (health <= 0)
 		{
 			boyfriend.stunned = true;
@@ -1530,25 +1721,34 @@ class PlayState extends MusicBeatState
 
 					var altAnim:String = "";
 
-					if (SONG.notes[Math.floor(curStep / 16)] != null)
+					if (SONG.notes[curSectionIndex()] != null)
 					{
-						if (SONG.notes[Math.floor(curStep / 16)].altAnim)
+						if (SONG.notes[curSectionIndex()].altAnim)
 							altAnim = '-alt';
 					}
 
-					switch (Math.abs(daNote.noteData))
+					if (daNote.noteType == "Alt Animation")
+						altAnim = '-alt';
+					var singer:Character = dad;
+					var sec = SONG.notes[curSectionIndex()];
+					if (daNote.noteType == "GF Sing" || (sec != null && sec.gfSection))
+						singer = gf;
+					var singDirs = ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
+					if (daNote.noteType == "Hurt Note")
 					{
-						case 0:
-							dad.playAnim('singLEFT' + altAnim, true);
-						case 1:
-							dad.playAnim('singDOWN' + altAnim, true);
-						case 2:
-							dad.playAnim('singUP' + altAnim, true);
-						case 3:
-							dad.playAnim('singRIGHT' + altAnim, true);
+						// The opponent never hits hurt notes.
+					}
+					else if (daNote.noteType == "Hey!")
+						singer.playAnim(singer == gf ? 'cheer' : 'hey', true);
+					else if (daNote.noteType != "No Animation")
+					{
+						var anim = singDirs[Std.int(Math.abs(daNote.noteData)) % 4];
+						if (singer.animation.getByName(anim + altAnim) != null)
+							anim += altAnim;
+						singer.playAnim(anim, true);
 					}
 
-					dad.holdTimer = 0;
+					singer.holdTimer = 0;
 
 					if (SONG.needsVoices)
 						vocals.volume = 1;
@@ -1571,10 +1771,12 @@ class PlayState extends MusicBeatState
 					}
 					else
 					{
-						if (daNote.tooLate || !daNote.wasGoodHit)
+						if ((daNote.tooLate || !daNote.wasGoodHit) && daNote.noteType != "Hurt Note")
 						{
 							health -= 0.0475;
 							vocals.volume = 0;
+							if (editorTest && daNote.mustPress && !daNote.isSustainNote)
+								chart.PlaytestResults.record(daNote.strumTime, 0, daNote.noteData, Math.NaN);
 						}
 
 						daNote.active = false;
@@ -1599,6 +1801,11 @@ class PlayState extends MusicBeatState
 
 	function endSong():Void
 	{
+		if (editorTest)
+		{
+			returnToEditor();
+			return;
+		}
 		canPause = false;
 		FlxG.sound.music.volume = 0;
 		vocals.volume = 0;
@@ -2095,8 +2302,26 @@ class PlayState extends MusicBeatState
 
 	function goodNoteHit(note:Note):Void
 	{
+		if (!note.wasGoodHit && note.noteType == "Hurt Note")
+		{
+			// Hurt notes damage you when hit
+			note.wasGoodHit = true;
+			health -= 0.3;
+			combo = 0;
+			FlxG.sound.play('assets/sounds/missnote' + FlxG.random.int(1, 3) + TitleState.soundExt, FlxG.random.float(0.1, 0.2));
+			var missDirs = ['singLEFTmiss', 'singDOWNmiss', 'singUPmiss', 'singRIGHTmiss'];
+			boyfriend.playAnim(missDirs[note.noteData % 4], true);
+			if (editorTest && !note.isSustainNote)
+				chart.PlaytestResults.record(note.strumTime, 0, note.noteData, Math.NaN);
+			note.kill();
+			notes.remove(note, true);
+			note.destroy();
+			return;
+		}
 		if (!note.wasGoodHit)
 		{
+			if (editorTest && !note.isSustainNote)
+				chart.PlaytestResults.record(note.strumTime, 0, note.noteData, note.strumTime - Conductor.songPosition);
 			if (!note.isSustainNote)
 			{
 				popUpScore(note.strumTime);
@@ -2108,17 +2333,22 @@ class PlayState extends MusicBeatState
 			else
 				health += 0.004;
 
-			switch (note.noteData)
-			{
-				case 0:
-					boyfriend.playAnim('singLEFT', true);
-				case 1:
-					boyfriend.playAnim('singDOWN', true);
-				case 2:
-					boyfriend.playAnim('singUP', true);
-				case 3:
-					boyfriend.playAnim('singRIGHT', true);
-			}
+			if (note.noteType == "Hey!")
+				boyfriend.playAnim('hey', true);
+			else if (note.noteType == "GF Sing")
+				gf.playAnim(['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'][note.noteData % 4], true);
+			else if (note.noteType != "No Animation")
+				switch (note.noteData)
+				{
+					case 0:
+						boyfriend.playAnim('singLEFT', true);
+					case 1:
+						boyfriend.playAnim('singDOWN', true);
+					case 2:
+						boyfriend.playAnim('singUP', true);
+					case 3:
+						boyfriend.playAnim('singRIGHT', true);
+				}
 
 			playerStrums.forEach(function(spr:FlxSprite)
 			{
@@ -2231,7 +2461,7 @@ class PlayState extends MusicBeatState
 	override function stepHit()
 	{
 		super.stepHit();
-		if (SONG.needsVoices)
+		if (SONG.needsVoices && !startingSong && FlxG.sound.music != null)
 		{
 			if (vocals.time > Conductor.songPosition + 20 || vocals.time < Conductor.songPosition - 20)
 			{
@@ -2257,21 +2487,21 @@ class PlayState extends MusicBeatState
 			notes.sort(FlxSort.byY, FlxSort.DESCENDING);
 		}
 
-		if (SONG.notes[Math.floor(curStep / 16)] != null)
+		if (SONG.notes[curSectionIndex()] != null)
 		{
-			if (SONG.notes[Math.floor(curStep / 16)].changeBPM)
+			if (SONG.notes[curSectionIndex()].changeBPM)
 			{
-				Conductor.changeBPM(SONG.notes[Math.floor(curStep / 16)].bpm);
+				Conductor.changeBPM(SONG.notes[curSectionIndex()].bpm);
 				FlxG.log.add('CHANGED BPM!');
 			}
 			// else
 			// Conductor.changeBPM(SONG.bpm);
 
 			// Dad doesnt interupt his own notes
-			if (SONG.notes[Math.floor(curStep / 16)].mustHitSection)
+			if (SONG.notes[curSectionIndex()].mustHitSection)
 				dad.dance();
 		}
-		// FlxG.log.add('change bpm' + SONG.notes[Std.int(curStep / 16)].changeBPM);
+		// FlxG.log.add('change bpm' + SONG.notes[curSectionIndex()].changeBPM);
 		wiggleShit.update(Conductor.crochet);
 
 		// HARDCODING FOR MILF ZOOMS!

@@ -6,9 +6,12 @@ typedef SwagSection =
 	var lengthInSteps:Int;
 	var typeOfSection:Int;
 	var mustHitSection:Bool;
-	var bpm:Int;
+	var bpm:Float;
 	var changeBPM:Bool;
 	var altAnim:Bool;
+	/** Exact length in beats (may be fractional). `lengthInSteps` is this x4, rounded. **/
+	@:optional var sectionBeats:Float;
+	@:optional var gfSection:Bool;
 }
 
 class Section
