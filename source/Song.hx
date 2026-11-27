@@ -49,7 +49,7 @@ class Song
 
 	/** Path of a song's chart inside the game folder, e.g. assets/data/bopeebo/bopeebo-hard.json **/
 	public static function chartPath(jsonInput:String, folder:String):String
-		return 'assets/data/' + folder.toLowerCase() + '/' + jsonInput.toLowerCase() + '.json';
+		return Paths.pathOf('data/' + Paths.formatSong(folder) + '/' + jsonInput.toLowerCase() + '.json');
 
 	public static function loadFromJson(jsonInput:String, ?folder:String):SwagSong
 	{
@@ -61,7 +61,7 @@ class Song
 			throw 'Chart not found: $path';
 		var chart = ChartIO.parse(raw, path);
 		// Psych-style events.json shared by all difficulties
-		var eventsRaw = readText('assets/data/' + folder.toLowerCase() + '/events.json');
+		var eventsRaw = Paths.getText('data/' + Paths.formatSong(folder) + '/events.json');
 		if (eventsRaw != null)
 		{
 			try

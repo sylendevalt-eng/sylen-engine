@@ -11,7 +11,14 @@ class CoolUtil
 
 	public static function coolTextFile(path:String):Array<String>
 	{
-		var daList:Array<String> = Assets.getText(path).trim().split('\n');
+		// path can be a key ("data/x.txt") or a full "assets/..." path; mods can replace it
+		var raw = Paths.getText(path);
+		if (raw == null)
+		{
+			trace('Missing text file: ' + path);
+			return [];
+		}
+		var daList:Array<String> = raw.trim().split('\n');
 
 		for (i in 0...daList.length)
 		{

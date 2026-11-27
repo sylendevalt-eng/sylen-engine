@@ -29,7 +29,7 @@ class CreditsState extends MusicBeatState
 
 	override function create()
 	{
-		var bg = new FlxSprite().loadGraphic('assets/images/menuDesat.png');
+		var bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.color = 0xFF9271FD;
 		bg.setGraphicSize(Std.int(bg.width * 1.1));
 		bg.updateHitbox();
@@ -62,7 +62,7 @@ class CreditsState extends MusicBeatState
 	function change(d:Int):Void
 	{
 		if (d != 0)
-			FlxG.sound.play('assets/sounds/scrollMenu' + TitleState.soundExt, 0.4);
+			FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 		// Skip title rows
 		do
 		{
@@ -88,7 +88,7 @@ class CreditsState extends MusicBeatState
 			change(1);
 		if (controls.BACK)
 		{
-			FlxG.sound.play('assets/sounds/cancelMenu' + TitleState.soundExt);
+			FlxG.sound.play(Paths.sound('cancelMenu'));
 			FlxG.switchState(new MainMenuState());
 		}
 	}

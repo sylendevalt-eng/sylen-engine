@@ -259,7 +259,7 @@ class ChartEditorState extends MusicBeatState
 	/** Open the editor on a song from the game's assets (e.g. from PlayState with key 7). **/
 	public static function openSong(songId:String, ?diff:String, ?time:Float = 0):ChartEditorState
 	{
-		var sess = loadSession('assets/data/' + songId.toLowerCase(), songId.toLowerCase(), diff);
+		var sess = loadSession(songDataDir(songId), Paths.formatSong(songId), diff);
 		if (sess != null)
 			sess.time = time;
 		return new ChartEditorState(sess);
@@ -376,13 +376,7 @@ class ChartEditorState extends MusicBeatState
 			if (fileExists(inst))
 			{
 				sess.instPath = inst;
-				var vp = dir + "/Voices-Player.ogg", vo = dir + "/Voices-Opponent.ogg", v = dir + "/Voices.ogg";
-				if (fileExists(vp))
-					sess.vocalFiles.push({path: vp, owner: 0});
-				if (fileExists(vo))
-					sess.vocalFiles.push({path: vo, owner: 1});
-				if (sess.vocalFiles.length == 0 && fileExists(v))
-					sess.vocalFiles.push({path: v, owner: -1});
+				sess.vocalFiles = vocalsIn(dir);
 				return;
 			}
 		}
@@ -402,6 +396,34 @@ class ChartEditorState extends MusicBeatState
 				return;
 			}
 		}
+	}
+
+	/** Vocals in a song folder: Voices-bf + Voices-dad (or Voices-Player + Voices-Opponent), else Voices. **/
+	public static function vocalsIn(dir:String):Array<{path:String, owner:Int}>
+	{
+		var out:Array<{path:String, owner:Int}> = [];
+		for (pair in [{names: ["Voices-bf", "Voices-Player"], owner: 0}, {names: ["Voices-dad", "Voices-Opponent"], owner: 1}])
+			for (n in pair.names)
+				if (fileExists(dir + "/" + n + ".ogg"))
+				{
+					out.push({path: dir + "/" + n + ".ogg", owner: pair.owner});
+					break;
+				}
+		if (out.length == 0 && fileExists(dir + "/Voices.ogg"))
+			out.push({path: dir + "/Voices.ogg", owner: -1});
+		return out;
+	}
+
+	/** Folder holding a song's charts: a mod's data/<song> wins over the base game's. **/
+	public static function songDataDir(songId:String):String
+	{
+		var key = "data/" + Paths.formatSong(songId);
+		#if sys
+		for (d in Paths.modDirs)
+			if (sys.FileSystem.exists(d + key) && sys.FileSystem.isDirectory(d + key))
+				return d + key;
+		#end
+		return "assets/" + key;
 	}
 
 	static function capitalize(s:String):String
@@ -426,10 +448,13 @@ class ChartEditorState extends MusicBeatState
 	{
 		var out:Array<String> = [];
 		#if sys
-		if (sys.FileSystem.exists("assets/data"))
-			for (d in sys.FileSystem.readDirectory("assets/data"))
-				if (sys.FileSystem.isDirectory("assets/data/" + d) && listChartFiles("assets/data/" + d, d).length > 0)
-					out.push(d);
+		var roots = [for (m in Paths.modDirs) m + "data"];
+		roots.push("assets/data");
+		for (root in roots)
+			if (sys.FileSystem.exists(root) && sys.FileSystem.isDirectory(root))
+				for (d in sys.FileSystem.readDirectory(root))
+					if (out.indexOf(d) < 0 && sys.FileSystem.isDirectory(root + "/" + d) && listChartFiles(root + "/" + d, d).length > 0)
+						out.push(d);
 		#end
 		out.sort(function(a, b) return a < b ? -1 : 1);
 		return out;
@@ -2477,7 +2502,7 @@ class ChartEditorState extends MusicBeatState
 				browseChart();
 				return;
 			}
-			confirmDiscard(function() openSession(loadSession("assets/data/" + choice, choice)));
+			confirmDiscard(function() openSession(loadSession(songDataDir(choice), choice)));
 		});
 		list.open();
 	}
@@ -2552,13 +2577,7 @@ class ChartEditorState extends MusicBeatState
 			path = path.replace("\\", "/");
 			var dirPath = path.substr(0, path.lastIndexOf("/"));
 			s.instPath = path;
-			s.vocalFiles = [];
-			for (pair in [
-				{f: "Voices-Player.ogg", o: 0},
-				{f: "Voices-Opponent.ogg", o: 1}
-			])
-				if (fileExists(dirPath + "/" + pair.f))
-					s.vocalFiles.push({path: dirPath + "/" + pair.f, owner: pair.o});
+			s.vocalFiles = [for (v in vocalsIn(dirPath)) if (v.owner >= 0) v];
 			if (s.vocalFiles.length == 0)
 			{
 				var candidates = [dirPath + "/Voices.ogg", path.replace("_Inst", "_Voices"), path.replace("Inst", "Voices")];
