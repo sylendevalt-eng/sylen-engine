@@ -6,6 +6,9 @@ using StringTools;
 
 class CoolUtil
 {
+	public static inline var ENGINE_NAME:String = "Claude Engine";
+	public static inline var ENGINE_VERSION:String = "0.1";
+
 	public static function coolTextFile(path:String):Array<String>
 	{
 		var daList:Array<String> = Assets.getText(path).trim().split('\n');
