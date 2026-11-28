@@ -76,7 +76,7 @@ class DialogueFile
 					{
 						portrait: l.portrait,
 						expression: l.expression,
-						text: l.text,
+						text: l.text.replace("\\n", "\n"), // real line breaks, as Psych expects
 						boxState: l.boxState,
 						speed: l.speed,
 						sound: l.sound
@@ -246,6 +246,9 @@ class PortraitFile
 
 	public function new() {}
 
+	public function clone():PortraitFile
+		return fromJsonText(name, toJsonText());
+
 	public function anim(expression:String):PortraitAnim
 	{
 		for (a in animations)
@@ -307,9 +310,14 @@ class PortraitFile
 		return [Std.int(Std.parseFloat(Std.string(v[0]))), Std.int(Std.parseFloat(Std.string(v[1])))];
 	}
 
+	/** The dialogue editor's unsaved portraits: used instead of the files while editing. **/
+	public static var overrides:Map<String, PortraitFile> = new Map();
+
 	/** images/dialogue/<name>.json (mods first), or null. **/
 	public static function load(name:String):PortraitFile
 	{
+		if (overrides.exists(name))
+			return overrides.get(name);
 		var raw = Paths.getText("images/dialogue/" + name + ".json");
 		if (raw == null)
 			return null;

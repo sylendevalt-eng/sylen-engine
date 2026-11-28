@@ -64,6 +64,27 @@ class AssetLists
 		return out;
 	}
 
+	/** Sub-folders of <folder> (song folders in data/), mods first. **/
+	public static function dirs(folder:String):Array<AssetItem>
+	{
+		var out:Array<AssetItem> = [];
+		var seen:Map<String, Bool> = new Map();
+		#if sys
+		var roots = [for (d in Paths.modDirs) {dir: d + folder, from: d == "mods/" ? "mods folder" : d.substring(5, d.length - 1)}];
+		roots.push({dir: "assets/" + folder, from: "base game"});
+		for (r in roots)
+			if (sys.FileSystem.exists(r.dir) && sys.FileSystem.isDirectory(r.dir))
+				for (n in sys.FileSystem.readDirectory(r.dir))
+					if (sys.FileSystem.isDirectory(r.dir + "/" + n) && !seen.exists(n.toLowerCase()))
+					{
+						seen.set(n.toLowerCase(), true);
+						out.push({name: n, from: r.from});
+					}
+		#end
+		out.sort(function(a, b) return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+		return out;
+	}
+
 	public static var GROUP_NAMES:Array<String> = ["bf", "dad", "gf", "stage", "strums", "playerStrums", "opponentStrums", "hud"];
 
 	/** Animations listed in a character's file. **/
@@ -98,6 +119,13 @@ class AssetLists
 			case "stage": files("stages", ".json");
 			case "sound": files("sounds", ".ogg");
 			case "music": files("music", ".ogg");
+			case "song": dirs("data");
+			case "portrait": files("images/dialogue", ".json");
+			case "portraitimage":
+				var l = files("images/dialogue", ".png");
+				for (it in files("images/characters", ".png"))
+					l.push({name: "characters/" + it.name, from: it.from});
+				l;
 			case "icon": [for (it in files("images/icons", ".png")) {name: it.name.startsWith("icon-") ? it.name.substr(5) : it.name, from: it.from}];
 			case "who":
 				var l:Array<AssetItem> = [for (n in GROUP_NAMES) {name: n, from: "built in"}];
@@ -131,6 +159,8 @@ class AssetLists
 			case "stage": Paths.exists("stages/" + name + ".json");
 			case "sound": Paths.exists("sounds/" + name + ".ogg");
 			case "music": Paths.exists("music/" + name + ".ogg");
+			case "portrait": Paths.exists("images/dialogue/" + name + ".json");
+			case "portraitimage": Paths.exists("images/dialogue/" + name + ".png") || Paths.exists("images/" + name + ".png");
 			case "icon": Paths.exists("images/icons/icon-" + name + ".png") || Paths.exists("images/icons/" + name + ".png");
 			default: true;
 		};
@@ -147,6 +177,9 @@ class AssetLists
 			case "anim": "animation";
 			case "who": "group";
 			case "icon": "health icon";
+			case "song": "song";
+			case "portrait": "portrait";
+			case "portraitimage": "portrait picture";
 			default: kind;
 		};
 	}

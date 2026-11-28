@@ -101,6 +101,14 @@ class TitleState extends MusicBeatState
 
 		#if sys
 		// Developer shortcut: start the game with CLAUDE_EDITOR=<song> to open the chart editor directly.
+		var editDlg = Sys.getEnv("CLAUDE_DIALOGUE");
+		if (editDlg != null && editDlg != "")
+		{
+			// CLAUDE_DIALOGUE=<song> (or <song>:end) opens the dialogue editor
+			var parts = editDlg.split(":");
+			FlxG.switchState(new editors.dialogue.DialogueEditorState(parts[0], parts.length > 1 && parts[1] == "end"));
+			return;
+		}
 		var editChar = Sys.getEnv("CLAUDE_CHAREDITOR");
 		if (editChar != null && editChar != "")
 		{

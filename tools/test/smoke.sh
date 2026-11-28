@@ -46,5 +46,15 @@ SONG=bopeebo run smoke_editor17 "click 287 263" "type pi" "key Return" "click 28
   "click 1117 50" "sleep 0.5"
 rm -f ~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine/chart_editor.sol  # preview off again for the next runs
 SONG=bopeebo run smoke_editor15 "click 274 52" "sleep 0.5" "click 14 52" "click 276 143" "key t" "key t" "key t" "key t" "key t" "key Escape" "click 276 203" "key ctrl+z" "click 35 13" "click 90 181" "sleep 0.5" "key Escape" "sleep 0.5" "shot editor15"
+echo "12. dialogue: Week 6 original box, new player before + after a song, key spamming, dialogue editor"
+SOL=~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine
+SET=freeplayDialogue=true PLAY=senpai run smoke_dlg_week6 "sleep 5" "shot box" $(for i in $(seq 12); do echo "key Return"; done) "sleep 3"
+SET=freeplayDialogue=true PLAY=dlgtest run smoke_dlg_json "sleep 3" "shot box" $(for i in $(seq 10); do echo "key space"; done) "sleep 3"
+BOT=1 SET=freeplayDialogue=true PLAY=dlgshort run smoke_dlg_end "sleep 13" "shot box" "key space" "key space" "key space" "key space" "sleep 3"
+rm -rf "$BINDIR/mods/data/dlgedit"; cp -r "$BINDIR/mods/data/dlgtest" "$BINDIR/mods/data/dlgedit"; mv "$BINDIR/mods/data/dlgedit/dlgtest.json" "$BINDIR/mods/data/dlgedit/dlgedit.json"
+DLG=dlgedit run smoke_dlg_editor "move 600 300" "click 45 273" "click 158 410" "type smoke test line" "key Return" "click 216 273" "key ctrl+z" "key ctrl+y" \
+  "click 255 52" "click 290 195" "key ctrl+z" "click 158 52" "click 212 141" "click 190 185" "sleep 0.5" "click 62 52" "key space" "sleep 1" "key space" "key Escape" "sleep 0.5" \
+  "key ctrl+s" "sleep 0.5" "shot editor" "key Escape" "sleep 2"
+DLG=senpai run smoke_dlg_editor_txt "key Down" "key Down" "click 255 52" "click 158 52" "sleep 0.5"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

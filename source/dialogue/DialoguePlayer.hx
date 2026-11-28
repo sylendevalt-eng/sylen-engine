@@ -25,8 +25,17 @@ class DialoguePortrait extends FlxSprite
 	public function new(file:PortraitFile)
 	{
 		super();
-		this.file = file;
 		frames = Paths.getSparrowAtlas(file.sheetKey());
+		applyFile(file);
+	}
+
+	/** Use (new) settings from the file; the picture stays loaded (same image). **/
+	public function applyFile(file:PortraitFile):Void
+	{
+		this.file = file;
+		curExpr = "";
+		for (n in animation.getNameList())
+			animation.remove(n);
 		for (a in file.animations)
 		{
 			var once = a.once == true;
@@ -37,6 +46,7 @@ class DialoguePortrait extends FlxSprite
 		}
 		antialiasing = !file.no_antialiasing;
 		scale.set(file.scale, file.scale);
+		offset.set(0, 0);
 		// Size from the first talking frame, so every expression sits in the same place
 		var first = file.animations.length > 0 ? file.animations[0] : null;
 		if (first != null && animation.getByName(first.anim + "-talk") != null)
@@ -128,6 +138,13 @@ class DialoguePlayer extends FlxSpriteGroup
 	/** Missing portraits / sheets, shown in the editor. **/
 	public var problems(default, null):Array<String> = [];
 
+	/**
+		Inside an editor window (a smaller, zoomed camera): everything moves with the camera instead of
+		being fixed to the screen. Call after creating the player.
+	**/
+	public function useEditorCamera():Void
+		scrollFactor.set(1, 1);
+
 	public function new(file:DialogueFile, previewMode:Bool = false)
 	{
 		super();
@@ -158,6 +175,44 @@ class DialoguePlayer extends FlxSpriteGroup
 				FlxG.sound.play(Paths.sound('ANGRY_TEXT_BOX'));
 			FlxTween.tween(bgFade, {alpha: pixel ? 0.7 : 0.5}, pixel ? 4.1 : 0.5);
 		}
+	}
+
+	/**
+		Editor: use another (edited) copy of the dialogue without rebuilding anything; portraits that
+		are already loaded are kept (loading big sheets again is slow on small PCs).
+	**/
+	public function setFile(f:DialogueFile):Void
+	{
+		file = f;
+		problems = [];
+		for (n in [for (k in portraits.keys()) k])
+			if (portraits.get(n) == null)
+				portraits.remove(n); // look for missing ones again (they may exist now)
+		for (l in file.lines)
+			portrait(l.portrait);
+	}
+
+	/**
+		Editor: a portrait's file changed. Same picture: the settings are applied to the loaded portrait
+		(fast). New picture: it is loaded again the next time it's shown.
+	**/
+	public function dropPortrait(name:String):Void
+	{
+		var p = portraits.get(name);
+		var f = PortraitFile.load(name);
+		if (p != null && f != null && f.image == p.file.image)
+		{
+			var vis = p.visible;
+			p.applyFile(f);
+			p.visible = vis;
+			return;
+		}
+		if (p != null)
+		{
+			portraitLayer.remove(p, true);
+			p.destroy();
+		}
+		portraits.remove(name);
 	}
 
 	function portrait(name:String):DialoguePortrait
@@ -208,9 +263,12 @@ class DialoguePlayer extends FlxSpriteGroup
 			box.frames = Paths.getSparrowAtlas(sheet);
 			box.animation.addByPrefix('open', prefix, 24, false);
 			box.animation.addByIndices('normal', prefix, [hold], "", 24);
-			box.animation.play(previewMode ? 'normal' : 'open');
+			// Sized on the opening frame exactly like the game, then (preview) straight to the open box
+			box.animation.play('open');
 			box.setGraphicSize(Std.int(box.width * PlayState.daPixelZoom * 0.9));
 			box.updateHitbox();
+			if (previewMode)
+				box.animation.play('normal');
 			box.screenCenter(X);
 			if (file.box == "pixel-evil")
 			{
@@ -306,9 +364,10 @@ class DialoguePlayer extends FlxSpriteGroup
 		hand.visible = false;
 		if (instant)
 		{
-			text.resetText(lineText(l));
-			text.skip();
 			text.sounds = null;
+			text.resetText(lineText(l));
+			text.start(0.001, true); // the text box only shows text once typing started: start it and finish at once
+			text.skip();
 			onTyped();
 		}
 		else

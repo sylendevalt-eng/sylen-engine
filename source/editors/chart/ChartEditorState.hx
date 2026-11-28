@@ -3617,6 +3617,17 @@ class ChartEditorState extends MusicBeatState
 		];
 	}
 
+	/** The song's folder name in data/ (its dialogue files live there). **/
+	function dialogueSongId():String
+	{
+		if (s.chartDir == null)
+			return s.songId;
+		var d = s.chartDir.replace("\\", "/");
+		while (d.endsWith("/"))
+			d = d.substr(0, d.length - 1);
+		return d.substr(d.lastIndexOf("/") + 1);
+	}
+
 	function toolsMenu():Array<UIMenuItem>
 	{
 		return [
@@ -3629,6 +3640,17 @@ class ChartEditorState extends MusicBeatState
 					s.time = songTime;
 					editors.character.CharacterEditorState.returnTo = "chart";
 					FlxG.switchState(new editors.character.CharacterEditorState(chart.meta.player2));
+				}
+			},
+			{
+				label: "Dialogue editor…",
+				action: function()
+				{
+					// This song's dialogue; the chart stays open in the background
+					stopPlayback();
+					s.time = songTime;
+					editors.dialogue.DialogueEditorState.returnTo = "chart";
+					FlxG.switchState(new editors.dialogue.DialogueEditorState(dialogueSongId()));
 				}
 			},
 			{
