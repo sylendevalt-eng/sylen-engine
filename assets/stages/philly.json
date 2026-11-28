@@ -1,0 +1,261 @@
+{
+	"directory": "",
+	"defaultZoom": 1.05,
+	"isPixelStage": false,
+	"stageUI": "normal",
+	"boyfriend": [
+		770,
+		100
+	],
+	"girlfriend": [
+		400,
+		130
+	],
+	"opponent": [
+		100,
+		100
+	],
+	"hide_girlfriend": false,
+	"camera_boyfriend": [
+		0,
+		0
+	],
+	"camera_opponent": [
+		0,
+		0
+	],
+	"camera_girlfriend": [
+		0,
+		0
+	],
+	"camera_speed": 1,
+	"objects": [
+		{
+			"type": "sprite",
+			"name": "sky",
+			"image": "philly/sky",
+			"x": -100,
+			"y": 0,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.1,
+				0.1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "city",
+			"image": "philly/city",
+			"x": -10,
+			"y": 0,
+			"scale": [
+				0.849624060150376,
+				0.849624060150376
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "win0",
+			"image": "philly/win0",
+			"x": -10,
+			"y": 0,
+			"scale": [
+				0.849624060150376,
+				0.849624060150376
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"visible": false
+		},
+		{
+			"type": "sprite",
+			"name": "win1",
+			"image": "philly/win1",
+			"x": -10,
+			"y": 0,
+			"scale": [
+				0.849624060150376,
+				0.849624060150376
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"visible": false
+		},
+		{
+			"type": "sprite",
+			"name": "win2",
+			"image": "philly/win2",
+			"x": -10,
+			"y": 0,
+			"scale": [
+				0.849624060150376,
+				0.849624060150376
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"visible": false
+		},
+		{
+			"type": "sprite",
+			"name": "win3",
+			"image": "philly/win3",
+			"x": -10,
+			"y": 0,
+			"scale": [
+				0.849624060150376,
+				0.849624060150376
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"visible": false
+		},
+		{
+			"type": "sprite",
+			"name": "win4",
+			"image": "philly/win4",
+			"x": -10,
+			"y": 0,
+			"scale": [
+				0.849624060150376,
+				0.849624060150376
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"visible": false
+		},
+		{
+			"type": "sprite",
+			"name": "behindTrain",
+			"image": "philly/behindTrain",
+			"x": -40,
+			"y": 50,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "train",
+			"image": "philly/train",
+			"x": 2000,
+			"y": 360,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "street",
+			"image": "philly/street",
+			"x": -40,
+			"y": 50,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "gfGroup",
+			"name": "gf"
+		},
+		{
+			"type": "dadGroup",
+			"name": "dad"
+		},
+		{
+			"type": "boyfriendGroup",
+			"name": "boyfriend"
+		}
+	]
+}

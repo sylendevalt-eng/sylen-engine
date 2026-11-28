@@ -1,0 +1,201 @@
+package stages;
+
+import flixel.FlxBasic;
+import flixel.FlxSprite;
+import flixel.util.FlxColor;
+import haxe.Json;
+
+using StringTools;
+
+/** Stage file (same fields as Psych Engine 1.0's stages/*.json). Extra Claude Engine fields are optional. **/
+typedef StageFile =
+{
+	var directory:String;
+	var defaultZoom:Float;
+	@:optional var isPixelStage:Null<Bool>;
+	@:optional var stageUI:String;
+	var boyfriend:Array<Float>;
+	var girlfriend:Array<Float>;
+	var opponent:Array<Float>;
+	@:optional var hide_girlfriend:Bool;
+	@:optional var camera_boyfriend:Array<Float>;
+	@:optional var camera_opponent:Array<Float>;
+	@:optional var camera_girlfriend:Array<Float>;
+	@:optional var camera_speed:Null<Float>;
+	@:optional var objects:Array<Dynamic>;
+}
+
+class StageData
+{
+	/** Stages that were asked for but not found this session (for the compatibility report). **/
+	public static var missing:Array<String> = [];
+
+	public static function dummy():StageFile
+	{
+		return {
+			directory: "",
+			defaultZoom: 0.9,
+			isPixelStage: false,
+			boyfriend: [770, 100],
+			girlfriend: [400, 130],
+			opponent: [100, 100],
+			hide_girlfriend: false,
+			camera_boyfriend: [0, 0],
+			camera_opponent: [0, 0],
+			camera_girlfriend: [0, 0],
+			camera_speed: 1,
+			objects: []
+		};
+	}
+
+	/** Stage used by the base-game songs when the chart doesn't name one. **/
+	public static function vanillaSongStage(song:String):String
+	{
+		switch (Paths.formatSong(song))
+		{
+			case 'spookeez' | 'south' | 'monster':
+				return 'spooky';
+			case 'pico' | 'blammed' | 'philly' | 'philly-nice':
+				return 'philly';
+			case 'milf' | 'satin-panties' | 'high':
+				return 'limo';
+			case 'cocoa' | 'eggnog':
+				return 'mall';
+			case 'winter-horrorland':
+				return 'mallEvil';
+			case 'senpai' | 'roses':
+				return 'school';
+			case 'thorns':
+				return 'schoolEvil';
+		}
+		return 'stage';
+	}
+
+	/** Load stages/<name>.json (mods first). Missing or broken files fall back to the default stage. **/
+	public static function getFile(name:String):StageFile
+	{
+		var raw = Paths.getText('stages/' + name + '.json');
+		if (raw != null)
+		{
+			try
+			{
+				var f:StageFile = cast Json.parse(raw);
+				if (f.objects == null)
+					f.objects = [];
+				return f;
+			}
+			catch (e:Dynamic)
+			{
+				trace('Stage "$name" is not valid JSON: $e');
+			}
+		}
+		if (missing.indexOf(name) < 0)
+			missing.push(name);
+		trace('Stage "$name" not found, using the default stage');
+		var fallback = Paths.getText('stages/stage.json');
+		return fallback != null ? cast Json.parse(fallback) : dummy();
+	}
+
+	/**
+		Create the stage's objects in order. `placeCharacter` is called where the file puts
+		the gf / dad / boyfriend layers. Returns the objects by name.
+	**/
+	public static function buildObjects(objects:Array<Dynamic>, add:FlxBasic->Void, placeCharacter:String->Void):Map<String, StageSprite>
+	{
+		var made:Map<String, StageSprite> = new Map();
+		for (data in objects)
+		{
+			var type:String = data.type;
+			switch (type)
+			{
+				case 'gf' | 'gfGroup':
+					placeCharacter('gf');
+				case 'dad' | 'dadGroup':
+					placeCharacter('dad');
+				case 'boyfriend' | 'boyfriendGroup':
+					placeCharacter('boyfriend');
+				case 'sprite' | 'animatedSprite' | 'square':
+					var spr = makeSprite(data);
+					if (spr == null)
+						continue;
+					add(spr);
+					var name:String = data.name;
+					if (name != null && name != "")
+						made.set(name, spr);
+				default:
+					trace('Stage object "${data.name}": unknown type "$type"');
+			}
+		}
+		return made;
+	}
+
+	static function makeSprite(data:Dynamic):StageSprite
+	{
+		var spr = new StageSprite(num(data.x, 0), num(data.y, 0));
+		var type:String = data.type;
+		if (type == 'square')
+		{
+			spr.makeGraphic(1, 1, FlxColor.WHITE);
+		}
+		else
+		{
+			var image:String = data.image;
+			if (image == null || !Paths.exists('images/' + image + '.png'))
+			{
+				trace('Stage object "${data.name}": image "$image" not found');
+				return null;
+			}
+			if (type == 'sprite')
+				spr.loadGraphic(Paths.image(image));
+			else
+			{
+				spr.frames = Paths.exists('images/' + image + '.txt') && !Paths.exists('images/' + image + '.xml') ? Paths.getPackerAtlas(image) : Paths.getSparrowAtlas(image);
+				var anims:Array<Dynamic> = data.animations;
+				if (anims != null)
+					for (a in anims)
+					{
+						var fps:Int = a.fps != null ? a.fps : 24;
+						var loop:Bool = a.loop == true;
+						var indices:Array<Int> = a.indices;
+						if (indices != null && indices.length > 0)
+							spr.animation.addByIndices(a.anim, a.name, indices, "", fps, loop);
+						else
+							spr.animation.addByPrefix(a.anim, a.name, fps, loop);
+						var o:Array<Float> = a.offsets;
+						if (o != null && o.length >= 2)
+							spr.addOffset(a.anim, o[0], o[1]);
+						if (spr.animation.curAnim == null || data.firstAnimation == a.anim)
+							spr.playAnim(a.anim, true);
+					}
+			}
+		}
+		spr.antialiasing = data.antialiasing == true;
+		if (data.flipX == true)
+			spr.flipX = true;
+		if (data.flipY == true)
+			spr.flipY = true;
+		var scale:Array<Float> = data.scale;
+		if (scale != null && (scale[0] != 1 || scale[1] != 1))
+		{
+			spr.scale.set(scale[0], scale[1]);
+			spr.updateHitbox();
+		}
+		var scroll:Array<Float> = data.scroll;
+		if (scroll != null)
+			spr.scrollFactor.set(scroll[0], scroll[1]);
+		if (data.color != null)
+		{
+			var c = FlxColor.fromString(Std.string(data.color));
+			if (c != null)
+				spr.color = c;
+		}
+		spr.alpha = num(data.alpha, 1);
+		spr.angle = num(data.angle, 0);
+		if (data.visible == false)
+			spr.visible = false;
+		return spr;
+	}
+
+	static inline function num(v:Dynamic, def:Float):Float
+		return v == null ? def : (Std.isOfType(v, Float) || Std.isOfType(v, Int) ? v : Std.parseFloat(Std.string(v)));
+}

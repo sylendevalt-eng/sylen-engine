@@ -1,0 +1,350 @@
+{
+	"directory": "",
+	"defaultZoom": 1.05,
+	"isPixelStage": true,
+	"stageUI": "pixel",
+	"boyfriend": [
+		970,
+		320
+	],
+	"girlfriend": [
+		580,
+		430
+	],
+	"opponent": [
+		100,
+		100
+	],
+	"hide_girlfriend": false,
+	"camera_boyfriend": [
+		-100,
+		-100
+	],
+	"camera_opponent": [
+		0,
+		0
+	],
+	"camera_girlfriend": [
+		0,
+		0
+	],
+	"camera_speed": 1,
+	"objects": [
+		{
+			"type": "sprite",
+			"name": "weebSky",
+			"image": "weeb/weebSky",
+			"x": 0,
+			"y": 0,
+			"scale": [
+				6,
+				6
+			],
+			"scroll": [
+				0.1,
+				0.1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "weebSchool",
+			"image": "weeb/weebSchool",
+			"x": -200,
+			"y": 0,
+			"scale": [
+				6,
+				6
+			],
+			"scroll": [
+				0.6,
+				0.9
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "weebStreet",
+			"image": "weeb/weebStreet",
+			"x": -200,
+			"y": 0,
+			"scale": [
+				6,
+				6
+			],
+			"scroll": [
+				0.95,
+				0.95
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "weebTreesBack",
+			"image": "weeb/weebTreesBack",
+			"x": -30,
+			"y": 130,
+			"scale": [
+				4.797427652733119,
+				4.797427652733119
+			],
+			"scroll": [
+				0.9,
+				0.9
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "animatedSprite",
+			"name": "weebTrees",
+			"image": "weeb/weebTrees",
+			"x": -580,
+			"y": -800,
+			"scale": [
+				5.1015625,
+				5.1015625
+			],
+			"scroll": [
+				0.85,
+				0.85
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "treeLoop",
+					"name": "trees_",
+					"fps": 12,
+					"loop": true,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13,
+						14,
+						15,
+						16,
+						17,
+						18
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "treeLoop"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "petals",
+			"image": "weeb/petals",
+			"x": -200,
+			"y": -40,
+			"scale": [
+				6,
+				6
+			],
+			"scroll": [
+				0.85,
+				0.85
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "leaves",
+					"name": "PETALS ALL",
+					"fps": 24,
+					"loop": true,
+					"indices": [],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "leaves"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "bgGirls",
+			"image": "weeb/bgFreaks",
+			"x": -100,
+			"y": 190,
+			"scale": [
+				6,
+				6
+			],
+			"scroll": [
+				0.9,
+				0.9
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "danceLeft",
+					"name": "BG girls group",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight",
+					"name": "BG girls group",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceLeft-scared",
+					"name": "BG fangirls dissuaded",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight-scared",
+					"name": "BG fangirls dissuaded",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "danceLeft"
+		},
+		{
+			"type": "gfGroup",
+			"name": "gf"
+		},
+		{
+			"type": "dadGroup",
+			"name": "dad"
+		},
+		{
+			"type": "boyfriendGroup",
+			"name": "boyfriend"
+		}
+	]
+}

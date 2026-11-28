@@ -1,0 +1,235 @@
+{
+	"directory": "",
+	"defaultZoom": 0.8,
+	"isPixelStage": false,
+	"stageUI": "normal",
+	"boyfriend": [
+		970,
+		100
+	],
+	"girlfriend": [
+		400,
+		130
+	],
+	"opponent": [
+		100,
+		100
+	],
+	"hide_girlfriend": false,
+	"camera_boyfriend": [
+		0,
+		-100
+	],
+	"camera_opponent": [
+		0,
+		0
+	],
+	"camera_girlfriend": [
+		0,
+		0
+	],
+	"camera_speed": 1,
+	"objects": [
+		{
+			"type": "sprite",
+			"name": "bgWalls",
+			"image": "christmas/bgWalls",
+			"x": -1000,
+			"y": -500,
+			"scale": [
+				0.7998407220599947,
+				0.7998407220599947
+			],
+			"scroll": [
+				0.2,
+				0.2
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "animatedSprite",
+			"name": "upperBoppers",
+			"image": "christmas/upperBop",
+			"x": -240,
+			"y": -90,
+			"scale": [
+				0.8495772140631954,
+				0.8495772140631954
+			],
+			"scroll": [
+				0.33,
+				0.33
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "bop",
+					"name": "Upper Crowd Bob",
+					"fps": 24,
+					"loop": false,
+					"indices": [],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "bop"
+		},
+		{
+			"type": "sprite",
+			"name": "bgEscalator",
+			"image": "christmas/bgEscalator",
+			"x": -1100,
+			"y": -600,
+			"scale": [
+				0.8997715591090806,
+				0.8997715591090806
+			],
+			"scroll": [
+				0.3,
+				0.3
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "sprite",
+			"name": "christmasTree",
+			"image": "christmas/christmasTree",
+			"x": 370,
+			"y": -250,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "animatedSprite",
+			"name": "bottomBoppers",
+			"image": "christmas/bottomBop",
+			"x": -300,
+			"y": 140,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.9,
+				0.9
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "bop",
+					"name": "Bottom Level Boppers",
+					"fps": 24,
+					"loop": false,
+					"indices": [],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "bop"
+		},
+		{
+			"type": "sprite",
+			"name": "fgSnow",
+			"image": "christmas/fgSnow",
+			"x": -600,
+			"y": 700,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "animatedSprite",
+			"name": "santa",
+			"image": "christmas/santa",
+			"x": -840,
+			"y": 150,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "idle",
+					"name": "santa idle in fear",
+					"fps": 24,
+					"loop": false,
+					"indices": [],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "idle"
+		},
+		{
+			"type": "gfGroup",
+			"name": "gf"
+		},
+		{
+			"type": "dadGroup",
+			"name": "dad"
+		},
+		{
+			"type": "boyfriendGroup",
+			"name": "boyfriend"
+		}
+	]
+}

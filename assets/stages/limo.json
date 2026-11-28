@@ -1,0 +1,548 @@
+{
+	"directory": "",
+	"defaultZoom": 0.9,
+	"isPixelStage": false,
+	"stageUI": "normal",
+	"boyfriend": [
+		1030,
+		-120
+	],
+	"girlfriend": [
+		400,
+		130
+	],
+	"opponent": [
+		100,
+		100
+	],
+	"hide_girlfriend": false,
+	"camera_boyfriend": [
+		-200,
+		0
+	],
+	"camera_opponent": [
+		0,
+		0
+	],
+	"camera_girlfriend": [
+		0,
+		0
+	],
+	"camera_speed": 1,
+	"objects": [
+		{
+			"type": "sprite",
+			"name": "limoSunset",
+			"image": "limo/limoSunset",
+			"x": -120,
+			"y": -50,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.1,
+				0.1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "animatedSprite",
+			"name": "bgLimo",
+			"image": "limo/bgLimo",
+			"x": -200,
+			"y": 480,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": false,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "drive",
+					"name": "background limo pink",
+					"fps": 24,
+					"loop": true,
+					"indices": [],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "drive"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "dancer0",
+			"image": "limo/limoDancer",
+			"x": 130,
+			"y": 80,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "danceLeft",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13,
+						14
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "danceLeft"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "dancer1",
+			"image": "limo/limoDancer",
+			"x": 500,
+			"y": 80,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "danceLeft",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13,
+						14
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "danceLeft"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "dancer2",
+			"image": "limo/limoDancer",
+			"x": 870,
+			"y": 80,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "danceLeft",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13,
+						14
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "danceLeft"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "dancer3",
+			"image": "limo/limoDancer",
+			"x": 1240,
+			"y": 80,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "danceLeft",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13,
+						14
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "danceLeft"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "dancer4",
+			"image": "limo/limoDancer",
+			"x": 1610,
+			"y": 80,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				0.4,
+				0.4
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "danceLeft",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9,
+						10,
+						11,
+						12,
+						13,
+						14
+					],
+					"offsets": [
+						0,
+						0
+					]
+				},
+				{
+					"anim": "danceRight",
+					"name": "bg dancer sketch PINK",
+					"fps": 24,
+					"loop": false,
+					"indices": [
+						15,
+						16,
+						17,
+						18,
+						19,
+						20,
+						21,
+						22,
+						23,
+						24,
+						25,
+						26,
+						27,
+						28,
+						29
+					],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "danceLeft"
+		},
+		{
+			"type": "sprite",
+			"name": "fastCar",
+			"image": "limo/fastCarLol",
+			"x": -300,
+			"y": 160,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false
+		},
+		{
+			"type": "gfGroup",
+			"name": "gf"
+		},
+		{
+			"type": "animatedSprite",
+			"name": "limo",
+			"image": "limo/limoDrive",
+			"x": -120,
+			"y": 550,
+			"scale": [
+				1,
+				1
+			],
+			"scroll": [
+				1,
+				1
+			],
+			"alpha": 1,
+			"angle": 0,
+			"color": "#FFFFFF",
+			"antialiasing": true,
+			"flipX": false,
+			"flipY": false,
+			"animations": [
+				{
+					"anim": "drive",
+					"name": "Limo stage",
+					"fps": 24,
+					"loop": true,
+					"indices": [],
+					"offsets": [
+						0,
+						0
+					]
+				}
+			],
+			"firstAnimation": "drive"
+		},
+		{
+			"type": "dadGroup",
+			"name": "dad"
+		},
+		{
+			"type": "boyfriendGroup",
+			"name": "boyfriend"
+		}
+	]
+}
