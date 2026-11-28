@@ -1,6 +1,8 @@
 package;
 
 import scene.SongScene;
+import dialogue.DialogueData.DialogueFile;
+import dialogue.DialoguePlayer;
 import triggers.TriggerSystem;
 import Section.SwagSection;
 import Song.SwagSong;
@@ -376,11 +378,29 @@ class PlayState extends MusicBeatState
 			tweenCamIn();
 		setupStageBehaviour();
 
-		var doof:DialogueBox = new DialogueBox(false, dialogue);
-		// doof.x += 70;
-		// doof.y = FlxG.height * 0.5;
-		doof.scrollFactor.set();
-		doof.finishThing = startCountdown;
+		// Dialogue before the song: always in story mode, in Freeplay when the option is on.
+		// Week 6's original .txt dialogue keeps the original box; everything else uses the new player.
+		var introBox:flixel.group.FlxSpriteGroup = null;
+		if (dialogueAllowed() && !resuming)
+		{
+			var dlg = DialogueFile.forSong(songFolder(), false);
+			if (dlg != null)
+			{
+				if (dlg.fromTxt && isWeek6Song())
+				{
+					var doof:DialogueBox = new DialogueBox(false, this.dialogue);
+					doof.finishThing = startCountdown;
+					introBox = doof;
+				}
+				else
+				{
+					var p = new DialoguePlayer(dlg);
+					p.finishThing = startCountdown;
+					introBox = p;
+				}
+				introBox.scrollFactor.set();
+			}
+		}
 
 		Conductor.songPosition = -5000;
 
@@ -475,7 +495,8 @@ class PlayState extends MusicBeatState
 		timeBarBG.cameras = [camHUD];
 		timeBar.cameras = [camHUD];
 		timeTxt.cameras = [camHUD];
-		doof.cameras = [camHUD];
+		if (introBox != null)
+			introBox.cameras = [camHUD];
 
 		// if (SONG.song == 'South')
 		// FlxG.camera.alpha = 0.7;
@@ -517,31 +538,65 @@ class PlayState extends MusicBeatState
 						});
 					});
 				case 'senpai':
-					schoolIntro(doof);
+					schoolIntro(introBox);
 				case 'roses':
 					FlxG.sound.play(Paths.sound('ANGRY'));
-					schoolIntro(doof);
+					schoolIntro(introBox);
 				case 'thorns':
-					schoolIntro(doof);
+					schoolIntro(introBox);
 				default:
-					startCountdown();
+					introDialogue(introBox);
+			}
+		}
+		else if (introBox != null)
+		{
+			// Freeplay with "Dialogue in Freeplay" on: same openings as story mode
+			switch (curSong.toLowerCase())
+			{
+				case 'senpai' | 'thorns':
+					schoolIntro(introBox);
+				case 'roses':
+					FlxG.sound.play(Paths.sound('ANGRY'));
+					schoolIntro(introBox);
+				default:
+					introDialogue(introBox);
 			}
 		}
 		else
-		{
-			switch (curSong.toLowerCase())
-			{
-				default:
-					startCountdown();
-			}
-		}
+			startCountdown();
 
 		if (options.Settings.lowEnd)
 			lowEndPass();
 		super.create();
 	}
 
-	function schoolIntro(?dialogueBox:DialogueBox):Void
+	/** Song dialogue plays in story mode, and in Freeplay when the option is on (never in editor tests). **/
+	function dialogueAllowed():Bool
+		return (isStoryMode || options.Settings.freeplayDialogue) && !editorTest && charTest == null;
+
+	/** The folder the chart came from (data/<folder>/): where its dialogue files are. **/
+	static function songFolder():String
+		return Song.lastFolder != null && Song.lastFolder != "" ? Song.lastFolder : SONG.song;
+
+	inline function isWeek6Song():Bool
+		return ['senpai', 'roses', 'thorns'].indexOf(SONG.song.toLowerCase()) >= 0;
+
+	/** Show dialogue before the countdown (no dialogue = straight to the countdown). **/
+	function introDialogue(box:flixel.group.FlxSpriteGroup):Void
+	{
+		if (box == null)
+		{
+			startCountdown();
+			return;
+		}
+		inCutscene = true;
+		add(box);
+	}
+
+	var endDialogueDone:Bool = false;
+	var endDialogueShowing:Bool = false;
+
+	function schoolIntro(?dialogueBox:flixel.group.FlxSpriteGroup):Void
 	{
 		var black:FlxSprite = new FlxSprite(-100, -100).makeGraphic(FlxG.width * 2, FlxG.height * 2, FlxColor.BLACK);
 		black.scrollFactor.set();
@@ -1664,10 +1719,36 @@ class PlayState extends MusicBeatState
 			backToCharacterEditor();
 			return;
 		}
+		if (endDialogueShowing)
+			return;
 		canPause = false;
 		FlxG.sound.music.volume = 0;
 		for (t in voiceTracks)
 			t.snd.volume = 0;
+		// Dialogue after the song (dialogueEnd.json): same rules as the one before it
+		if (!endDialogueDone && dialogueAllowed())
+		{
+			var dlg = DialogueFile.forSong(songFolder(), true);
+			if (dlg != null)
+			{
+				endDialogueShowing = true;
+				inCutscene = true;
+				camZooming = false; // no beat zoom on the HUD while the dialogue shows
+				for (t in voiceTracks)
+					t.snd.pause();
+				var p = new DialoguePlayer(dlg);
+				p.cameras = [camHUD];
+				p.finishThing = function()
+				{
+					endDialogueShowing = false;
+					endDialogueDone = true;
+					endSong();
+				};
+				add(p);
+				return;
+			}
+		}
+		endDialogueDone = true;
 		if (SONG.validScore)
 		{
 			#if !switch

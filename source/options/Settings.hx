@@ -35,6 +35,8 @@ class Settings
 	public static var noteOffset:Int = 0;
 	public static var downscroll:Bool = false;
 	public static var middlescroll:Bool = false;
+	/** Song dialogue also plays in Freeplay (it always plays in story mode). **/
+	public static var freeplayDialogue:Bool = false;
 	/** Pressing a key with no note to hit is not a miss. **/
 	public static var ghostTapping:Bool = false;
 	/** Your own scroll speed; 0 = use each chart's speed. **/
@@ -44,7 +46,7 @@ class Settings
 
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
-		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar"
+		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue"
 	];
 
 	static var save:FlxSave;

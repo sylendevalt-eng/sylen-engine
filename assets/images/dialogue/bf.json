@@ -1,0 +1,64 @@
+{
+	"image": "characters/BOYFRIEND",
+	"dialogue_pos": "right",
+	"no_antialiasing": false,
+	"position": [
+		0,
+		60
+	],
+	"scale": 0.8,
+	"animations": [
+		{
+			"anim": "talk",
+			"loop_name": "BF NOTE UP",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "BF idle dance",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "happy",
+			"loop_name": "BF HEY!!",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "BF HEY!!",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "scared",
+			"loop_name": "BF idle shaking",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "BF idle shaking",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "idle",
+			"loop_name": "BF idle dance",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "BF idle dance",
+			"idle_offsets": [
+				0,
+				0
+			]
+		}
+	]
+}

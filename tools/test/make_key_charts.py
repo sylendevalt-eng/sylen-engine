@@ -88,3 +88,41 @@ os.makedirs(out_dir, exist_ok=True)
 d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
 d["song"]["player2"] = "testguy"
 json.dump(d, open(os.path.join(out_dir, "hudtest.json"), "w"))
+
+# Dialogue test song ("dlgtest"): Bopeebo with Psych-format dialogue before (normal box, Boyfriend/Dad/
+# Girlfriend portraits, an angry line, a slow line, a missing portrait, music) and after (pixel box).
+out_dir = os.path.join(bin_dir, "mods/data/dlgtest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+json.dump(d, open(os.path.join(out_dir, "dlgtest.json"), "w"))
+def line(p, e, t, box="normal", speed=0.04, sound=""):
+    return {"portrait": p, "expression": e, "text": t, "boxState": box, "speed": speed, "sound": sound}
+json.dump({"dialogue": [
+    line("dad", "talk", "So you're the one dating my daughter?"),
+    line("bf", "talk", "Beep bop!"),
+    line("dad", "talk", "WHAT DID YOU JUST SAY?!", "angry", 0.02),
+    line("gf", "cheer", "Go babe!\\nYou can do it!", speed=0.06, sound="clickText"),
+    line("nobody", "talk", "(a speaker with no portrait file)")],
+    "box": "normal", "music": "breakfast"}, open(os.path.join(out_dir, "dialogue.json"), "w"), indent="\t")
+json.dump({"dialogue": [
+    line("senpai-pixel", "talk", "Not bad for a beginner."),
+    line("bf-pixel", "talk", "Beep.")], "box": "pixel", "music": ""}, open(os.path.join(out_dir, "dialogueEnd.json"), "w"), indent="\t")
+
+# Short song ("dlgshort", 8 s of Bopeebo, no vocals) with only after-song dialogue (pixel box), to test
+# the dialogue after a song without waiting for a whole song.
+import subprocess
+song_dir = os.path.join(bin_dir, "mods/songs/dlgshort")
+os.makedirs(song_dir, exist_ok=True)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(bin_dir, "assets/songs/bopeebo/Inst.ogg"), "-t", "8",
+                os.path.join(song_dir, "Inst.ogg")], check=True)
+out_dir = os.path.join(bin_dir, "mods/data/dlgshort")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo.json")).read().strip())[0]
+d["song"]["song"] = "dlgshort"
+d["song"]["needsVoices"] = False
+d["song"]["notes"] = d["song"]["notes"][:3]
+json.dump(d, open(os.path.join(out_dir, "dlgshort.json"), "w"))
+json.dump({"dialogue": [
+    line("senpai-pixel", "talk", "Not bad for a beginner."),
+    line("bf-pixel", "talk", "Beep.")], "box": "pixel", "music": ""}, open(os.path.join(out_dir, "dialogueEnd.json"), "w"), indent="\t")

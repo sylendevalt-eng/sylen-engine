@@ -1,0 +1,64 @@
+{
+	"image": "characters/GF_assets",
+	"dialogue_pos": "center",
+	"no_antialiasing": false,
+	"position": [
+		0,
+		20
+	],
+	"scale": 0.7,
+	"animations": [
+		{
+			"anim": "talk",
+			"loop_name": "GF Up Note",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "GF Dancing Beat",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "cheer",
+			"loop_name": "GF Cheer",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "GF Cheer",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "sad",
+			"loop_name": "gf sad",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "gf sad",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "scared",
+			"loop_name": "GF FEAR ",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "GF FEAR ",
+			"idle_offsets": [
+				0,
+				0
+			]
+		}
+	]
+}

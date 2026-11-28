@@ -1,0 +1,26 @@
+{
+	"image": "weeb/bfPortrait",
+	"dialogue_pos": "center",
+	"no_antialiasing": true,
+	"position": [
+		32,
+		0
+	],
+	"scale": 5.4,
+	"animations": [
+		{
+			"anim": "talk",
+			"loop_name": "Boyfriend portrait enter",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "Boyfriend portrait enter",
+			"idle_offsets": [
+				0,
+				0
+			],
+			"once": true
+		}
+	]
+}

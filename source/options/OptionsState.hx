@@ -97,6 +97,13 @@ class OptionsState extends MusicBeatState
 						set: function(v) Settings.middlescroll = v
 					},
 					{
+						name: "Dialogue in Freeplay",
+						desc: "Song dialogue (before and after songs) also plays in Freeplay. It always plays in story mode.",
+						kind: TOGGLE,
+						get: function() return Settings.freeplayDialogue,
+						set: function(v) Settings.freeplayDialogue = v
+					},
+					{
 						name: "Ghost tapping",
 						desc: "Pressing a key when there's no note to hit doesn't count as a miss.",
 						kind: TOGGLE,

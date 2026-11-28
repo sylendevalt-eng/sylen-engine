@@ -1,0 +1,38 @@
+{
+	"image": "characters/DADDY_DEAREST",
+	"dialogue_pos": "left",
+	"no_antialiasing": false,
+	"position": [
+		0,
+		20
+	],
+	"scale": 0.7,
+	"animations": [
+		{
+			"anim": "talk",
+			"loop_name": "Dad Sing Note UP",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "Dad idle dance",
+			"idle_offsets": [
+				0,
+				0
+			]
+		},
+		{
+			"anim": "idle",
+			"loop_name": "Dad idle dance",
+			"loop_offsets": [
+				0,
+				0
+			],
+			"idle_name": "Dad idle dance",
+			"idle_offsets": [
+				0,
+				0
+			]
+		}
+	]
+}
