@@ -3742,7 +3742,7 @@ class ChartCheckPopup extends UIPopup
 	{
 		UI.mouseOverUI = true;
 		super.update(elapsed);
-		if (exists && FlxG.keys.justPressed.ESCAPE)
+		if (!closed && FlxG.keys.justPressed.ESCAPE)
 			close();
 	}
 }
@@ -3758,11 +3758,15 @@ class KeybindPopup extends UIPopup
 	var x0:Int;
 	var y0:Int;
 	var rowButtons:Array<UIButton> = [];
+	/** The keybinds as they were when the window opened, restored by Cancel. **/
+	var snapshot:Map<String, Array<KeyCombo>> = new Map();
 
 	public function new()
 	{
 		super();
 		closeOnOutsideClick = false;
+		for (id in EditorSettings.binds.keys())
+			snapshot.set(id, EditorSettings.binds.get(id).copy());
 		var w = 640, h = 560;
 		x0 = Std.int((FlxG.width - w) / 2);
 		y0 = Std.int((FlxG.height - h) / 2);
@@ -3773,7 +3777,7 @@ class KeybindPopup extends UIPopup
 		add(UI.rect(0, 0, FlxG.width, FlxG.height, 0x99000000));
 		add(UI.box(x0, y0, w, h, UI.PANEL, UI.ACCENT));
 		add(UI.text(x0 + 16, y0 + 12, w - 32, "Chart editor keybinds", 15, UI.TEXT, true));
-		waitText = UI.text(x0 + 16, y0 + 34, w - 32, "Click an action, then press the new key (with Ctrl/Shift/Alt if you want). Esc cancels.", 12, UI.TEXT_QUIET);
+		waitText = UI.text(x0 + 16, y0 + 34, w - 32, "Click an action, then press a key. Done saves; Cancel or Esc undoes.", 12, UI.TEXT_QUIET);
 		add(waitText);
 		buildPage();
 		var prev = new UIButton(x0 + 16, y0 + h - 38, 90, 26, "◀ Prev", function()
@@ -3796,21 +3800,34 @@ class KeybindPopup extends UIPopup
 		});
 		next.setPopupOwner(this);
 		add(next);
-		var reset = new UIButton(x0 + w - 312, y0 + h - 38, 190, 26, "Reset all to defaults", function()
+		var reset = new UIButton(x0 + w - 408, y0 + h - 38, 190, 26, "Reset all to defaults", function()
 		{
 			EditorSettings.resetBinds();
-			EditorSettings.flush();
+			waitText.text = "All keys reset to defaults. Press Done to keep this, or Cancel to undo.";
+			waitText.color = UI.WARN;
 			buildPage();
 		});
 		reset.setPopupOwner(this);
 		add(reset);
+		var cancel = new UIButton(x0 + w - 202, y0 + h - 38, 90, 26, "Cancel", cancelChanges);
+		cancel.setPopupOwner(this);
+		add(cancel);
 		var done = new UIButton(x0 + w - 106, y0 + h - 38, 90, 26, "Done", function()
 		{
+			// Keep the changes and save them
 			EditorSettings.flush();
 			close();
 		});
 		done.setPopupOwner(this);
 		add(done);
+	}
+
+	/** Put back the keys from when the window opened, and close without saving. **/
+	function cancelChanges():Void
+	{
+		for (id in snapshot.keys())
+			EditorSettings.binds.set(id, snapshot.get(id).copy());
+		close();
 	}
 
 	function buildPage():Void
@@ -3855,7 +3872,7 @@ class KeybindPopup extends UIPopup
 	{
 		UI.mouseOverUI = true;
 		super.update(elapsed);
-		if (!exists)
+		if (closed)
 			return;
 		if (waiting != null)
 		{
@@ -3889,10 +3906,7 @@ class KeybindPopup extends UIPopup
 			return;
 		}
 		if (FlxG.keys.justPressed.ESCAPE)
-		{
-			EditorSettings.flush();
-			close();
-		}
+			cancelChanges();
 	}
 }
 
@@ -3946,7 +3960,7 @@ class EditorSettingsPopup extends UIPopup
 	{
 		UI.mouseOverUI = true;
 		super.update(elapsed);
-		if (exists && FlxG.keys.justPressed.ESCAPE)
+		if (!closed && FlxG.keys.justPressed.ESCAPE)
 		{
 			EditorSettings.flush();
 			close();

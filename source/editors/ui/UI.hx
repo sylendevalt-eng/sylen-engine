@@ -89,13 +89,28 @@ class UI
 	{
 		mouseOverUI = false;
 		hoverTip = null;
+		// Popups closed last frame are destroyed now, outside of any update loop.
+		// (Destroying a popup from inside its own button click crashed the game.)
+		if (closedPopups.length > 0)
+		{
+			var list = closedPopups;
+			closedPopups = [];
+			for (p in list)
+				p.destroy();
+		}
+		// Forget text boxes that no longer exist (closed dialogs)
+		inputs = [for (i in inputs) if (i != null && i.exists) i];
 	}
+
+	/** Popups waiting to be destroyed at the start of the next frame. **/
+	public static var closedPopups:Array<UIPopup> = [];
 
 	/** Reset global state when an editor closes. **/
 	public static function reset():Void
 	{
 		inputs = [];
 		popup = null;
+		closedPopups = [];
 		mouseOverUI = false;
 		hoverTip = null;
 	}
@@ -161,20 +176,41 @@ class UIPopup extends FlxSpriteGroup
 		FlxG.state.add(this);
 	}
 
+	public var closed(default, null):Bool = false;
+
+	/**
+		Close the popup. It disappears at once but is only destroyed at the start of the
+		next frame, because close() is usually called from one of its own buttons while
+		the popup is still being updated.
+	**/
 	public function close():Void
 	{
+		if (closed)
+			return;
+		closed = true;
 		if (UI.popup == this)
 			UI.popup = null;
-		FlxG.state.remove(this, true);
+		visible = false;
+		active = false;
+		for (m in members)
+			if (m != null && Std.isOfType(m, UITextField))
+			{
+				var tf:UITextField = cast m;
+				tf.input.hasFocus = false;
+			}
+		if (FlxG.state != null)
+			FlxG.state.remove(this, true);
 		if (onClose != null)
 			onClose();
-		destroy();
+		UI.closedPopups.push(this);
 	}
 
 	override function update(elapsed:Float)
 	{
+		if (closed)
+			return;
 		super.update(elapsed);
-		if (!exists)
+		if (closed || !exists)
 			return;
 		if (UI.mouseIn(px, py, pw, ph))
 			UI.mouseOverUI = true;
@@ -596,7 +632,7 @@ class UIListPopup extends UIPopup
 
 	override function update(elapsed:Float)
 	{
-		if (!exists)
+		if (closed)
 			return;
 		var over = UI.mouseIn(px, py, pw, ph);
 		if (over)
@@ -723,7 +759,7 @@ class UIMenuPopup extends UIPopup
 
 	override function update(elapsed:Float)
 	{
-		if (!exists)
+		if (closed)
 			return;
 		if (UI.mouseIn(px, py, pw, ph))
 		{
@@ -826,7 +862,7 @@ class UIDialog extends UIPopup
 	{
 		UI.mouseOverUI = true;
 		super.update(elapsed);
-		if (exists && FlxG.keys.justPressed.ESCAPE)
+		if (!closed && FlxG.keys.justPressed.ESCAPE)
 			close();
 	}
 
