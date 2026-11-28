@@ -1,5 +1,6 @@
 package;
 
+import scene.SongScene;
 import triggers.TriggerSystem;
 import Section.SwagSection;
 import Song.SwagSong;
@@ -54,7 +55,10 @@ class PlayState extends MusicBeatState
 	/** Name of the difficulty being played ("Easy", "Normal", "Hard" or a custom one). **/
 	public static var difficultyName:String = null;
 	/** Every named object of the current stage (for stage behaviours, triggers and groups). **/
-	public var stageObjects:Map<String, stages.StageSprite> = new Map();
+	public var stageObjects(get, never):Map<String, stages.StageSprite>;
+
+	inline function get_stageObjects()
+		return scene.stageObjects;
 	public static var SONG:SwagSong;
 	public static var isStoryMode:Bool = false;
 	public static var storyWeek:Int = 0;
@@ -65,9 +69,21 @@ class PlayState extends MusicBeatState
 
 	private var vocals:FlxSound;
 
-	private var dad:Character;
-	private var gf:Character;
-	private var boyfriend:Boyfriend;
+	/** Stage, characters, camera, triggers and visual events (shared with the editor preview). **/
+	public var scene:SongScene;
+
+	var dad(get, never):Character;
+	var gf(get, never):Character;
+	var boyfriend(get, never):Boyfriend;
+
+	inline function get_dad()
+		return scene.dad;
+
+	inline function get_gf()
+		return scene.gf;
+
+	inline function get_boyfriend()
+		return scene.boyfriend;
 
 	private var notes:FlxTypedGroup<Note>;
 	private var unspawnNotes:Array<Note> = [];
@@ -75,7 +91,10 @@ class PlayState extends MusicBeatState
 	private var strumLine:FlxSprite;
 	private var curSection:Int = 0;
 
-	private var camFollow:FlxObject;
+	var camFollow(get, never):FlxObject;
+
+	inline function get_camFollow()
+		return scene.camFollow;
 
 	private static var prevCamFollow:FlxObject;
 
@@ -85,10 +104,22 @@ class PlayState extends MusicBeatState
 	/** Pool of note splashes (reused, never more than are visible at once). **/
 	var grpNoteSplashes:FlxTypedGroup<NoteSplash>;
 
-	private var camZooming:Bool = false;
+	var camZooming(get, set):Bool;
+
+	inline function get_camZooming()
+		return scene.camZooming;
+
+	inline function set_camZooming(v:Bool)
+		return scene.camZooming = v;
 	private var curSong:String = "";
 
-	private var gfSpeed:Int = 1;
+	var gfSpeed(get, set):Int;
+
+	inline function get_gfSpeed()
+		return scene.gfSpeed;
+
+	inline function set_gfSpeed(v:Int)
+		return scene.gfSpeed = v;
 	private var health:Float = 1;
 	private var combo:Int = 0;
 
@@ -137,22 +168,21 @@ class PlayState extends MusicBeatState
 	var timeTxt:FlxText;
 	var songPercent:Float = 0;
 
-	// ---- Camera: per-character settings from the chart (see chart.CameraSettings)
-	var camSettings:chart.CameraSettings;
-	var stageZoom:Float = 1.05;
-	/** Where the camera looks for the focused character, before "follows notes" leaning. **/
-	var camBase:flixel.math.FlxPoint = new flixel.math.FlxPoint();
-	var camBaseSet:Bool = false;
-	var camMover:FlxObject;
-	var camMoving:Bool = false;
-	var camMoveT:Float = 0;
-	var camMoveDur:Float = 0;
-	var camMoveEase:Float->Float;
-	var camMoveFrom:flixel.math.FlxPoint = new flixel.math.FlxPoint();
-	var zoomFrom:Float = 1;
-	var zoomTo:Float = 1;
-	/** A character's custom zoom is in use (the zoom follows it even before the beat zooms start). **/
-	var zoomOverride:Bool = false;
+	// The camera, triggers and characters live in `scene` (scene.SongScene).
+	var camMoving(get, never):Bool;
+
+	inline function get_camMoving()
+		return scene.camMoving;
+
+	var camTarget(get, never):Int;
+
+	inline function get_camTarget()
+		return scene.camTarget;
+
+	public var triggers(get, never):TriggerSystem;
+
+	inline function get_triggers()
+		return scene.triggers;
 
 	/** F5 hot reload: song time to continue from after reloading (-1 = start normally). **/
 	static var hotReloadAt:Float = -1;
@@ -181,8 +211,6 @@ class PlayState extends MusicBeatState
 		FlxG.resetState();
 	}
 
-	/** Geometry Dash-style triggers (groups of things changed by chart events). **/
-	public var triggers:TriggerSystem = new TriggerSystem();
 
 	/** Test hook (CLAUDE_TRACE_AUDIO=1): prints clock and vocal sync once a second. **/
 	static var traceAudio:Bool = #if sys Sys.getEnv("CLAUDE_TRACE_AUDIO") == "1" #else false #end;
@@ -209,7 +237,13 @@ class PlayState extends MusicBeatState
 		return raw + Math.min(100, (now - lastMusicStamp) * 1000);
 	}
 	var songEvents:Array<chart.ChartData.ChartEvent> = [];
-	var camForced:Bool = false;
+	var camForced(get, set):Bool;
+
+	inline function get_camForced()
+		return scene.camForced;
+
+	inline function set_camForced(v:Bool)
+		return scene.camForced = v;
 	var baseScrollSpeed:Float = 1;
 
 	private var iconP1:HealthIcon;
@@ -243,7 +277,13 @@ class PlayState extends MusicBeatState
 
 	public static var campaignScore:Int = 0;
 
-	var defaultCamZoom:Float = 1.05;
+	var defaultCamZoom(get, set):Float;
+
+	inline function get_defaultCamZoom()
+		return scene.defaultCamZoom;
+
+	inline function set_defaultCamZoom(v:Float)
+		return scene.defaultCamZoom = v;
 
 	// how big to stretch the pixel art assets
 	public static var daPixelZoom:Float = 6;
@@ -272,7 +312,6 @@ class PlayState extends MusicBeatState
 		if (options.Settings.scrollSpeed > 0)
 			SONG.speed = baseScrollSpeed = options.Settings.scrollSpeed;
 		Conductor.safeZoneOffset = options.Settings.hitWindow;
-		camSettings = chart.CameraSettings.fromJson(SONG.camera);
 		// var gameCam:FlxCamera = FlxG.camera;
 		camGame = new FlxCamera();
 		camHUD = new FlxCamera();
@@ -319,72 +358,18 @@ class PlayState extends MusicBeatState
 				dialogue = CoolUtil.coolTextFile('data/thorns/thornsDialogue.txt');
 		}
 
-		// ---- Stage: stages/<name>.json (Psych Engine format), chosen by the chart or the song ----
-		curStage = (SONG.stage != null && SONG.stage != '') ? SONG.stage : stages.StageData.vanillaSongStage(SONG.song);
-		var stageFile = stages.StageData.getFile(curStage);
-		defaultCamZoom = stageFile.defaultZoom;
-		isPixelStage = stageFile.isPixelStage == true;
+		// ---- Stage, characters, camera and triggers: the shared scene (also used by the editor preview) ----
+		scene = new SongScene(SONG, camGame, camHUD, Song.lastChart != null ? Song.lastChart.events : [], isStoryMode);
+		scene.cameraOnNote = options.Settings.cameraOnNote;
+		scene.zoomsAllowed = options.Settings.zoomsOn();
+		scene.flashingLights = options.Settings.flashingLights;
+		scene.onFocus = onCameraFocus;
+		add(scene);
+		curStage = scene.curStage;
+		isPixelStage = scene.isPixelStage;
 		halloweenLevel = isHalloween = curStage == 'spooky';
-		if (stageFile.camera_boyfriend != null)
-			bfCamOffset = stageFile.camera_boyfriend;
-		if (stageFile.camera_opponent != null)
-			dadCamOffset = stageFile.camera_opponent;
-
-		// Girlfriend: the chart's choice, otherwise the stage's usual one
-		var gfVersion:String = SONG.gfVersion;
-		if (gfVersion == null || gfVersion == '' || gfVersion == 'gf')
-		{
-			gfVersion = 'gf';
-			switch (curStage)
-			{
-				case 'limo':
-					gfVersion = 'gf-car';
-				case 'mall' | 'mallEvil':
-					gfVersion = 'gf-christmas';
-				case 'school' | 'schoolEvil':
-					gfVersion = 'gf-pixel';
-			}
-		}
-
-		gf = new Character(0, 0, gfVersion);
-		startCharacterPos(gf, stageFile.girlfriend[0], stageFile.girlfriend[1]);
-		gf.scrollFactor.set(0.95, 0.95);
-		if (stageFile.hide_girlfriend == true)
-			gf.visible = false;
-
-		dad = new Character(0, 0, SONG.player2);
-		startCharacterPos(dad, stageFile.opponent[0], stageFile.opponent[1]);
-		if (dad.curCharacter.startsWith('gf'))
-		{
-			// Girlfriend as the opponent (Tutorial): she takes her own spot
-			startCharacterPos(dad, stageFile.girlfriend[0], stageFile.girlfriend[1]);
-			gf.visible = false;
-		}
-
-		var camPos:FlxPoint = new FlxPoint(gf.getGraphicMidpoint().x + gf.cameraPosition[0], gf.getGraphicMidpoint().y + gf.cameraPosition[1]);
 		if (dad.curCharacter.startsWith('gf') && isStoryMode)
-		{
-			camPos.x += 600;
 			tweenCamIn();
-		}
-
-		boyfriend = new Boyfriend(0, 0, SONG.player1);
-		startCharacterPos(boyfriend, stageFile.boyfriend[0], stageFile.boyfriend[1]);
-
-		// Build the stage in file order; characters go where the file puts their layers
-		var placed:Map<String, Bool> = new Map();
-		function placeChar(which:String)
-		{
-			if (placed.exists(which))
-				return;
-			placed.set(which, true);
-			if (curStage == 'schoolEvil' && Lambda.count(placed) == 1)
-				add(new FlxTrail(dad, null, 4, 24, 0.3, 0.069)); // Spirit's trail sits behind the characters
-			add(which == 'gf' ? gf : (which == 'dad' ? dad : boyfriend));
-		}
-		stageObjects = stages.StageData.buildObjects(stageFile.objects, function(o) add(o), placeChar);
-		for (c in ['gf', 'dad', 'boyfriend'])
-			placeChar(c);
 		setupStageBehaviour();
 
 		var doof:DialogueBox = new DialogueBox(false, dialogue);
@@ -416,25 +401,10 @@ class PlayState extends MusicBeatState
 
 		// add(strumLine);
 
-		camFollow = new FlxObject(0, 0, 1, 1);
-
-		camFollow.setPosition(camPos.x, camPos.y);
-
-		if (prevCamFollow != null)
-		{
-			camFollow = prevCamFollow;
-			prevCamFollow = null;
-		}
-
-		add(camFollow);
-
-		FlxG.camera.follow(camFollow, LOCKON, 0.04);
-		camMover = new FlxObject(0, 0, 1, 1);
-		add(camMover);
-		// FlxG.camera.setScrollBounds(0, FlxG.width, 0, FlxG.height);
-		FlxG.camera.zoom = defaultCamZoom;
-		stageZoom = defaultCamZoom;
-		FlxG.camera.focusOn(camFollow.getPosition());
+		// Story mode carries the camera position over from the previous song
+		var carried = prevCamFollow;
+		prevCamFollow = null;
+		scene.startCamera(carried);
 
 		FlxG.worldBounds.set(0, 0, FlxG.width, FlxG.height);
 
@@ -448,7 +418,7 @@ class PlayState extends MusicBeatState
 		healthBar = new FlxBar(healthBarBG.x + 4, healthBarBG.y + 4, RIGHT_TO_LEFT, Std.int(healthBarBG.width - 8), Std.int(healthBarBG.height - 8), this,
 			'health', 0, 2);
 		healthBar.scrollFactor.set();
-		healthBar.createFilledBar(0xFFFF0000, 0xFF66FF33);
+		healthBar.createFilledBar(dad.healthColor, boyfriend.healthColor); // each side in its character's colour (Psych style)
 		// healthBar
 		add(healthBar);
 
@@ -561,8 +531,6 @@ class PlayState extends MusicBeatState
 
 		if (options.Settings.lowEnd)
 			lowEndPass();
-		setupTriggers();
-
 		super.create();
 	}
 
@@ -960,6 +928,20 @@ class PlayState extends MusicBeatState
 		}
 	}
 
+	/** The camera switched character: the original game's Tutorial zooms and Mom's vocals. **/
+	function onCameraFocus(opponent:Bool):Void
+	{
+		if (opponent)
+		{
+			if (dad.curCharacter == 'mom')
+				setVoice(false, true);
+			if (SONG.song.toLowerCase() == 'tutorial')
+				tweenCamIn();
+		}
+		else if (SONG.song.toLowerCase() == 'tutorial')
+			FlxTween.tween(FlxG.camera, {zoom: 1}, (Conductor.stepCrochet * 4 / 1000), {ease: FlxEase.elasticInOut});
+	}
+
 	function tweenCamIn():Void
 	{
 		FlxTween.tween(FlxG.camera, {zoom: 1.3}, (Conductor.stepCrochet * 4 / 1000), {ease: FlxEase.elasticInOut});
@@ -1065,84 +1047,6 @@ class PlayState extends MusicBeatState
 	var canPause:Bool = true;
 
 	/** Which character the camera is on: 0 = Boyfriend, 1 = opponent, -1 = not set yet. **/
-	var camTarget:Int = -1;
-	/** Extra camera offset when looking at Boyfriend on this stage. **/
-	var bfCamOffset:Array<Float> = [0, 0];
-	/** Extra camera offset when looking at the opponent on this stage. **/
-	var dadCamOffset:Array<Float> = [0, 0];
-
-	/** Put a character at a slot position plus the character's own offset. **/
-	function startCharacterPos(char:Character, x:Float, y:Float):Void
-	{
-		char.x = x + char.positionArray[0];
-		char.y = y + char.positionArray[1];
-	}
-
-	/** Point the camera at the opponent (true) or Boyfriend (false), like Psych Engine. **/
-	function moveCamera(opponent:Bool):Void
-	{
-		if (opponent)
-		{
-			camFollow.setPosition(dad.getMidpoint().x + 150, dad.getMidpoint().y - 100);
-			camFollow.x += dad.cameraPosition[0] + dadCamOffset[0];
-			camFollow.y += dad.cameraPosition[1] + dadCamOffset[1];
-		}
-		else
-		{
-			camFollow.setPosition(boyfriend.getMidpoint().x - 100, boyfriend.getMidpoint().y - 100);
-			camFollow.x -= boyfriend.cameraPosition[0] - bfCamOffset[0];
-			camFollow.y += boyfriend.cameraPosition[1] + bfCamOffset[1];
-		}
-		applyCameraSettings(opponent);
-	}
-
-	/**
-		Use the focused character's camera settings from the chart. Every switch reads that
-		character's own settings, so one character's settings never carry over to the other;
-		anything left at "default" behaves exactly like the original game.
-	**/
-	function applyCameraSettings(opponent:Bool):Void
-	{
-		if (camSettings == null)
-			return;
-		var cs = opponent ? camSettings.dad : camSettings.bf;
-		camFollow.x += cs.x;
-		camFollow.y += cs.y;
-		camBase.set(camFollow.x, camFollow.y);
-		camBaseSet = true;
-
-		// Zoom: the character's own zoom, or the stage's
-		var wantZoom = cs.zoom >= 0 ? cs.zoom : stageZoom;
-		zoomOverride = cs.zoom >= 0 || defaultCamZoom != stageZoom;
-		defaultCamZoom = wantZoom;
-
-		if (!cs.customMove())
-		{
-			// Original behaviour: the camera glides after camFollow on its own
-			if (camMoving)
-				stopCameraMove();
-			return;
-		}
-		var dur = cs.moveTime();
-		if (dur <= 0)
-		{
-			stopCameraMove();
-			FlxG.camera.focusOn(camFollow.getPosition());
-			FlxG.camera.zoom = wantZoom;
-			return;
-		}
-		// Custom move: drive the camera along the chosen curve for `dur` seconds
-		camMoveFrom.set(FlxG.camera.scroll.x + FlxG.camera.width / 2, FlxG.camera.scroll.y + FlxG.camera.height / 2);
-		camMover.setPosition(camMoveFrom.x, camMoveFrom.y);
-		camMoveT = 0;
-		camMoveDur = dur;
-		camMoveEase = chart.CameraSettings.CameraSide.easeFn(cs.ease);
-		zoomFrom = FlxG.camera.zoom;
-		zoomTo = wantZoom;
-		camMoving = true;
-		FlxG.camera.follow(camMover, LOCKON, 1);
-	}
-
 	/** Low-end mode: no smoothing (antialiasing) on anything in the song, and stage animations stopped. **/
 	function lowEndPass():Void
 	{
@@ -1171,132 +1075,6 @@ class PlayState extends MusicBeatState
 			}
 		}
 		walk(cast this);
-	}
-
-	/** Built-in trigger groups and the stage's own groups. **/
-	function setupTriggers():Void
-	{
-		triggers.addSprite("bf", boyfriend);
-		triggers.addSprite("boyfriend", boyfriend);
-		triggers.addSprite("dad", dad);
-		triggers.addSprite("opponent", dad);
-		triggers.addSprite("gf", gf);
-		triggers.addSprite("girlfriend", gf);
-		triggers.addCamera("hud", camHUD);
-		for (name in stageObjects.keys())
-		{
-			var o = stageObjects.get(name);
-			triggers.addSprite("stage", o);
-			if (!name.startsWith("_object"))
-				triggers.addSprite(name, o);
-			for (g in o.groups)
-				triggers.addSprite(g, o);
-		}
-		triggers.onCamera = cameraTrigger;
-	}
-
-	/**
-		"Camera Trigger" event. Actions (Value 1): zoom, move, shake, flash, reset.
-		Value 2: zoom=1.2 / x=100 y=200 / shake=0.02 / color=FFFFFF, plus time= and ease=.
-	**/
-	function cameraTrigger(action:String, p:Map<String, String>, secs:Float, ease:Float->Float):Void
-	{
-		inline function n(k:String, d:Float):Float
-		{
-			var f = p.exists(k) ? Std.parseFloat(p.get(k)) : Math.NaN;
-			return Math.isNaN(f) ? d : f;
-		}
-		switch (action)
-		{
-			case "zoom":
-				var z = n("zoom", defaultCamZoom);
-				defaultCamZoom = z;
-				zoomOverride = true;
-				if (secs <= 0)
-					FlxG.camera.zoom = z;
-				else
-					FlxTween.num(FlxG.camera.zoom, z, secs, {ease: ease}, function(v) FlxG.camera.zoom = v);
-			case "move":
-				camForced = true;
-				camFollow.setPosition(n("x", camFollow.x), n("y", camFollow.y));
-				if (secs <= 0)
-				{
-					stopCameraMove();
-					FlxG.camera.focusOn(camFollow.getPosition());
-				}
-				else
-				{
-					camMoveFrom.set(FlxG.camera.scroll.x + FlxG.camera.width / 2, FlxG.camera.scroll.y + FlxG.camera.height / 2);
-					camMover.setPosition(camMoveFrom.x, camMoveFrom.y);
-					camMoveT = 0;
-					camMoveDur = secs;
-					camMoveEase = ease;
-					zoomFrom = zoomTo = FlxG.camera.zoom;
-					camMoving = true;
-					FlxG.camera.follow(camMover, LOCKON, 1);
-				}
-			case "shake":
-				FlxG.camera.shake(n("shake", 0.02), secs > 0 ? secs : 0.3);
-			case "flash":
-				if (options.Settings.flashingLights)
-					FlxG.camera.flash(FlxColor.fromString("#" + (p.exists("color") ? p.get("color") : "FFFFFF")), secs > 0 ? secs : 0.5);
-			case "reset":
-				camForced = false;
-				zoomOverride = false;
-				defaultCamZoom = stageZoom;
-				if (camTarget >= 0)
-					moveCamera(camTarget == 1);
-		}
-	}
-
-	function stopCameraMove():Void
-	{
-		camMoving = false;
-		FlxG.camera.follow(camFollow, LOCKON, 0.04);
-	}
-
-	/** Runs every frame: custom camera moves, "camera follows notes" leaning, custom zoom. **/
-	function updateCamera(elapsed:Float):Void
-	{
-		// Lean toward the note the focused character is singing
-		if (camBaseSet && !camForced && !inCutscene)
-		{
-			var lx = 0.0, ly = 0.0;
-			if (options.Settings.cameraOnNote && camTarget >= 0)
-			{
-				var ch:Character = camTarget == 0 ? boyfriend : dad;
-				if (ch.animation.curAnim != null)
-				{
-					var n = ch.animation.curAnim.name;
-					if (n.startsWith('sing') && !n.endsWith('miss'))
-					{
-						var amt = 25;
-						if (n.startsWith('singLEFT'))
-							lx = -amt;
-						else if (n.startsWith('singRIGHT'))
-							lx = amt;
-						else if (n.startsWith('singUP'))
-							ly = -amt;
-						else if (n.startsWith('singDOWN'))
-							ly = amt;
-					}
-				}
-			}
-			camFollow.setPosition(camBase.x + lx, camBase.y + ly);
-		}
-
-		if (camMoving)
-		{
-			camMoveT += elapsed;
-			var p = Math.min(1, camMoveT / camMoveDur);
-			var e = camMoveEase(p);
-			camMover.setPosition(camMoveFrom.x + (camFollow.x - camMoveFrom.x) * e, camMoveFrom.y + (camFollow.y - camMoveFrom.y) * e);
-			FlxG.camera.zoom = zoomFrom + (zoomTo - zoomFrom) * e;
-			if (p >= 1)
-				stopCameraMove();
-		}
-		else if (zoomOverride && !camZooming)
-			FlxG.camera.zoom = FlxMath.lerp(defaultCamZoom, FlxG.camera.zoom, Math.pow(0.95, elapsed * 60));
 	}
 
 	/** Hook up the animated parts of the base-game stages. Any part a stage file doesn't have is just skipped. **/
@@ -1377,11 +1155,9 @@ class PlayState extends MusicBeatState
 			var e = songEvents.shift();
 			if (e.time < testStart - 1)
 			{
-				// Starting mid-song (editor test): triggers and camera settings still set the scene
-				if (TriggerSystem.isTrigger(e.name) && e.name != "Pulse Group")
-					triggers.run(e.name, e.value1, e.value2, e.time, true);
-				else if (e.name == "Camera Settings")
-					camSettings.side(e.value1).applyText(e.value2);
+				// Starting mid-song (editor test, hot reload): lasting effects still set the scene
+				if (SongScene.handles(e.name))
+					scene.runEvent(e.name, e.value1, e.value2, e.time, true);
 				continue;
 			}
 			try
@@ -1395,73 +1171,16 @@ class PlayState extends MusicBeatState
 		}
 	}
 
-	function eventTarget(v:String, ?fallback:Character):Character
-	{
-		switch (v.trim().toLowerCase())
-		{
-			case "bf" | "boyfriend" | "0":
-				return boyfriend;
-			case "gf" | "girlfriend" | "2":
-				return gf;
-			case "dad" | "opponent" | "1":
-				return dad;
-		}
-		return fallback != null ? fallback : dad;
-	}
-
 	function runEvent(name:String, v1:String, v2:String):Void
 	{
+		if (SongScene.handles(name))
+		{
+			scene.runEvent(name, v1, v2, Conductor.songPosition);
+			return;
+		}
 		var f1 = Std.parseFloat(v1), f2 = Std.parseFloat(v2);
 		switch (name)
 		{
-			case "Hey!":
-				var who = v1.trim().toLowerCase();
-				if (who != "gf" && who != "girlfriend" && who != "1")
-					boyfriend.playAnim('hey', true);
-				if (who != "bf" && who != "boyfriend" && who != "0")
-					gf.playAnim('cheer', true);
-			case "Set GF Speed":
-				var sp = Std.parseInt(v1);
-				gfSpeed = (sp == null || sp < 1) ? 1 : sp;
-			case "Add Camera Zoom":
-				if (FlxG.camera.zoom < 1.35 && options.Settings.zoomsOn())
-				{
-					FlxG.camera.zoom += Math.isNaN(f1) ? 0.015 : f1;
-					camHUD.zoom += Math.isNaN(f2) ? 0.03 : f2;
-				}
-			case "Play Animation":
-				var ch = eventTarget(v2, dad);
-				if (ch.animation.getByName(v1) != null)
-					ch.playAnim(v1, true);
-			case "Move Group" | "Rotate Group" | "Scale Group" | "Fade Group" | "Colour Group" | "Show/Hide Group" | "Pulse Group" | "Follow Group" |
-				"Camera Trigger":
-				triggers.run(name, v1, v2, Conductor.songPosition, false);
-			case "Camera Settings":
-				// Change one character's camera settings from here on (v1 = BF or Dad, v2 = settings)
-				var cs = camSettings.side(v1);
-				cs.applyText(v2);
-				var isBf = cs == camSettings.bf;
-				if (camTarget == (isBf ? 0 : 1))
-					moveCamera(!isBf);
-			case "Camera Follow Pos":
-				if (Math.isNaN(f1) && Math.isNaN(f2))
-					camForced = false;
-				else
-				{
-					camForced = true;
-					if (camMoving)
-						stopCameraMove();
-					camFollow.setPosition(Math.isNaN(f1) ? 0 : f1, Math.isNaN(f2) ? 0 : f2);
-				}
-			case "Screen Shake":
-				for (pair in [{v: v1, cam: FlxG.camera}, {v: v2, cam: camHUD}])
-				{
-					var parts = pair.v.split(",");
-					var dur = Std.parseFloat(parts[0]);
-					var amt = parts.length > 1 ? Std.parseFloat(parts[1]) : Math.NaN;
-					if (!Math.isNaN(dur) && !Math.isNaN(amt) && dur > 0 && amt != 0)
-						pair.cam.shake(amt, dur);
-				}
 			case "Change Scroll Speed":
 				var mult = Math.isNaN(f1) ? 1 : f1;
 				var target = baseScrollSpeed * mult;
@@ -1508,7 +1227,7 @@ class PlayState extends MusicBeatState
 		super.update(elapsed);
 
 		processEvents();
-		triggers.update(Conductor.songPosition);
+		scene.triggers.update(Conductor.songPosition);
 		syncVoices();
 
 		scoreTxt.text = hudText();
@@ -1644,36 +1363,13 @@ class PlayState extends MusicBeatState
 			// Conductor.lastSongPos = FlxG.sound.music.time;
 		}
 
-		updateCamera(elapsed);
-		if (generatedMusic && !camForced && PlayState.SONG.notes[curSectionIndex()] != null)
-		{
-			if (curBeat % 4 == 0)
-			{
-				// trace(PlayState.SONG.notes[curSectionIndex()].mustHitSection);
-			}
-
-			var mustHit = PlayState.SONG.notes[curSectionIndex()].mustHitSection;
-			if (camTarget != (mustHit ? 0 : 1))
-			{
-				camTarget = mustHit ? 0 : 1;
-				moveCamera(!mustHit);
-				if (!mustHit)
-				{
-					if (dad.curCharacter == 'mom')
-						setVoice(false, true);
-					if (SONG.song.toLowerCase() == 'tutorial')
-						tweenCamIn();
-				}
-				else if (SONG.song.toLowerCase() == 'tutorial')
-					FlxTween.tween(FlxG.camera, {zoom: 1}, (Conductor.stepCrochet * 4 / 1000), {ease: FlxEase.elasticInOut});
-			}
-		}
-
-		if (camZooming && !camMoving)
-		{
-			FlxG.camera.zoom = FlxMath.lerp(defaultCamZoom, FlxG.camera.zoom, 0.95);
-			camHUD.zoom = FlxMath.lerp(1, camHUD.zoom, 0.95);
-		}
+		scene.songTime = Conductor.songPosition;
+		if (!inCutscene)
+			scene.updateCamera(elapsed);
+		// Older charts: the section's Must hit picks the camera's character (charts with
+		// Character Camera triggers move it with their triggers instead)
+		if (generatedMusic && PlayState.SONG.notes[curSectionIndex()] != null)
+			scene.sectionFocus(PlayState.SONG.notes[curSectionIndex()].mustHitSection);
 
 		FlxG.watch.addQuick("beatShit", curBeat);
 		FlxG.watch.addQuick("stepShit", curStep);
@@ -2534,9 +2230,7 @@ class PlayState extends MusicBeatState
 			// else
 			// Conductor.changeBPM(SONG.bpm);
 
-			// Dad doesnt interupt his own notes
-			if (SONG.notes[curSectionIndex()].mustHitSection)
-				dad.dance();
+
 		}
 		// FlxG.log.add('change bpm' + SONG.notes[curSectionIndex()].changeBPM);
 		wiggleShit.update(Conductor.crochet);
@@ -2548,11 +2242,7 @@ class PlayState extends MusicBeatState
 			camHUD.zoom += 0.03;
 		}
 
-		if (camZooming && options.Settings.zoomsOn() && !camMoving && FlxG.camera.zoom < 1.35 && curBeat % 4 == 0)
-		{
-			FlxG.camera.zoom += 0.015;
-			camHUD.zoom += 0.03;
-		}
+		scene.beatZoom(curBeat);
 
 		iconP1.setGraphicSize(Std.int(iconP1.width + 30));
 		iconP2.setGraphicSize(Std.int(iconP2.width + 30));
@@ -2560,15 +2250,9 @@ class PlayState extends MusicBeatState
 		iconP1.updateHitbox();
 		iconP2.updateHitbox();
 
-		if (curBeat % gfSpeed == 0)
-		{
-			gf.dance();
-		}
-
-		if (!boyfriend.animation.curAnim.name.startsWith("sing"))
-		{
-			boyfriend.playAnim('idle');
-		}
+		// Characters' beat (Dad doesn't interrupt his own notes)
+		var sec = SONG.notes[curSectionIndex()];
+		scene.beatDance(curBeat, sec != null && sec.mustHitSection);
 
 		if (curBeat % 8 == 7 && curSong == 'Bopeebo')
 		{

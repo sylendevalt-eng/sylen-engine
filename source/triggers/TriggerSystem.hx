@@ -20,6 +20,14 @@ class TriggerTarget
 	var baseZoom:Float = 1;
 	public var scaleMul:Float = 1;
 
+	// How it was when the song started (for going back in the editor preview)
+	var startX:Float;
+	var startY:Float;
+	var startAngle:Float;
+	var startAlpha:Float;
+	var startColor:FlxColor;
+	var startVisible:Bool;
+
 	public function new(?spr:FlxSprite, ?cam:FlxCamera)
 	{
 		this.spr = spr;
@@ -31,6 +39,24 @@ class TriggerTarget
 		}
 		if (cam != null)
 			baseZoom = cam.zoom;
+		startX = get("x");
+		startY = get("y");
+		startAngle = get("angle");
+		startAlpha = get("alpha");
+		startColor = color;
+		startVisible = visible;
+	}
+
+	/** Back to how it was when the song started. **/
+	public function restore():Void
+	{
+		set("x", startX);
+		set("y", startY);
+		set("angle", startAngle);
+		set("alpha", startAlpha);
+		set("scale", 1);
+		color = startColor;
+		visible = startVisible;
 	}
 
 	public function get(prop:String):Float
@@ -397,6 +423,15 @@ class TriggerSystem
 		}
 		else
 			c.t.set(c.prop, c.from + (c.to - c.from) * e);
+	}
+
+	/** Undo every trigger: all targets back to their start, nothing running. **/
+	public function resetAll():Void
+	{
+		changes = [];
+		follows = [];
+		for (t in byObject)
+			t.restore();
 	}
 
 	/** Call every frame with the song time (ms). **/
