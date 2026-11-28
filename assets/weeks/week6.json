@@ -1,0 +1,45 @@
+{
+	"songs": [
+		[
+			"Senpai",
+			"senpai",
+			[
+				255,
+				170,
+				111
+			]
+		],
+		[
+			"Roses",
+			"senpai",
+			[
+				255,
+				170,
+				111
+			]
+		],
+		[
+			"Thorns",
+			"spirit",
+			[
+				255,
+				60,
+				110
+			]
+		]
+	],
+	"weekCharacters": [
+		"senpai",
+		"bf",
+		"gf"
+	],
+	"weekBackground": "stage",
+	"weekBefore": "week5",
+	"storyName": "hating simulator ft. moawling",
+	"weekName": "Week 6",
+	"startUnlocked": true,
+	"hiddenUntilUnlocked": false,
+	"hideStoryMode": false,
+	"hideFreeplay": false,
+	"difficulties": ""
+}

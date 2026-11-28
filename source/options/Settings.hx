@@ -5,16 +5,40 @@ import flixel.util.FlxSave;
 
 /**
 	Player settings shared by the whole game (menus, gameplay, HUD).
-	Every setting is a static field; `load()` runs at startup and `save()` after any change.
-	To add a setting: add a field here, read/write it in load()/save(), and list it in OptionsState.
+	Every setting is a static field, saved under the same name. `load()` runs at startup and
+	`flush()` after any change. To add a setting: add a field here, add its name to FIELDS,
+	and list it in OptionsState.
 **/
 class Settings
 {
+	// Graphics
 	public static var showFPS:Bool = true;
 	public static var playerSplashes:Bool = true;
+	/** Off = no lightning flashes and other bright flashing effects. **/
+	public static var flashingLights:Bool = true;
+	/** The camera bump on every 4th beat and "Add Camera Zoom" events. **/
+	public static var camZooms:Bool = true;
+	/** The camera leans slightly toward the direction of the note being sung. **/
+	public static var cameraOnNote:Bool = true;
+	/** Low-end mode: no stage animations, no note splashes, no smoothing, no camera zoom bumps. **/
+	public static var lowEnd:Bool = false;
 
+	// Gameplay
 	/** Milliseconds notes arrive later (positive) or earlier (negative), to match your speakers/headphones. **/
 	public static var noteOffset:Int = 0;
+	public static var downscroll:Bool = false;
+	public static var middlescroll:Bool = false;
+	/** Pressing a key with no note to hit is not a miss. **/
+	public static var ghostTapping:Bool = false;
+	/** Your own scroll speed; 0 = use each chart's speed. **/
+	public static var scrollSpeed:Float = 0;
+	/** How far from a note's time (ms) a press still counts. 166 = the original game. **/
+	public static var hitWindow:Int = 166;
+
+	static var FIELDS:Array<String> = [
+		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
+		"scrollSpeed", "hitWindow"
+	];
 
 	static var save:FlxSave;
 
@@ -23,12 +47,12 @@ class Settings
 		save = new FlxSave();
 		save.bind("settings", "ClaudeEngine");
 		var d:Dynamic = save.data;
-		if (d.showFPS != null)
-			showFPS = d.showFPS;
-		if (d.playerSplashes != null)
-			playerSplashes = d.playerSplashes;
-		if (d.noteOffset != null)
-			noteOffset = d.noteOffset;
+		for (f in FIELDS)
+		{
+			var v:Dynamic = Reflect.field(d, f);
+			if (v != null)
+				Reflect.setField(Settings, f, v);
+		}
 		apply();
 	}
 
@@ -36,9 +60,8 @@ class Settings
 	{
 		if (save == null)
 			return;
-		save.data.showFPS = showFPS;
-		save.data.playerSplashes = playerSplashes;
-		save.data.noteOffset = noteOffset;
+		for (f in FIELDS)
+			Reflect.setField(save.data, f, Reflect.field(Settings, f));
 		save.flush();
 		apply();
 	}
@@ -49,4 +72,12 @@ class Settings
 		if (Main.fpsCounter != null)
 			Main.fpsCounter.visible = showFPS;
 	}
+
+	/** Splashes are shown (off in low-end mode). **/
+	public static inline function splashesOn():Bool
+		return playerSplashes && !lowEnd;
+
+	/** Camera zoom bumps are shown (off in low-end mode). **/
+	public static inline function zoomsOn():Bool
+		return camZooms && !lowEnd;
 }

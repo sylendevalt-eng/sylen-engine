@@ -1,0 +1,45 @@
+{
+	"songs": [
+		[
+			"Bopeebo",
+			"dad",
+			[
+				175,
+				102,
+				206
+			]
+		],
+		[
+			"Fresh",
+			"dad",
+			[
+				175,
+				102,
+				206
+			]
+		],
+		[
+			"Dadbattle",
+			"dad",
+			[
+				175,
+				102,
+				206
+			]
+		]
+	],
+	"weekCharacters": [
+		"dad",
+		"bf",
+		"gf"
+	],
+	"weekBackground": "stage",
+	"weekBefore": "tutorial",
+	"storyName": "Daddy Dearest",
+	"weekName": "Week 1",
+	"startUnlocked": true,
+	"hiddenUntilUnlocked": false,
+	"hideStoryMode": false,
+	"hideFreeplay": false,
+	"difficulties": ""
+}

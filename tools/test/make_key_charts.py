@@ -36,3 +36,21 @@ d["song"]["offset"] = -150
 out_dir = os.path.join(bin_dir, "mods/data/keytest-split")
 os.makedirs(out_dir, exist_ok=True)
 json.dump(d, open(os.path.join(out_dir, "keytest-split.json"), "w"))
+
+# Camera settings + triggers test song ("keytest-fx"): Bopeebo with custom camera per side
+# (.claude.json) and one of every trigger event.
+out_dir = os.path.join(bin_dir, "mods/data/keytest-fx")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+ev = [[2000, "Move Group", "bf", "x=-300 time=1"], [4000, "Rotate Group", "dad", "angle=360 time=2 ease=linear"],
+      [4000, "Colour Group", "stage", "color=FF4444 time=1"], [6000, "Scale Group", "gf", "scale=1.3 time=0.5 ease=snappy"],
+      [7000, "Fade Group", "hud", "alpha=0.4 time=1"], [8000, "Pulse Group", "bf", "color=00FFFF"],
+      [9000, "Camera Trigger", "zoom", "zoom=1.4 time=1"], [10000, "Camera Trigger", "shake", "shake=0.01 time=0.3"],
+      [11000, "Camera Trigger", "reset", ""], [11000, "Follow Group", "gf", "target=bf x=1 y=0 time=3"],
+      [11500, "Move Group", "bf", "x=300 time=1"], [12000, "Show/Hide Group", "gf", "hide"], [12500, "Show/Hide Group", "gf", "show"],
+      [13000, "Camera Settings", "bf", "time=0.3 ease=snappy zoom=1.1"]]
+d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
+json.dump(d, open(os.path.join(out_dir, "keytest-fx.json"), "w"))
+json.dump({"keys": 4, "camera": {"bf": {"time": 1, "ease": "smooth", "zoom": 1.3, "y": -50}, "dad": {"ease": "instant", "zoom": 0.7}}},
+          open(os.path.join(out_dir, "keytest-fx.claude.json"), "w"))

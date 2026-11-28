@@ -14,7 +14,7 @@ The game's own files are in `assets/`. Mods go in `mods/` next to the game. Both
 | `images/icons/` | Health icons: `icon-<name>.png`, 300×150 (normal face left, losing face right) or 150×150 |
 | `images/<stage folder>/` | Stage pictures (`philly/`, `limo/`, `christmas/`, `weeb/`) |
 | `music/`, `sounds/` | Menu music and sound effects |
-| `weeks/` | Week files (used from the Freeplay update onwards) |
+| `weeks/` | Week files (Psych format) – Freeplay lists their songs; `weekList.txt` sets the order |
 
 `<song>` is the song name in lower case with spaces as dashes: "Satin Panties" → `satin-panties`.
 
@@ -49,3 +49,6 @@ So a mod replaces a base file just by having the same path. Mod folders are used
 - `source/stages/StageData.hx`: loading stage files and creating their objects; `StageSprite.hx`: a stage object
 - `PlayState.stageObjects`: every named object of the current stage, for triggers and groups later
 - `source/options/Settings.hx`, `OptionsState.hx`: settings and the Options menu
+
+## Trigger groups
+A stage object can belong to trigger groups: `"groups": [1, 2]` (numbers or names). See `camera-and-triggers.md`.

@@ -68,6 +68,66 @@ class ChartDefs
 			v2: "Y"
 		},
 		{
+			name: "Camera Settings",
+			info: "Claude Engine: change one character's camera settings from here on (Camera tab values). 'default' = back to normal.",
+			v1: "Who: BF or Dad",
+			v2: "e.g. time=0.5 ease=smooth zoom=0.9 x=20 y=-10"
+		},
+		{
+			name: "Move Group",
+			info: "Trigger: move a group by X/Y pixels over time. Moves add up. Who: group numbers or names (bf, dad, gf, stage, strums, playerStrums, opponentStrums, hud, a stage object's name), comma-separated.",
+			v1: "Who: e.g. 1, 2 or bf",
+			v2: "x=100 y=0 time=1 ease=smooth"
+		},
+		{
+			name: "Rotate Group",
+			info: "Trigger: turn a group by some degrees over time (adds up).",
+			v1: "Who: e.g. 1 or dad",
+			v2: "angle=90 time=1 ease=smooth"
+		},
+		{
+			name: "Scale Group",
+			info: "Trigger: resize a group to a size (1 = its normal size) over time.",
+			v1: "Who: e.g. 1 or stage",
+			v2: "scale=1.5 time=1 ease=smooth"
+		},
+		{
+			name: "Fade Group",
+			info: "Trigger: change how see-through a group is (1 = solid, 0 = invisible) over time.",
+			v1: "Who: e.g. 3 or hud",
+			v2: "alpha=0.5 time=1 ease=linear"
+		},
+		{
+			name: "Colour Group",
+			info: "Trigger: tint a group a colour over time. FFFFFF = normal colours.",
+			v1: "Who: e.g. stage",
+			v2: "color=FF0000 time=1 ease=smooth"
+		},
+		{
+			name: "Show/Hide Group",
+			info: "Trigger: show, hide or toggle a group instantly.",
+			v1: "Who: e.g. 2",
+			v2: "show, hide or toggle"
+		},
+		{
+			name: "Pulse Group",
+			info: "Trigger: flash a group a colour and back (seconds for in / hold / out).",
+			v1: "Who: e.g. bf",
+			v2: "color=FFFFFF in=0.05 hold=0 out=0.3"
+		},
+		{
+			name: "Follow Group",
+			info: "Trigger: make a group copy another group's movement (x/y = how much, 1 = all of it) for some seconds. time=0 = until 'stop'.",
+			v1: "Who follows: e.g. 2",
+			v2: "target=bf x=1 y=1 time=5 (or: stop)"
+		},
+		{
+			name: "Camera Trigger",
+			info: "Trigger: camera zoom, move, shake, flash or reset (reset = back to normal following).",
+			v1: "zoom, move, shake, flash or reset",
+			v2: "zoom=1.2 / x=500 y=300 / shake=0.02 / color=FFFFFF, plus time=1 ease=smooth"
+		},
+		{
 			name: "Alt Idle Animation",
 			info: "Add a suffix to a character's idle animation (e.g. '-alt').",
 			v1: "Character: Dad, BF or GF",
@@ -152,5 +212,6 @@ class ChartDefs
 	}
 
 	/** Event names that Claude Engine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
-	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound"];
+	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Move Group", "Rotate Group",
+		"Scale Group", "Fade Group", "Colour Group", "Show/Hide Group", "Pulse Group", "Follow Group", "Camera Trigger"];
 }

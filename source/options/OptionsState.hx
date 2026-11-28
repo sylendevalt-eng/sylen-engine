@@ -12,6 +12,10 @@ enum OptionKind
 	PERCENT;
 	/** A number of milliseconds: Left/Right change it, Enter opens `open`. **/
 	MS;
+	/** A number: Left/Right change it by `step` (Shift: x10) between `min` and `max`. **/
+	NUMBER;
+	/** One of `choices`: Left/Right cycle through them. **/
+	CHOICE;
 }
 
 typedef OptionDef =
@@ -23,6 +27,12 @@ typedef OptionDef =
 	var set:Dynamic->Void;
 	/** Screen opened with Enter (for MS options). **/
 	@:optional var open:Void->Void;
+	@:optional var step:Float;
+	@:optional var min:Float;
+	@:optional var max:Float;
+	/** NUMBER: what 0 is shown as (e.g. "Chart"). **/
+	@:optional var zeroLabel:String;
+	@:optional var choices:Array<{label:String, value:Dynamic}>;
 }
 
 typedef OptionCategory =
@@ -71,6 +81,50 @@ class OptionsState extends MusicBeatState
 						get: function() return Settings.noteOffset,
 						set: function(v) Settings.noteOffset = Std.int(Math.max(-500, Math.min(500, v))),
 						open: function() FlxG.switchState(new NoteOffsetState())
+					},
+					{
+						name: "Downscroll",
+						desc: "Arrows at the bottom of the screen; notes scroll down to them.",
+						kind: TOGGLE,
+						get: function() return Settings.downscroll,
+						set: function(v) Settings.downscroll = v
+					},
+					{
+						name: "Middlescroll",
+						desc: "Your arrows in the middle of the screen. The opponent's arrows are hidden.",
+						kind: TOGGLE,
+						get: function() return Settings.middlescroll,
+						set: function(v) Settings.middlescroll = v
+					},
+					{
+						name: "Ghost tapping",
+						desc: "Pressing a key when there's no note to hit doesn't count as a miss.",
+						kind: TOGGLE,
+						get: function() return Settings.ghostTapping,
+						set: function(v) Settings.ghostTapping = v
+					},
+					{
+						name: "Scroll speed",
+						desc: "Your own note speed for every song. CHART = use each chart's own speed. (SHIFT: bigger steps)",
+						kind: NUMBER,
+						step: 0.1,
+						min: 0,
+						max: 5,
+						zeroLabel: "CHART",
+						get: function() return Settings.scrollSpeed,
+						set: function(v) Settings.scrollSpeed = v
+					},
+					{
+						name: "Hit window",
+						desc: "How far from a note's time a press still counts. NORMAL is the original game.",
+						kind: CHOICE,
+						choices: [
+							{label: "STRICT (133 ms)", value: 133},
+							{label: "NORMAL (166 ms)", value: 166},
+							{label: "LENIENT (200 ms)", value: 200}
+						],
+						get: function() return Settings.hitWindow,
+						set: function(v) Settings.hitWindow = v
 					}
 				]
 			},
@@ -90,6 +144,34 @@ class OptionsState extends MusicBeatState
 						kind: TOGGLE,
 						get: function() return Settings.playerSplashes,
 						set: function(v) Settings.playerSplashes = v
+					},
+					{
+						name: "Flashing lights",
+						desc: "Off = no lightning flashes or other bright flashing effects.",
+						kind: TOGGLE,
+						get: function() return Settings.flashingLights,
+						set: function(v) Settings.flashingLights = v
+					},
+					{
+						name: "Camera zoom on beat",
+						desc: "The camera bumps in on the beat (and on \"Add Camera Zoom\" events).",
+						kind: TOGGLE,
+						get: function() return Settings.camZooms,
+						set: function(v) Settings.camZooms = v
+					},
+					{
+						name: "Camera follows notes",
+						desc: "The camera leans a little toward the direction of the note being sung.",
+						kind: TOGGLE,
+						get: function() return Settings.cameraOnNote,
+						set: function(v) Settings.cameraOnNote = v
+					},
+					{
+						name: "Low-end mode",
+						desc: "For slow PCs: no stage animations, no note splashes, no smoothing, no camera zoom bumps.",
+						kind: TOGGLE,
+						get: function() return Settings.lowEnd,
+						set: function(v) Settings.lowEnd = v
 					}
 				]
 			},
@@ -201,6 +283,13 @@ class OptionsState extends MusicBeatState
 			case TOGGLE: v ? "< ON >" : "< OFF >";
 			case PERCENT: "< " + Math.round(v * 100) + "% >";
 			case MS: "< " + (v > 0 ? "+" : "") + v + " ms >";
+			case NUMBER: "< " + (v == 0 && o.zeroLabel != null ? o.zeroLabel : Std.string(Math.round(v * 100) / 100)) + " >";
+			case CHOICE:
+				var label = Std.string(v);
+				for (c in o.choices)
+					if (c.value == v)
+						label = c.label;
+				"< " + label + " >";
 		}
 	}
 
@@ -244,6 +333,16 @@ class OptionsState extends MusicBeatState
 			case MS:
 				var v:Int = o.get();
 				o.set(v + d * (FlxG.keys.pressed.SHIFT ? 10 : 1));
+			case NUMBER:
+				var v:Float = o.get();
+				v = Math.round((v + d * o.step * (FlxG.keys.pressed.SHIFT ? 10 : 1)) * 100) / 100;
+				o.set(Math.max(o.min, Math.min(o.max, v)));
+			case CHOICE:
+				var i = 0;
+				for (k in 0...o.choices.length)
+					if (o.choices[k].value == o.get())
+						i = k;
+				o.set(o.choices[(i + d + o.choices.length) % o.choices.length].value);
 		}
 		Settings.flush();
 		FlxG.sound.play('assets/sounds/scrollMenu' + TitleState.soundExt, 0.4);

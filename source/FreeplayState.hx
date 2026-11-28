@@ -1,91 +1,55 @@
 package;
 
-import flash.text.TextField;
+import WeekData.WeekSong;
 import flixel.FlxG;
 import flixel.FlxSprite;
-import flixel.addons.display.FlxGridOverlay;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
-import lime.utils.Assets;
 
 using StringTools;
 
+/**
+	Freeplay, in the 2021 look: the song list in big letters with health icons, on a
+	background that takes each song's colour. Songs come from the week files
+	(`weeks/*.json`) of the game and of every mod, so a mod's songs show up without code.
+	The box at the top right shows the best score, the difficulty, the key count and the mod.
+**/
 class FreeplayState extends MusicBeatState
 {
-	var songs:Array<String> = [];
+	var songs:Array<WeekSong> = [];
 
-	var selector:FlxText;
 	var curSelected:Int = 0;
 	var curDifficulty:Int = 1;
 
+	var bg:FlxSprite;
+	var targetColor:FlxColor = 0xFF9271FD;
+
 	var scoreText:FlxText;
 	var diffText:FlxText;
+	var infoText:FlxText;
+	var scoreBG:FlxSprite;
 	var lerpScore:Int = 0;
 	var intendedScore:Int = 0;
 
-	private var grpSongs:FlxTypedGroup<Alphabet>;
-	private var curPlaying:Bool = false;
+	var grpSongs:FlxTypedGroup<Alphabet>;
+	var icons:Array<HealthIcon> = [];
+
+	/** Remembered between visits, like Psych. **/
+	static var lastSelected:Int = 0;
+	static var lastDifficulty:String = "Normal";
 
 	override function create()
 	{
-		songs = CoolUtil.coolTextFile('data/freeplaySonglist.txt');
+		Paths.refreshMods();
+		for (w in WeekData.load())
+			if (!w.hiddenInFreeplay())
+				for (s in w.songs())
+					songs.push(s);
 
-		/* 
-			if (FlxG.sound.music != null)
-			{
-				if (FlxG.sound.music == null || !FlxG.sound.music.playing)
-					FlxG.sound.playMusic(Paths.music('freakyMenu'));
-			}
-		 */
-
-		var isDebug:Bool = false;
-
-		#if debug
-		isDebug = true;
-		#end
-
-		if (StoryMenuState.weekUnlocked[2] || isDebug)
-		{
-			songs.push('Spookeez');
-			songs.push('South');
-		}
-
-		if (StoryMenuState.weekUnlocked[3] || isDebug)
-		{
-			songs.push('Pico');
-			songs.push('Philly');
-			songs.push('Blammed');
-		}
-
-		if (StoryMenuState.weekUnlocked[4] || isDebug)
-		{
-			songs.push('Satin-Panties');
-			songs.push('High');
-			songs.push('Milf');
-		}
-
-		if (StoryMenuState.weekUnlocked[5] || isDebug)
-		{
-			songs.push('Cocoa');
-			songs.push('Eggnog');
-			songs.push('Winter-Horrorland');
-		}
-
-		if (StoryMenuState.weekUnlocked[6] || isDebug)
-		{
-			songs.push('Senpai');
-			songs.push('Roses');
-			songs.push('Thorns');
-			// songs.push('Winter-Horrorland');
-		}
-
-		// LOAD MUSIC
-
-		// LOAD CHARACTERS
-
-		var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image('menuBGBlue'));
+		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
+		bg.antialiasing = true;
 		add(bg);
 
 		grpSongs = new FlxTypedGroup<Alphabet>();
@@ -93,59 +57,45 @@ class FreeplayState extends MusicBeatState
 
 		for (i in 0...songs.length)
 		{
-			var songText:Alphabet = new Alphabet(0, (70 * i) + 30, songs[i], true, false);
+			var songText:Alphabet = new Alphabet(0, (70 * i) + 30, songs[i].name, true, false);
 			songText.isMenuItem = true;
 			songText.targetY = i;
 			grpSongs.add(songText);
-			// songText.x += 40;
-			// DONT PUT X IN THE FIRST PARAMETER OF new ALPHABET() !!
-			// songText.screenCenter(X);
+
+			var icon = new HealthIcon(songs[i].icon);
+			icon.scrollFactor.set();
+			icons.push(icon);
+			add(icon);
 		}
 
-		scoreText = new FlxText(FlxG.width * 0.7, 5, 0, "", 32);
-		// scoreText.autoSize = false;
-		scoreText.setFormat("assets/fonts/vcr.ttf", 32, FlxColor.WHITE, RIGHT);
-		// scoreText.alignment = RIGHT;
-
-		var scoreBG:FlxSprite = new FlxSprite(scoreText.x - 6, 0).makeGraphic(Std.int(FlxG.width * 0.35), 66, 0xFF000000);
+		scoreBG = new FlxSprite(FlxG.width * 0.7 - 6, 0).makeGraphic(Std.int(FlxG.width * 0.3 + 6), 118, 0xFF000000);
 		scoreBG.alpha = 0.6;
 		add(scoreBG);
 
-		diffText = new FlxText(scoreText.x, scoreText.y + 36, 0, "", 24);
-		diffText.font = scoreText.font;
-		add(diffText);
-
+		scoreText = new FlxText(FlxG.width * 0.7, 5, FlxG.width * 0.3 - 10, "", 32);
+		scoreText.setFormat("assets/fonts/vcr.ttf", 32, FlxColor.WHITE, RIGHT);
 		add(scoreText);
+		diffText = new FlxText(FlxG.width * 0.7, 41, FlxG.width * 0.3 - 10, "", 24);
+		diffText.setFormat("assets/fonts/vcr.ttf", 24, FlxColor.WHITE, CENTER);
+		add(diffText);
+		infoText = new FlxText(FlxG.width * 0.7, 70, FlxG.width * 0.3 - 10, "", 16);
+		infoText.setFormat("assets/fonts/vcr.ttf", 16, 0xFFCCCCCC, CENTER);
+		add(infoText);
 
-		changeSelection();
-		changeDiff();
-
-		// FlxG.sound.playMusic('assets/music/title' + TitleState.soundExt, 0);
-		// FlxG.sound.music.fadeIn(2, 0, 0.8);
-		selector = new FlxText();
-
-		selector.size = 40;
-		selector.text = ">";
-		// add(selector);
-
-		var swag:Alphabet = new Alphabet(1, 0, "swag");
-
-		// JUST DOIN THIS SHIT FOR TESTING!!!
-		/* 
-			var md:String = Markdown.markdownToHtml(Assets.getText('CHANGELOG.md'));
-
-			var texFel:TextField = new TextField();
-			texFel.width = FlxG.width;
-			texFel.height = FlxG.height;
-			// texFel.
-			texFel.htmlText = md;
-
-			FlxG.stage.addChild(texFel);
-
-			// scoreText.textField.htmlText = md;
-
-			trace(md);
-		 */
+		if (songs.length == 0)
+		{
+			var t = new FlxText(0, FlxG.height / 2 - 20, FlxG.width, "No songs found.\nAdd week files to weeks/ (or mods/weeks/).", 24);
+			t.setFormat("assets/fonts/vcr.ttf", 24, FlxColor.WHITE, CENTER);
+			add(t);
+		}
+		else
+		{
+			curSelected = Std.int(Math.min(lastSelected, songs.length - 1));
+			var diffs = songs[curSelected].difficulties;
+			curDifficulty = diffs.indexOf(lastDifficulty) >= 0 ? diffs.indexOf(lastDifficulty) : Std.int(Math.min(1, diffs.length - 1));
+			bg.color = targetColor = songs[curSelected].color;
+			changeSelection();
+		}
 
 		super.create();
 	}
@@ -154,120 +104,126 @@ class FreeplayState extends MusicBeatState
 	{
 		super.update(elapsed);
 
-		if (FlxG.sound.music.volume < 0.7)
-		{
+		if (FlxG.sound.music != null && FlxG.sound.music.volume < 0.7)
 			FlxG.sound.music.volume += 0.5 * FlxG.elapsed;
-		}
 
 		lerpScore = Math.floor(FlxMath.lerp(lerpScore, intendedScore, 0.4));
-
 		if (Math.abs(lerpScore - intendedScore) <= 10)
 			lerpScore = intendedScore;
-
 		scoreText.text = "PERSONAL BEST:" + lerpScore;
 
-		var upP = controls.UP_P;
-		var downP = controls.DOWN_P;
-		var accepted = controls.ACCEPT;
+		// Background fades to the selected song's colour
+		bg.color = FlxColor.interpolate(bg.color, targetColor, Math.min(1, elapsed * 4));
 
-		if (upP)
+		// Icons sit to the right of their song names
+		for (i in 0...icons.length)
 		{
+			var t = grpSongs.members[i];
+			icons[i].setPosition(t.x + t.width + 10, t.y - 30);
+			icons[i].alpha = t.alpha;
+		}
+
+		if (controls.BACK)
+		{
+			FlxG.switchState(new MainMenuState());
+			return;
+		}
+		if (songs.length == 0)
+			return;
+
+		if (controls.UP_P)
 			changeSelection(-1);
-		}
-		if (downP)
-		{
+		if (controls.DOWN_P)
 			changeSelection(1);
-		}
-
 		if (controls.LEFT_P)
 			changeDiff(-1);
 		if (controls.RIGHT_P)
 			changeDiff(1);
 
-		if (controls.BACK)
+		if (controls.ACCEPT)
 		{
-			FlxG.switchState(new MainMenuState());
-		}
-
-		if (accepted)
-		{
-			var poop:String = Highscore.formatSong(songs[curSelected].toLowerCase(), curDifficulty);
-
-			trace(poop);
-
-			PlayState.SONG = Song.loadFromJson(poop, songs[curSelected].toLowerCase());
+			var s = songs[curSelected];
+			var diffName = s.difficulties[curDifficulty];
+			var chartName = WeekData.chartName(s.name, diffName);
+			try
+			{
+				PlayState.SONG = Song.loadFromJson(chartName, Paths.formatSong(s.name));
+			}
+			catch (e:Dynamic)
+			{
+				FlxG.sound.play(Paths.sound('cancelMenu'));
+				infoText.text = "No " + diffName + " chart for this song";
+				return;
+			}
 			PlayState.isStoryMode = false;
 			PlayState.storyDifficulty = curDifficulty;
-			FlxG.switchState(new PlayState());
+			PlayState.difficultyName = diffName;
 			if (FlxG.sound.music != null)
 				FlxG.sound.music.stop();
+			FlxG.switchState(new PlayState());
 		}
 	}
 
 	function changeDiff(change:Int = 0)
 	{
-		curDifficulty += change;
+		var diffs = songs[curSelected].difficulties;
+		curDifficulty = (curDifficulty + change + diffs.length) % diffs.length;
+		if (change != 0)
+			lastDifficulty = diffs[curDifficulty];
+		intendedScore = Highscore.getScore(songs[curSelected].name, curDifficulty);
+		diffText.text = (diffs.length > 1 ? "< " : "") + diffs[curDifficulty].toUpperCase() + (diffs.length > 1 ? " >" : "");
+		refreshInfo();
+	}
 
-		if (curDifficulty < 0)
-			curDifficulty = 2;
-		if (curDifficulty > 2)
-			curDifficulty = 0;
-
-		#if !switch
-		intendedScore = Highscore.getScore(songs[curSelected], curDifficulty);
-		#end
-
-		switch (curDifficulty)
+	/** Key count of the chart (from its .claude.json, or Shaggy's "mania") and the mod it comes from. **/
+	function refreshInfo():Void
+	{
+		var s = songs[curSelected];
+		var lines:Array<String> = [];
+		var keys = 4;
+		var path = Song.chartPath(WeekData.chartName(s.name, s.difficulties[curDifficulty]), Paths.formatSong(s.name));
+		var ex = chart.ChartIO.readExtras(path);
+		if (ex != null && Reflect.field(ex, "keys") != null)
+			keys = Std.int(Reflect.field(ex, "keys"));
+		else
 		{
-			case 0:
-				diffText.text = "EASY";
-			case 1:
-				diffText.text = 'NORMAL';
-			case 2:
-				diffText.text = "HARD";
+			var raw = Song.readText(path);
+			if (raw != null)
+			{
+				var r = ~/"mania"\s*:\s*([0-9])/;
+				if (r.match(raw))
+					keys = NoteLayout.keysFromMania(Std.parseInt(r.matched(1)));
+			}
 		}
+		lines.push(keys + (keys == 1 ? " KEY" : " KEYS"));
+		if (s.mod != "")
+			lines.push(s.mod == "mods" ? "MOD" : "MOD: " + s.mod.toUpperCase());
+		infoText.text = lines.join("   ");
 	}
 
 	function changeSelection(change:Int = 0)
 	{
-		#if !switch
-		NGio.logEvent('Fresh');
-		#end
+		if (change != 0)
+			FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 
-		// NGio.logEvent('Fresh');
-		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
+		curSelected = (curSelected + change + songs.length) % songs.length;
+		lastSelected = curSelected;
+		targetColor = songs[curSelected].color;
 
-		curSelected += change;
+		// Keep the same difficulty name when the next song has it
+		var diffs = songs[curSelected].difficulties;
+		var keep = diffs.indexOf(lastDifficulty);
+		curDifficulty = keep >= 0 ? keep : Std.int(Math.min(curDifficulty, diffs.length - 1));
+		changeDiff();
 
-		if (curSelected < 0)
-			curSelected = songs.length - 1;
-		if (curSelected >= songs.length)
-			curSelected = 0;
-
-		// selector.y = (70 * curSelected) + 30;
-
-		#if !switch
-		intendedScore = Highscore.getScore(songs[curSelected], curDifficulty);
-		// lerpScore = 0;
-		#end
-
-		FlxG.sound.playMusic(Paths.inst(songs[curSelected]), 0);
+		FlxG.sound.playMusic(Paths.inst(songs[curSelected].name), 0);
 
 		var bullShit:Int = 0;
-
 		for (item in grpSongs.members)
 		{
 			item.targetY = bullShit - curSelected;
 			bullShit++;
-
-			item.alpha = 0.6;
-			// item.setGraphicSize(Std.int(item.width * 0.8));
-
-			if (item.targetY == 0)
-			{
-				item.alpha = 1;
-				// item.setGraphicSize(Std.int(item.width));
-			}
+			item.alpha = item.targetY == 0 ? 1 : 0.6;
 		}
 	}
 }

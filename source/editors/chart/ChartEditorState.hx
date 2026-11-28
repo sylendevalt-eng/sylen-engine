@@ -1,5 +1,6 @@
 package editors.chart;
 
+import chart.CameraSettings.CameraSide;
 import chart.ChartData;
 import chart.ChartIO;
 import chart.PlaytestResults;
@@ -220,6 +221,7 @@ class ChartEditorState extends MusicBeatState
 	var speedStepper:UIStepper;
 	var offsetStepper:UIStepper;
 	var keysStepper:UIStepper;
+	var camUI:Array<{time:UIStepper, ease:UIDropdown, zoom:UIStepper, x:UIStepper, y:UIStepper}> = [];
 	var p1Field:UITextField;
 	var p2Field:UITextField;
 	var gfField:UITextField;
@@ -742,8 +744,8 @@ class ChartEditorState extends MusicBeatState
 
 	function buildPanels():Void
 	{
-		var names = ["Song", "Section", "Note", "Event"];
-		var tw = 72;
+		var names = ["Song", "Section", "Note", "Event", "Camera"];
+		var tw = 56;
 		for (i in 0...names.length)
 		{
 			var idx = i;
@@ -758,6 +760,7 @@ class ChartEditorState extends MusicBeatState
 		buildSectionTab(tabGroups[1]);
 		buildNoteTab(tabGroups[2]);
 		buildEventTab(tabGroups[3]);
+		buildCameraTab(tabGroups[4]);
 
 		// History list under the tabs
 		uiLayer.add(UI.rect(16, GY + GH - 150, 286, 1, UI.BORDER));
@@ -846,6 +849,74 @@ class ChartEditorState extends MusicBeatState
 			loadAudio();
 			toast.show("Audio reloaded");
 		}, "Look for the song's audio files again"));
+	}
+
+	static var EASE_LABELS:Array<String> = ["Default", "Linear", "Smooth", "Snappy", "Instant"];
+
+	/**
+		Camera tab: how the camera moves when it switches to each character.
+		Every value at its default = the original game. Saved in the chart's .claude.json file.
+	**/
+	function buildCameraTab(g:FlxSpriteGroup):Void
+	{
+		var x = 18, y = GY + 40;
+		for (side in 0...2)
+		{
+			var isBf = side == 0;
+			var who = isBf ? "Boyfriend" : "Opponent";
+			function cam():CameraSide
+				return isBf ? chart.meta.camera.bf : chart.meta.camera.dad;
+			function edit(what:String, f:CameraSide->Void)
+				setMeta("Camera (" + who + "): " + what, function(m) f(isBf ? m.camera.bf : m.camera.dad));
+
+			label(g, x, y, who + " camera", false);
+			y += 26;
+			label(g, x, y, "Move time (s)");
+			var time = new UIStepper(x + 110, y - 2, 172, 0, 0.1, 0, 10, 2, function(v) edit("move time", function(c) c.time = v <= 0 ? -1 : v),
+				"How long the camera takes to reach " + who + ". 0 = default (the original gradual follow).");
+			g.add(time);
+			y += 28;
+			label(g, x, y, "Curve");
+			var ease = new UIDropdown(x + 110, y - 2, 172, EASE_LABELS, "Default", function(v) edit("curve", function(c) c.ease = v.toLowerCase()),
+				"How the camera moves: Linear = steady, Smooth = slow start and end, Snappy = fast then settles, Instant = jumps.");
+			g.add(ease);
+			y += 28;
+			label(g, x, y, "Zoom");
+			var zoom = new UIStepper(x + 110, y - 2, 172, 0, 0.05, 0, 3, 2, function(v) edit("zoom", function(c) c.zoom = v <= 0 ? -1 : v),
+				"Camera zoom while " + who + " has focus. 0 = default (the stage's zoom). Bigger = closer.");
+			g.add(zoom);
+			y += 28;
+			label(g, x, y, "Offset X / Y");
+			var ox = new UIStepper(x + 110, y - 2, 84, 0, 5, -3000, 3000, 0, function(v) edit("offset X", function(c) c.x = v),
+				"Moves the camera left (-) or right (+) for " + who + ". Shift+click = 50.");
+			var oy = new UIStepper(x + 198, y - 2, 84, 0, 5, -3000, 3000, 0, function(v) edit("offset Y", function(c) c.y = v),
+				"Moves the camera up (-) or down (+) for " + who + ". Shift+click = 50.");
+			g.add(ox);
+			g.add(oy);
+			y += 30;
+			g.add(new UIButton(x, y - 2, 284, 22, "Reset " + who + " to default", function()
+			{
+				if (!cam().isDefault())
+					edit("reset", function(c) c.reset());
+			}, "Back to the original camera behaviour for " + who));
+			y += 36;
+			camUI.push({time: time, ease: ease, zoom: zoom, x: ox, y: oy});
+		}
+		label(g, x, y, "To change these part-way through the song, add a \"Camera Settings\" event (Event tab).", true, 284);
+	}
+
+	function refreshCameraTab():Void
+	{
+		for (side in 0...camUI.length)
+		{
+			var c = side == 0 ? chart.meta.camera.bf : chart.meta.camera.dad;
+			var u = camUI[side];
+			u.time.setValue(c.time < 0 ? 0 : c.time);
+			u.ease.setSelected(EASE_LABELS[Std.int(Math.max(0, CameraSide.EASES.indexOf(c.ease)))]);
+			u.zoom.setValue(c.zoom < 0 ? 0 : c.zoom);
+			u.x.setValue(c.x);
+			u.y.setValue(c.y);
+		}
 	}
 
 	function buildSectionTab(g:FlxSpriteGroup):Void
@@ -2555,9 +2626,7 @@ class ChartEditorState extends MusicBeatState
 				// Keep a copy of the original file the first time we overwrite it
 				if (sys.FileSystem.exists(path) && !s.backedUp.exists(path))
 				{
-					var ex = ChartIO.readExtras(path);
-					var origKeys = ex != null && Reflect.field(ex, "keys") != null ? Std.int(Reflect.field(ex, "keys")) : 4;
-					writeBackup(d, sys.io.File.getContent(path), "original", origKeys);
+					writeBackup(d, sys.io.File.getContent(path), "original", ChartIO.readExtras(path));
 					s.backedUp.set(path, true);
 				}
 				// Each event goes back to the file it came from: the chart itself, or the shared events.json
@@ -2630,7 +2699,7 @@ class ChartEditorState extends MusicBeatState
 		#end
 	}
 
-	function writeBackup(diff:String, content:String, tag:String, keys:Int = 4):Void
+	function writeBackup(diff:String, content:String, tag:String, ?extras:Dynamic):Void
 	{
 		#if sys
 		try
@@ -2641,9 +2710,9 @@ class ChartEditorState extends MusicBeatState
 			var stamp = DateTools.format(Date.now(), "%Y%m%d-%H%M%S");
 			var file = dirPath + "/" + diff + "_" + stamp + "_" + tag + ".json";
 			sys.io.File.saveContent(file, content);
-			// The key count lives next to the backup, like next to the real chart
-			if (keys != 4)
-				sys.io.File.saveContent(ChartIO.extrasPath(file), haxe.Json.stringify({keys: keys}, "\t"));
+			// Key count and camera settings live next to the backup, like next to the real chart
+			if (extras != null)
+				sys.io.File.saveContent(ChartIO.extrasPath(file), haxe.Json.stringify(extras, "\t"));
 			// Keep only the newest N backups (originals are always kept)
 			var files = [
 				for (f in sys.FileSystem.readDirectory(dirPath))
@@ -2677,7 +2746,7 @@ class ChartEditorState extends MusicBeatState
 		for (d in s.diffs)
 			if (s.isDirty(d))
 			{
-				writeBackup(d, ChartIO.toPsychJson(s.charts.get(d).clone()), "autosave", s.charts.get(d).meta.keys);
+				writeBackup(d, ChartIO.toPsychJson(s.charts.get(d).clone()), "autosave", ChartIO.extrasFor(s.charts.get(d)));
 				any = true;
 			}
 		if (any)
@@ -3017,6 +3086,7 @@ class ChartEditorState extends MusicBeatState
 			{label: "", separator: true},
 			{label: "Restore a backup…", action: restoreBackupPrompt},
 			{label: "Chart check…", shortcut: EditorSettings.label("check"), action: showChartCheck},
+			{label: "Export mod as ZIP…", action: exportModPrompt},
 			{label: "", separator: true}
 		];
 		for (r in EditorSettings.recentFiles.slice(0, 4))
@@ -3032,6 +3102,28 @@ class ChartEditorState extends MusicBeatState
 		items.push({label: "", separator: true});
 		items.push({label: "Exit editor", shortcut: EditorSettings.label("exit"), action: exitEditor});
 		return items;
+	}
+
+	/** Pick a mod folder and pack it (with everything its songs use) into exports/<mod>.zip. **/
+	function exportModPrompt():Void
+	{
+		var mods = ModExport.listMods();
+		if (mods.length == 0)
+		{
+			UIDialog.message("No mods to export", "Put your mod in the mods folder first (mods/<Your mod>/ with data, songs, characters…).");
+			return;
+		}
+		new UIListPopup(GX + 200, GY + 40, 320, mods, "", function(choice)
+		{
+			if (choice == null || choice == "")
+				return;
+			var r = ModExport.export(choice);
+			var msg = 'Saved ${r.zip} (${r.count} files).\nUnzip it into another Claude Engine\'s mods folder to play it.';
+			if (r.missing.length > 0)
+				msg += "\n\nThese are used by the songs but couldn't be found anywhere:\n• " + r.missing.slice(0, 10).join("\n• ")
+					+ (r.missing.length > 10 ? '\n…and ${r.missing.length - 10} more' : "");
+			UIDialog.message("Mod exported", msg);
+		}).open();
 	}
 
 	function editMenu():Array<UIMenuItem>
@@ -3283,6 +3375,7 @@ class ChartEditorState extends MusicBeatState
 	function refreshPanels():Void
 	{
 		var m = chart.meta;
+		refreshCameraTab();
 		// Song tab
 		songNameField.text = m.song;
 		diffDrop.setOptions(s.diffs);

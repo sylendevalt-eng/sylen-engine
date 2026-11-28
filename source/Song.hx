@@ -22,6 +22,8 @@ typedef SwagSong =
 	@:optional var offset:Float;
 	/** Lanes per side (1-9). Missing = 4. **/
 	@:optional var keys:Int;
+	/** Claude Engine camera settings (see chart.CameraSettings), as JSON. **/
+	@:optional var camera:Dynamic;
 }
 
 class Song
@@ -42,6 +44,10 @@ class Song
 	**/
 	public static var lastChart:Chart;
 
+	/** Chart file name and folder of the last loadFromJson (for hot reload). **/
+	public static var lastName:String;
+	public static var lastFolder:String;
+
 	public function new(song, notes, bpm)
 	{
 		this.song = song;
@@ -61,6 +67,8 @@ class Song
 		var raw = readText(path);
 		if (raw == null)
 			throw 'Chart not found: $path';
+		lastName = jsonInput;
+		lastFolder = folder;
 		var chart = ChartIO.parse(raw, path);
 		// Psych-style events.json shared by all difficulties
 		var eventsRaw = Paths.getText('data/' + Paths.formatSong(folder) + '/events.json');

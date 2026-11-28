@@ -1,0 +1,45 @@
+{
+	"songs": [
+		[
+			"Pico",
+			"pico",
+			[
+				183,
+				216,
+				85
+			]
+		],
+		[
+			"Philly",
+			"pico",
+			[
+				183,
+				216,
+				85
+			]
+		],
+		[
+			"Blammed",
+			"pico",
+			[
+				183,
+				216,
+				85
+			]
+		]
+	],
+	"weekCharacters": [
+		"pico",
+		"bf",
+		"gf"
+	],
+	"weekBackground": "stage",
+	"weekBefore": "week2",
+	"storyName": "PICO",
+	"weekName": "Week 3",
+	"startUnlocked": true,
+	"hiddenUntilUnlocked": false,
+	"hideStoryMode": false,
+	"hideFreeplay": false,
+	"difficulties": ""
+}

@@ -14,6 +14,9 @@ class StageSprite extends FlxSprite
 	/** Added to dance animation names, e.g. "-scared" plays danceLeft-scared. **/
 	public var danceSuffix:String = "";
 
+	/** Trigger groups this object belongs to (stage file field "groups": [1, 2] or ["sky"]). **/
+	public var groups:Array<String> = [];
+
 	var danceDir:Bool = false;
 
 	public function addOffset(anim:String, x:Float, y:Float):Void
@@ -31,6 +34,9 @@ class StageSprite extends FlxSprite
 
 	public function dance():Void
 	{
+		// Low-end mode: stage objects stay still (saves animation work every beat)
+		if (options.Settings.lowEnd && animation.curAnim != null)
+			return;
 		var l = 'danceLeft' + danceSuffix, r = 'danceRight' + danceSuffix;
 		if (animation.getByName(l) != null && animation.getByName(r) != null)
 		{

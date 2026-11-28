@@ -158,8 +158,11 @@ class ChartMeta
 	public var player2:String = "dad";
 	public var gfVersion:String = "gf";
 	public var stage:String = "stage";
-	/** Keys per strum line. Only 4 is supported for now; kept so more can be added later. **/
+	/** Keys per strum line (1-9). Stored in the .claude.json extra file. **/
 	public var keys:Int = 4;
+
+	/** Camera settings per character (Claude Engine only, stored in the .claude.json extra file). **/
+	public var camera:CameraSettings = new CameraSettings();
 
 	/** Unknown top-level fields from the loaded file, written back unchanged so nothing is lost. **/
 	public var extraFields:Map<String, Dynamic> = new Map();
@@ -179,6 +182,7 @@ class ChartMeta
 		m.gfVersion = gfVersion;
 		m.stage = stage;
 		m.keys = keys;
+		m.camera = camera.clone();
 		for (k in extraFields.keys())
 			m.extraFields.set(k, extraFields.get(k));
 		return m;

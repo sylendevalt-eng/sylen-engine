@@ -24,5 +24,15 @@ ok = len(drifts) > 10 and max(drifts) <= 40 and all("offset=-150" in l for l in 
 print("   clock drift max %s ms over %d s, player-only mute seen: %s -> %s" % (max(drifts or [0]), len(drifts), muted, "OK" if ok else "FAILED"))
 sys.exit(0 if ok else 1)
 PY
+echo "8. Freeplay (week files), HUD, settings (downscroll + middlescroll + low-end, 6 keys)"
+run smoke_freeplay "sleep 1" "key Return" "sleep 2" "key Return" "sleep 4" "key Down" "key Return" "sleep 3" "key Down" "key Right" "key Left" "sleep 1" "shot freeplay" "key Return" "sleep 6" "shot song" "key Escape" "sleep 1"
+PLAY=keytest-bopeebo:keytest-bopeebo-6k BOT=1 SET="downscroll=true,middlescroll=true,lowEnd=true,ghostTapping=true,scrollSpeed=2.5,hitWindow=133" run smoke_settings "sleep 9" "key s" "key d" "shot settings"
+echo "9. camera settings and every trigger type"
+PLAY=keytest-fx BOT=1 run smoke_fx "sleep 18" "shot fx"
+echo "10. developer keys: F3 performance, F5 hot reload, F6 compatibility report; Options pages"
+PLAY=keytest-split BOT=1 run smoke_dev "sleep 8" "key F3" "sleep 1" "key F5" "sleep 6" "key F5" "sleep 5" "shot dev"
+run smoke_report "sleep 1" "key Return" "sleep 2" "key Return" "sleep 4" "key F6" "sleep 5" "key Down" "shot report" "key Escape" "sleep 2" "key Down" "key Down" "key Return" "sleep 3" "key Down" "key Return" "sleep 1" "key Down" "key Right" "key Down" "key Right" "key Left" "key Escape" "sleep 1" "key Down" "key Return" "sleep 1" "key Down" "key Down" "key Right" "key Left" "key Escape" "sleep 1"
+echo "11. chart editor: Camera tab, tap tempo, find, export mod"
+SONG=bopeebo run smoke_editor15 "click 274 52" "sleep 0.5" "click 289 79" "click 289 79" "key ctrl+z" "click 14 52" "click 276 143" "key t" "key t" "key t" "key t" "key t" "key Escape" "click 276 203" "key ctrl+z" "click 35 13" "click 90 181" "sleep 0.5" "key Escape" "sleep 0.5" "shot editor15"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

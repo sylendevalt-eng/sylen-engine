@@ -68,6 +68,20 @@ class TitleState extends MusicBeatState
 		FlxG.save.bind('funkin', 'ninjamuffin99');
 		options.Settings.load();
 		options.NoteKeybinds.load();
+		#if sys
+		// Test hook: CLAUDE_SETTINGS="downscroll=true,scrollSpeed=2" overrides settings for this run (not saved)
+		var testSettings = Sys.getEnv("CLAUDE_SETTINGS");
+		if (testSettings != null && testSettings != "")
+			for (pair in testSettings.split(","))
+			{
+				var kv = pair.split("=");
+				if (kv.length == 2)
+				{
+					var v:Dynamic = kv[1] == "true" ? true : (kv[1] == "false" ? false : Std.parseFloat(kv[1]));
+					Reflect.setField(options.Settings, kv[0], v);
+				}
+			}
+		#end
 
 		Highscore.load();
 

@@ -119,9 +119,14 @@ class StageData
 					if (spr == null)
 						continue;
 					add(spr);
+					var g:Dynamic = Reflect.field(data, "groups");
+					if (g != null && Std.is(g, Array))
+						spr.groups = [for (x in (g : Array<Dynamic>)) Std.string(x)];
 					var name:String = data.name;
 					if (name != null && name != "")
 						made.set(name, spr);
+					else if (spr.groups.length > 0)
+						made.set("_object" + Lambda.count(made), spr); // unnamed but grouped: still reachable by its groups
 				default:
 					trace('Stage object "${data.name}": unknown type "$type"');
 			}

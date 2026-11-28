@@ -79,6 +79,7 @@ class ChartIO
 			var k = toFloat(Reflect.field(extras, "keys"));
 			if (!Math.isNaN(k))
 				chart.meta.keys = Std.int(k);
+			chart.meta.camera = CameraSettings.fromJson(Reflect.field(extras, "camera"));
 		}
 		if (chart.meta.keys < NoteLayout.MIN_KEYS || chart.meta.keys > NoteLayout.MAX_KEYS)
 		{
@@ -366,6 +367,17 @@ class ChartIO
 		return base + ".claude.json";
 	}
 
+	/** What a chart's extra file holds (null when it needs none: 4 keys and default camera). **/
+	public static function extrasFor(chart:Chart):Dynamic
+	{
+		if (chart.meta.keys == 4 && chart.meta.camera.isDefault())
+			return null;
+		var d:Dynamic = {keys: chart.meta.keys};
+		if (!chart.meta.camera.isDefault())
+			d.camera = chart.meta.camera.toJson();
+		return d;
+	}
+
 	/** Claude Engine's extra settings for a chart (key count…), or null if there is no extra file. **/
 	public static function readExtras(chartPath:String):Dynamic
 	{
@@ -410,9 +422,13 @@ class ChartIO
 			catch (e:Dynamic)
 				data = {};
 		}
-		else if (chart.meta.keys == 4)
+		else if (chart.meta.keys == 4 && chart.meta.camera.isDefault())
 			return;
 		Reflect.setField(data, "keys", chart.meta.keys);
+		if (chart.meta.camera.isDefault())
+			Reflect.deleteField(data, "camera");
+		else
+			Reflect.setField(data, "camera", chart.meta.camera.toJson());
 		sys.io.File.saveContent(p, Json.stringify(data, "\t"));
 		#end
 	}
@@ -500,6 +516,7 @@ class ChartIO
 			stage: chart.meta.stage,
 			offset: chart.meta.offset,
 			keys: chart.meta.keys,
+			camera: chart.meta.camera.toJson(),
 			validScore: true
 		};
 	}
