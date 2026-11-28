@@ -4,7 +4,7 @@
 #   steps: "sleep N" | "click X Y" | "rclick X Y" | "move X Y" | "drag X1 Y1 X2 Y2" | "cdrag X1 Y1 X2 Y2"
 #          "key K" (K can be ctrl+z, shift+Up…) | "down K" / "up K" (hold, release) | "type TEXT" | "shot NAME"
 # env: PLAY=<song>[:<chart>] starts a song, SONG=<song> opens the chart editor, CHAR=<name> opens the character editor,
-#      BOT=1 plays the player's notes automatically, GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
+#      TRACE=1 logs audio sync once a second, BOT=1 plays the player's notes automatically, GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
 #      WAIT=<sec> startup wait (default 6), POSES=<dir> opens the pose importer.
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$REPO/export/release/linux/bin}; EXE=${EXE:-ClaudeEngine}; OUT=${OUT:-/tmp/ce-shots}
@@ -12,7 +12,7 @@ PRE=$1; shift; mkdir -p $OUT
 export SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null DISPLAY=:${DISP:-99}
 Xvfb $DISPLAY -screen 0 1280x720x24 >/dev/null 2>&1 & XP=$!
 sleep 1; cd $BIN
-ENVS="CLAUDE_BOTPLAY=$BOT CLAUDE_PLAY=$PLAY CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_POSES=$POSES"
+ENVS="CLAUDE_TRACE_AUDIO=$TRACE CLAUDE_BOTPLAY=$BOT CLAUDE_PLAY=$PLAY CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_POSES=$POSES"
 if [ -n "$GDB" ]; then env $ENVS gdb -batch -ex run -ex bt ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!
 else env $ENVS ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!; fi
 sleep ${WAIT:-6}

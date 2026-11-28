@@ -25,6 +25,16 @@ class EditorAudio
 	public var instPath:String;
 
 	public var rate(default, null):Float = 1;
+
+	/**
+		The chart's audio offset (Psych style): chart time = audio time + offset.
+		Everything here takes and returns chart time; the offset is applied inside.
+	**/
+	public var offset:Float = 0;
+
+	/** Chart time still to wait before the audio starts (when playing from before the audio's beginning). **/
+	var waitMs:Float = 0;
+	var waitTime:Float = 0;
 	public var playing(default, null):Bool = false;
 	public var length(get, never):Float;
 
@@ -87,20 +97,34 @@ class EditorAudio
 		return inst != null && inst.length > 0;
 
 	function get_length():Float
-		return hasInst() ? inst.length : 0;
+		return hasInst() ? inst.length + offset : 0;
 
 	public var time(get, never):Float;
 
 	function get_time():Float
-		return inst != null ? inst.time : 0;
+	{
+		if (waitMs > 0)
+			return waitTime;
+		return inst != null ? inst.time + offset : 0;
+	}
 
 	public function play(fromTime:Float):Void
 	{
 		if (!hasInst())
 			return;
 		playing = true;
+		fromTime -= offset; // chart time -> audio time
 		if (fromTime < 0)
-			fromTime = 0;
+		{
+			// Before the audio starts: wait, then start at 0
+			waitMs = -fromTime;
+			waitTime = fromTime + offset;
+			inst.pause();
+			for (v in vocals)
+				v.pause();
+			return;
+		}
+		waitMs = 0;
 		inst.play(true, fromTime);
 		for (v in vocals)
 			if (fromTime < v.length)
@@ -112,6 +136,7 @@ class EditorAudio
 	public function pause():Void
 	{
 		playing = false;
+		waitMs = 0;
 		if (inst != null)
 			inst.pause();
 		for (v in vocals)
@@ -129,6 +154,22 @@ class EditorAudio
 	{
 		if (!playing || inst == null)
 			return;
+		if (waitMs > 0)
+		{
+			var step = FlxG.elapsed * 1000 * rate;
+			waitMs -= step;
+			waitTime += step;
+			if (waitMs <= 0)
+			{
+				waitMs = 0;
+				inst.play(true, 0);
+				for (v in vocals)
+					v.play(true, 0);
+				applyRate();
+				applyVolumes();
+			}
+			return;
+		}
 		if (!inst.playing)
 		{
 			// Song ended

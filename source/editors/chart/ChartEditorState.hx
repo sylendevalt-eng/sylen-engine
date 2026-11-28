@@ -798,16 +798,20 @@ class ChartEditorState extends MusicBeatState
 		g.add(new UIButton(x + 224, y - 2, 58, 22, "+ New", addDifficultyPrompt, "Add a difficulty (copy of the current one or empty)"));
 		y += 30;
 		label(g, x, y, "Starting BPM");
-		bpmStepper = new UIStepper(x + 110, y - 2, 172, 100, 1, 1, 999, 3, function(v) changeBaseBpm(v), "Beats per minute at the start of the song. Use the Section tab for tempo changes.");
+		bpmStepper = new UIStepper(x + 110, y - 2, 120, 100, 1, 1, 999, 3, function(v) changeBaseBpm(v), "Beats per minute at the start of the song. Use the Section tab for tempo changes.");
 		g.add(bpmStepper);
+		g.add(new UIButton(x + 234, y - 2, 48, 22, "Tap", openTapTempo, "Tap tempo: tap along with the song to find its BPM"));
 		y += 30;
 		label(g, x, y, "Scroll speed");
 		speedStepper = new UIStepper(x + 110, y - 2, 172, 1, 0.1, 0.1, 10, 2, function(v) setMeta("Scroll speed", function(m) m.speed = v), "How fast notes move in game.");
 		g.add(speedStepper);
 		y += 30;
 		label(g, x, y, "Audio offset (ms)");
-		offsetStepper = new UIStepper(x + 110, y - 2, 172, 0, 1, -2000, 2000, 0, function(v) setMeta("Audio offset", function(m) m.offset = v), "Shifts all notes later (positive) or earlier (negative) in game, if the audio file has silence at the start.");
+		offsetStepper = new UIStepper(x + 110, y - 2, 120, 0, 1, -2000, 2000, 0, function(v) setMeta("Audio offset", function(m) m.offset = v),
+			"Moves the audio against the beat lines (same as Psych's Audio Offset). Use a negative number when the song has extra silence at the start. Shift+click = 10 ms.");
 		g.add(offsetStepper);
+		g.add(new UIButton(x + 234, y - 2, 48, 22, "Find", findFirstBeat,
+			"Line up the first beat: finds where the music starts and moves the audio so it sits on a beat line. Check it with the metronome (M)."));
 		y += 30;
 		label(g, x, y, "Keys");
 		keysStepper = new UIStepper(x + 110, y - 2, 172, 4, 1, NoteLayout.MIN_KEYS, NoteLayout.MAX_KEYS, 0, function(v) changeKeyCount(Std.int(v)),
@@ -1114,6 +1118,13 @@ class ChartEditorState extends MusicBeatState
 			handleAutosave(elapsed);
 		}
 
+		// The audio offset moves the audio against the chart (Psych style): keep playback in step.
+		if (audio.offset != chart.meta.offset)
+		{
+			audio.offset = chart.meta.offset;
+			if (playing)
+				audio.play(songTime);
+		}
 		// Undo/redo or switching difficulty can change the key count: follow it.
 		if (chart.meta.keys != gridKeys)
 		{
@@ -2205,6 +2216,48 @@ class ChartEditorState extends MusicBeatState
 		}
 		history.commit(e);
 		refreshAll();
+	}
+
+	function openTapTempo():Void
+	{
+		new TapTempoPopup(function() return songTime, function() return playing, togglePlay, function(b:Float)
+		{
+			changeBaseBpm(b);
+			refreshAll();
+			toast.show("BPM set to " + b, null, 2);
+		}).open();
+	}
+
+	/**
+		Line up the first beat: find where the instrumental first makes a sound, then set the
+		audio offset so that sound lands on the nearest beat line (usually beat 1).
+	**/
+	function findFirstBeat():Void
+	{
+		if (waveInst == null || !waveInst.ok || waveInst.maxs.length == 0)
+		{
+			UIDialog.message("No instrumental", "Load the song's instrumental first (Song tab → Choose audio…).");
+			return;
+		}
+		var peak = 0.0;
+		for (i in 0...waveInst.maxs.length)
+			peak = Math.max(peak, Math.max(waveInst.maxs[i], -waveInst.mins[i]));
+		if (peak <= 0)
+			return;
+		var first = -1;
+		for (i in 0...waveInst.maxs.length)
+			if (Math.max(waveInst.maxs[i], -waveInst.mins[i]) > peak * 0.12)
+			{
+				first = i;
+				break;
+			}
+		if (first < 0)
+			return;
+		var soundAt = first * WaveformData.BUCKET_MS;
+		var beatMs = 60000 / chart.meta.bpm;
+		var off = Math.round(Math.round(soundAt / beatMs) * beatMs - soundAt);
+		setMeta("Line up first beat", function(m) m.offset = off);
+		toast.show('Music starts at ${Math.round(soundAt)} ms → audio offset $off ms. Play with the metronome (M) to check.', null, 4);
 	}
 
 	/** Change the number of lanes. Notes in lanes that would disappear are removed (after asking). **/
@@ -3748,9 +3801,9 @@ class ChartEditorState extends MusicBeatState
 			var ta = chart.beatToTime(beatOfY(y));
 			var tb = chart.beatToTime(beatOfY(y + step));
 			var a = Math.min(ta, tb), b = Math.max(ta, tb);
-			if (b >= 0 && a <= w.lengthMs)
+			if (b - chart.meta.offset >= 0 && a - chart.meta.offset <= w.lengthMs)
 			{
-				var p = w.peakBetween(a, b);
+				var p = w.peakBetween(a - chart.meta.offset, b - chart.meta.offset); // waveforms follow the audio offset
 				var len = p * half;
 				if (len >= 0.5)
 					fill(px, cx - len, y, len * 2, step, c);

@@ -13,6 +13,9 @@ class Settings
 	public static var showFPS:Bool = true;
 	public static var playerSplashes:Bool = true;
 
+	/** Milliseconds notes arrive later (positive) or earlier (negative), to match your speakers/headphones. **/
+	public static var noteOffset:Int = 0;
+
 	static var save:FlxSave;
 
 	public static function load():Void
@@ -24,6 +27,8 @@ class Settings
 			showFPS = d.showFPS;
 		if (d.playerSplashes != null)
 			playerSplashes = d.playerSplashes;
+		if (d.noteOffset != null)
+			noteOffset = d.noteOffset;
 		apply();
 	}
 
@@ -33,6 +38,7 @@ class Settings
 			return;
 		save.data.showFPS = showFPS;
 		save.data.playerSplashes = playerSplashes;
+		save.data.noteOffset = noteOffset;
 		save.flush();
 		apply();
 	}

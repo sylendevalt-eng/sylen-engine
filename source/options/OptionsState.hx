@@ -10,6 +10,8 @@ enum OptionKind
 {
 	TOGGLE;
 	PERCENT;
+	/** A number of milliseconds: Left/Right change it, Enter opens `open`. **/
+	MS;
 }
 
 typedef OptionDef =
@@ -19,6 +21,8 @@ typedef OptionDef =
 	var kind:OptionKind;
 	var get:Void->Dynamic;
 	var set:Dynamic->Void;
+	/** Screen opened with Enter (for MS options). **/
+	@:optional var open:Void->Void;
 }
 
 typedef OptionCategory =
@@ -58,6 +62,19 @@ class OptionsState extends MusicBeatState
 				}
 			},
 			{
+				name: "Gameplay",
+				options: [
+					{
+						name: "Note offset",
+						desc: "Notes arrive this many ms later (+) or earlier (-) to match your speakers. ENTER: calibrate by tapping along.",
+						kind: MS,
+						get: function() return Settings.noteOffset,
+						set: function(v) Settings.noteOffset = Std.int(Math.max(-500, Math.min(500, v))),
+						open: function() FlxG.switchState(new NoteOffsetState())
+					}
+				]
+			},
+			{
 				name: "Graphics",
 				options: [
 					{
@@ -89,6 +106,15 @@ class OptionsState extends MusicBeatState
 				]
 			}
 		];
+	}
+
+	var startCat:Int;
+
+	/** startCat: open this category straight away (-1 = the category list). **/
+	public function new(startCat:Int = -1)
+	{
+		super();
+		this.startCat = startCat;
 	}
 
 	override function create()
@@ -127,6 +153,8 @@ class OptionsState extends MusicBeatState
 		add(descText);
 
 		showCategories();
+		if (startCat >= 0 && startCat < cats.length)
+			openCategory(startCat);
 		super.create();
 	}
 
@@ -172,6 +200,7 @@ class OptionsState extends MusicBeatState
 		{
 			case TOGGLE: v ? "< ON >" : "< OFF >";
 			case PERCENT: "< " + Math.round(v * 100) + "% >";
+			case MS: "< " + (v > 0 ? "+" : "") + v + " ms >";
 		}
 	}
 
@@ -212,6 +241,9 @@ class OptionsState extends MusicBeatState
 				var v:Float = o.get();
 				v = Math.round((v + d * 0.1) * 10) / 10;
 				o.set(Math.max(0, Math.min(1, v)));
+			case MS:
+				var v:Int = o.get();
+				o.set(v + d * (FlxG.keys.pressed.SHIFT ? 10 : 1));
 		}
 		Settings.flush();
 		FlxG.sound.play('assets/sounds/scrollMenu' + TitleState.soundExt, 0.4);
@@ -243,10 +275,22 @@ class OptionsState extends MusicBeatState
 		}
 		else
 		{
+			var o = cats[curCat].options[curSel];
 			if (controls.LEFT_P)
 				changeValue(-1);
-			if (controls.RIGHT_P || controls.ACCEPT)
+			if (controls.RIGHT_P)
 				changeValue(1);
+			if (controls.ACCEPT)
+			{
+				if (o.kind == MS && o.open != null)
+				{
+					FlxG.sound.play('assets/sounds/confirmMenu' + TitleState.soundExt);
+					o.open();
+					return;
+				}
+				if (o.kind != MS)
+					changeValue(1);
+			}
 			if (controls.BACK)
 			{
 				FlxG.sound.play('assets/sounds/cancelMenu' + TitleState.soundExt);

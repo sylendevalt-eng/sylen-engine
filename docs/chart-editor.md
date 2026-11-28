@@ -8,7 +8,7 @@
 | Area | What it does |
 |---|---|
 | Menu bar | File, Edit, View, Audio, Test, Help |
-| Left panel | Tabs: **Song** (name, BPM, speed, characters, audio), **Section** (length, camera, tempo change, section tools), **Note** (time, hold, type, selection tools), **Event** (event type, values, all-difficulties) |
+| Left panel | Tabs: **Song** (name, BPM + Tap tempo, speed, audio offset + Find, keys, characters, audio), **Section** (length, camera, tempo change, section tools), **Note** (time, hold, type, selection tools), **Event** (event type, values, all-difficulties) |
 | Middle | The song timeline. Opponent lanes on the left, player lanes on the right, events lane at the far right. Waveforms sit beside the lanes. The red line is the playhead. |
 | Right strip | Overview of the whole song. Click or drag to jump. |
 | Bottom | Play/pause, time, speed, snap, zoom, hitsound and metronome toggles, hints, status |
@@ -45,3 +45,6 @@ Most used: Space play/pause · F12 test from here · Enter full test · Ctrl+Z /
 ## In-game support
 - Note types that work in game: Hurt Note, Alt Animation, Hey!, GF Sing, No Animation. Other types are saved and play as normal notes.
 - Events that work in game: Hey!, Set GF Speed, Add Camera Zoom, Play Animation, Camera Follow Pos, Screen Shake, Change Scroll Speed, Play Sound. Other events are saved for Psych and skipped in Claude Engine.
+
+## Timing tools
+Tap tempo, Find (line up the first beat) and the audio offset are explained in `timing-and-audio.md`.

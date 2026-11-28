@@ -103,6 +103,47 @@ class PlayState extends MusicBeatState
 	var editorTest:Bool = false;
 	var testStart:Float = 0;
 	var extraVocals:Array<FlxSound> = [];
+
+	/**
+		Every vocal track with who sings it: owner 0 = player, 1 = opponent, -1 = both (one shared Voices file).
+		`vocals` is always the first track (or a silent sound when the song has none).
+	**/
+	var voiceTracks:Array<{snd:FlxSound, owner:Int}> = [];
+
+	/**
+		The song clock: chart time = music time + clockOffset.
+		clockOffset = the chart's own "offset" (Psych style) minus the player's note offset from Options,
+		so a positive note offset makes notes arrive later (for audio that reaches your ears late).
+	**/
+	var clockOffset:Float = 0;
+
+	/** Where the music starts (ms into the audio file). 0 normally, later for an editor quick test. **/
+	var audioStart:Float = 0;
+
+	/** Test hook (CLAUDE_TRACE_AUDIO=1): prints clock and vocal sync once a second. **/
+	static var traceAudio:Bool = #if sys Sys.getEnv("CLAUDE_TRACE_AUDIO") == "1" #else false #end;
+	var audioTraceTimer:Float = 0;
+	var voiceFixes:Int = 0;
+	var lastClockStamp:Float = 0;
+
+	// Music time only moves in steps; these let the clock guess the time between steps.
+	var lastMusicRaw:Float = -1;
+	var lastMusicStamp:Float = 0;
+
+	/** Music time right now: the last reported time plus the real time since it was reported. **/
+	function musicNow():Float
+	{
+		var music = FlxG.sound.music;
+		var raw = music.time;
+		var now = haxe.Timer.stamp();
+		if (raw != lastMusicRaw)
+		{
+			lastMusicRaw = raw;
+			lastMusicStamp = now;
+			return raw;
+		}
+		return raw + Math.min(100, (now - lastMusicStamp) * 1000);
+	}
 	var songEvents:Array<chart.ChartData.ChartEvent> = [];
 	var camForced:Bool = false;
 	var baseScrollSpeed:Float = 1;
@@ -516,7 +557,9 @@ class PlayState extends MusicBeatState
 
 		talking = false;
 		startedCountdown = true;
-		Conductor.songPosition = testStart;
+		clockOffset = (SONG.offset == null || Math.isNaN(SONG.offset) ? 0 : SONG.offset) - options.Settings.noteOffset;
+		audioStart = testStart > 0 ? Math.max(0, testStart - clockOffset) : 0;
+		Conductor.songPosition = Math.min(testStart, audioStart + clockOffset);
 		Conductor.songPosition -= Conductor.crochet * 5;
 
 		var swagCounter:Int = 0;
@@ -635,13 +678,15 @@ class PlayState extends MusicBeatState
 				FlxG.sound.playMusic(Paths.inst(SONG.song), 1, false);
 		}
 		FlxG.sound.music.onComplete = endSong;
-		if (testStart > 0)
+		if (audioStart > 0)
+			FlxG.sound.music.time = audioStart;
+		Conductor.songPosition = FlxG.sound.music.time + clockOffset;
+		for (t in voiceTracks)
 		{
-			FlxG.sound.music.time = testStart;
-			vocals.time = testStart;
-			Conductor.songPosition = testStart;
+			if (audioStart > 0)
+				t.snd.time = audioStart;
+			t.snd.play();
 		}
-		vocals.play();
 	}
 
 	var debugNum:Int = 0;
@@ -658,36 +703,34 @@ class PlayState extends MusicBeatState
 		if (editorTest)
 		{
 			var tv = editors.chart.ChartEditorState.test.vocals;
-			vocals = new FlxSound();
-			if (SONG.needsVoices && tv.length > 0)
-			{
-				vocals.loadEmbedded(editors.chart.EditorAudio.loadSound(tv[0].path));
-				for (i in 1...tv.length)
+			if (SONG.needsVoices)
+				for (v in tv)
 				{
-					var ex = new FlxSound().loadEmbedded(editors.chart.EditorAudio.loadSound(tv[i].path));
-					FlxG.sound.list.add(ex);
-					extraVocals.push(ex);
+					var snd = editors.chart.EditorAudio.loadSound(v.path);
+					if (snd != null)
+						voiceTracks.push({snd: new FlxSound().loadEmbedded(snd), owner: v.owner});
 				}
-			}
 		}
 		else
 		{
-			// Single Voices file, or separate Voices-bf / Voices-dad tracks
-			vocals = new FlxSound();
-			var files = Paths.vocalFiles(curSong);
-			if (SONG.needsVoices && files.length > 0)
-			{
-				vocals.loadEmbedded(Paths.audioFile(files[0].path));
-				for (i in 1...files.length)
-				{
-					var ex = new FlxSound().loadEmbedded(Paths.audioFile(files[i].path));
-					FlxG.sound.list.add(ex);
-					extraVocals.push(ex);
-				}
-			}
+			// Single Voices file, or separate player / opponent tracks
+			if (SONG.needsVoices)
+				for (v in Paths.vocalFiles(curSong))
+					voiceTracks.push({snd: new FlxSound().loadEmbedded(Paths.audioFile(v.path)), owner: v.owner});
 		}
-
-		FlxG.sound.list.add(vocals);
+		for (t in voiceTracks)
+			FlxG.sound.list.add(t.snd);
+		if (voiceTracks.length > 0)
+		{
+			vocals = voiceTracks[0].snd;
+			for (i in 1...voiceTracks.length)
+				extraVocals.push(voiceTracks[i].snd);
+		}
+		else
+		{
+			vocals = new FlxSound(); // silent placeholder so pause/stop code keeps working
+			FlxG.sound.list.add(vocals);
+		}
 
 		notes = new FlxTypedGroup<Note>();
 		add(notes);
@@ -803,7 +846,8 @@ class PlayState extends MusicBeatState
 			if (FlxG.sound.music != null)
 			{
 				FlxG.sound.music.pause();
-				vocals.pause();
+				for (t in voiceTracks)
+					t.snd.pause();
 			}
 
 			if (!startTimer.finished)
@@ -830,16 +874,64 @@ class PlayState extends MusicBeatState
 		super.closeSubState();
 	}
 
+	/**
+		Turn a side's vocals on or off. With separate tracks only that side changes;
+		with one shared Voices file it behaves like the original game (the shared track).
+	**/
+	function setVoice(player:Bool, on:Bool):Void
+	{
+		var split = false;
+		for (t in voiceTracks)
+			if (t.owner == 0 || t.owner == 1)
+				split = true;
+		var want = player ? 0 : 1;
+		for (t in voiceTracks)
+			if (t.owner == want || (!split && t.owner == -1))
+				t.snd.volume = on ? 1 : 0;
+	}
+
+	/** Keep every vocal track on the music's time (all tracks follow the one song clock). **/
+	function syncVoices():Void
+	{
+		var music = FlxG.sound.music;
+		if (music == null || startingSong || paused)
+			return;
+		var mt = music.time;
+		for (t in voiceTracks)
+		{
+			if (mt >= t.snd.length)
+				continue;
+			if (music.playing && !t.snd.playing)
+			{
+				t.snd.time = mt;
+				t.snd.play();
+			}
+			else if (!music.playing && t.snd.playing)
+				t.snd.pause();
+			else if (music.playing && Math.abs(t.snd.time - mt) > 15)
+			{
+				t.snd.time = mt;
+				voiceFixes++;
+			}
+		}
+	}
+
 	function resyncVocals():Void
 	{
+		lastClockStamp = 0;
 		if (FlxG.sound.music == null)
 			return;
-		vocals.pause();
-
 		FlxG.sound.music.play();
-		Conductor.songPosition = FlxG.sound.music.time;
-		vocals.time = Conductor.songPosition;
-		vocals.play();
+		Conductor.songPosition = FlxG.sound.music.time + clockOffset;
+		for (t in voiceTracks)
+		{
+			t.snd.pause();
+			if (FlxG.sound.music.time < t.snd.length)
+			{
+				t.snd.time = FlxG.sound.music.time;
+				t.snd.play();
+			}
+		}
 	}
 
 	private var paused:Bool = false;
@@ -1067,19 +1159,7 @@ class PlayState extends MusicBeatState
 		super.update(elapsed);
 
 		processEvents();
-		for (ex in extraVocals)
-		{
-			ex.volume = vocals.volume;
-			if (vocals.playing && !ex.playing)
-			{
-				ex.time = vocals.time;
-				ex.play();
-			}
-			else if (!vocals.playing && ex.playing)
-				ex.pause();
-			else if (vocals.playing && Math.abs(ex.time - vocals.time) > 30)
-				ex.time = vocals.time;
-		}
+		syncVoices();
 
 		scoreTxt.text = "Score:" + songScore;
 
@@ -1148,14 +1228,45 @@ class PlayState extends MusicBeatState
 			if (startedCountdown)
 			{
 				Conductor.songPosition += FlxG.elapsed * 1000;
-				if (Conductor.songPosition >= testStart)
+				if (Conductor.songPosition >= audioStart + clockOffset)
 					startSong();
 			}
 		}
 		else
 		{
-			// Conductor.songPosition = FlxG.sound.music.time;
-			Conductor.songPosition += FlxG.elapsed * 1000;
+			// One clock for the whole song: runs on frame time (smooth), and is pulled back to
+			// the music whenever they drift, so notes, events and audio can't come apart.
+			// (Real time, not FlxG.elapsed: Flixel reports a fixed 1/60 s even when frames take longer.)
+			var nowStamp = haxe.Timer.stamp();
+			var realMs = lastClockStamp > 0 ? Math.min(100, (nowStamp - lastClockStamp) * 1000) : FlxG.elapsed * 1000;
+			lastClockStamp = nowStamp;
+			Conductor.songPosition += realMs;
+			if (FlxG.sound.music != null && FlxG.sound.music.playing && !paused)
+			{
+				var target = musicNow() + clockOffset;
+				var drift = target - Conductor.songPosition;
+				if (Math.abs(drift) > 40)
+					Conductor.songPosition = target;
+				else
+					Conductor.songPosition += drift * 0.2;
+			}
+		#if sys
+		if (traceAudio && FlxG.sound.music != null && !startingSong)
+		{
+			audioTraceTimer += elapsed;
+			if (audioTraceTimer >= 1)
+			{
+				audioTraceTimer = 0;
+				var mt = FlxG.sound.music.time;
+				var parts = ['clock=' + Math.round(Conductor.songPosition), 'music=' + Math.round(mt), 'offset=' + clockOffset,
+					'clockDrift=' + Math.round(Conductor.songPosition - (musicNow() + clockOffset)), 'voiceFixes=' + voiceFixes];
+				for (t in voiceTracks)
+					parts.push('voice' + t.owner + ':vol=' + t.snd.volume + ',drift=' + Math.round(t.snd.time - mt));
+				Sys.println('[audio] ' + parts.join(' '));
+			}
+		}
+		#end
+
 
 			if (!paused)
 			{
@@ -1190,7 +1301,7 @@ class PlayState extends MusicBeatState
 				if (!mustHit)
 				{
 					if (dad.curCharacter == 'mom')
-						vocals.volume = 1;
+						setVoice(false, true);
 					if (SONG.song.toLowerCase() == 'tutorial')
 						tweenCamIn();
 				}
@@ -1232,7 +1343,8 @@ class PlayState extends MusicBeatState
 			switch (curBeat)
 			{
 				case 128, 129, 130:
-					vocals.volume = 0;
+					setVoice(true, false);
+					setVoice(false, false);
 					// FlxG.sound.music.stop();
 					// FlxG.switchState(new PlayState());
 			}
@@ -1264,7 +1376,8 @@ class PlayState extends MusicBeatState
 			persistentDraw = false;
 			paused = true;
 
-			vocals.stop();
+			for (t in voiceTracks)
+				t.snd.stop();
 			FlxG.sound.music.stop();
 
 			// 1 / 1000 chance for Gitaroo Man easter egg
@@ -1371,7 +1484,7 @@ class PlayState extends MusicBeatState
 					}
 
 					if (SONG.needsVoices)
-						vocals.volume = 1;
+						setVoice(false, true);
 
 					daNote.kill();
 					notes.remove(daNote, true);
@@ -1394,7 +1507,7 @@ class PlayState extends MusicBeatState
 						if ((daNote.tooLate || !daNote.wasGoodHit) && daNote.noteType != "Hurt Note")
 						{
 							health -= 0.0475;
-							vocals.volume = 0;
+							setVoice(true, false); // only the player's vocals go quiet
 							if (editorTest && daNote.mustPress && !daNote.isSustainNote)
 								chart.PlaytestResults.record(daNote.strumTime, 0, daNote.noteData, Math.NaN);
 						}
@@ -1438,7 +1551,8 @@ class PlayState extends MusicBeatState
 		}
 		canPause = false;
 		FlxG.sound.music.volume = 0;
-		vocals.volume = 0;
+		for (t in voiceTracks)
+			t.snd.volume = 0;
 		if (SONG.validScore)
 		{
 			#if !switch
@@ -1531,7 +1645,7 @@ class PlayState extends MusicBeatState
 	{
 		var noteDiff:Float = Math.abs(strumtime - Conductor.songPosition);
 		// boyfriend.playAnim('hey');
-		vocals.volume = 1;
+		setVoice(true, true);
 
 		var placement:String = Std.string(combo);
 
@@ -1865,7 +1979,7 @@ class PlayState extends MusicBeatState
 				hitStrum.playAnim('confirm', true);
 
 			note.wasGoodHit = true;
-			vocals.volume = 1;
+			setVoice(true, true);
 
 			if (!note.isSustainNote)
 			{
@@ -1969,10 +2083,7 @@ class PlayState extends MusicBeatState
 		super.stepHit();
 		if (SONG.needsVoices && !startingSong && FlxG.sound.music != null)
 		{
-			if (vocals.time > Conductor.songPosition + 20 || vocals.time < Conductor.songPosition - 20)
-			{
-				resyncVocals();
-			}
+			syncVoices();
 		}
 
 		if (dad.curCharacter == 'spooky' && curStep % 4 == 2)
