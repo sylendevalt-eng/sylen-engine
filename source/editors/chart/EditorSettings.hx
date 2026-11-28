@@ -215,6 +215,9 @@ class EditorSettings
 	public static var autosaveMinutes:Float = 3;
 	public static var backupsToKeep:Int = 10;
 	public static var showHeatmap:Bool = true;
+	/** Chart editor: small live preview of the game (stage, characters, camera). **/
+	public static var showPreview:Bool = false;
+	public static var previewTop:Bool = false;
 	public static var lowEnd:Bool = false;
 	public static var pxPerBeat:Float = 160;
 	public static var snapIndex:Int = 3; // 1/16 by default
@@ -254,6 +257,8 @@ class EditorSettings
 		autosaveMinutes = get("autosaveMinutes", autosaveMinutes);
 		backupsToKeep = get("backupsToKeep", backupsToKeep);
 		showHeatmap = get("showHeatmap", showHeatmap);
+		showPreview = get("showPreview", showPreview);
+		previewTop = get("previewTop", previewTop);
 		lowEnd = get("lowEnd", lowEnd);
 		pxPerBeat = get("pxPerBeat", pxPerBeat);
 		snapIndex = get("snapIndex", snapIndex);
@@ -290,6 +295,8 @@ class EditorSettings
 		d.autosaveMinutes = autosaveMinutes;
 		d.backupsToKeep = backupsToKeep;
 		d.showHeatmap = showHeatmap;
+		d.showPreview = showPreview;
+		d.previewTop = previewTop;
 		d.lowEnd = lowEnd;
 		d.pxPerBeat = pxPerBeat;
 		d.snapIndex = snapIndex;

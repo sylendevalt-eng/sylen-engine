@@ -32,7 +32,16 @@ PLAY=keytest-fx BOT=1 run smoke_fx "sleep 18" "shot fx"
 echo "10. developer keys: F3 performance, F5 hot reload, F6 compatibility report; Options pages"
 PLAY=keytest-split BOT=1 run smoke_dev "sleep 8" "key F3" "sleep 1" "key F5" "sleep 6" "key F5" "sleep 5" "shot dev"
 run smoke_report "sleep 1" "key Return" "sleep 2" "key Return" "sleep 4" "key F6" "sleep 5" "key Down" "shot report" "key Escape" "sleep 2" "key Down" "key Down" "key Return" "sleep 3" "key Down" "key Return" "sleep 1" "key Down" "key Right" "key Down" "key Right" "key Left" "key Escape" "sleep 1" "key Down" "key Return" "sleep 1" "key Down" "key Down" "key Right" "key Left" "key Escape" "sleep 1"
-echo "11. chart editor: Camera tab, tap tempo, find, export mod"
-SONG=bopeebo run smoke_editor15 "click 274 52" "sleep 0.5" "click 289 79" "click 289 79" "key ctrl+z" "click 14 52" "click 276 143" "key t" "key t" "key t" "key t" "key t" "key Escape" "click 276 203" "key ctrl+z" "click 35 13" "click 90 181" "sleep 0.5" "key Escape" "sleep 0.5" "shot editor15"
+echo "11. chart editor: camera triggers, event menus, searchable lists, live preview, tap tempo, find, export mod"
+# Camera tab: select trigger at playhead, tick Zoom, +, Next, undo; Event tab: place a Beat Zoom, change its menu, raw values
+SONG=bopeebo run smoke_editor16 "click 274 52" "click 158 162" "click 141 316" "click 290 316" "click 255 162" "key ctrl+z" "key ctrl+z" \
+  "click 217 52" "click 224 83" "click 192 227" "click 1000 291" "sleep 0.3" "click 212 336" "sleep 0.3" "key Escape" "click 134 355" "click 26 477" "sleep 0.3" "shot editor16"
+rm -f ~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine/chart_editor.sol
+# Searchable lists: Player (type + Enter), Stage (a missing name), then live preview on, play, scrub, restart, move, hide
+SONG=bopeebo run smoke_editor17 "click 287 263" "type pi" "key Return" "click 287 347" "type nope" "key Return" "key ctrl+z" "key ctrl+z" \
+  "click 156 13" "click 190 181" "sleep 3" "click 34 650" "sleep 2" "click 1215 300" "sleep 0.5" "click 986 393" "sleep 1" "click 1054 393" "sleep 0.5" "shot editor17" \
+  "click 1117 50" "sleep 0.5"
+rm -f ~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine/chart_editor.sol  # preview off again for the next runs
+SONG=bopeebo run smoke_editor15 "click 274 52" "sleep 0.5" "click 14 52" "click 276 143" "key t" "key t" "key t" "key t" "key t" "key Escape" "click 276 203" "key ctrl+z" "click 35 13" "click 90 181" "sleep 0.5" "key Escape" "sleep 0.5" "shot editor15"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

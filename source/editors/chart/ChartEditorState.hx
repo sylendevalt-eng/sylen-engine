@@ -1,12 +1,16 @@
 package editors.chart;
 
+import chart.CameraSettings;
 import chart.CameraSettings.CameraSide;
+import scene.SongScene;
 import chart.ChartData;
 import chart.ChartIO;
 import chart.PlaytestResults;
 import editors.chart.ChartChecker;
 import editors.chart.ChartHistory;
 import editors.chart.EditorSettings;
+import editors.chart.EventForms;
+import editors.AssetPicker;
 import editors.ui.UI;
 import flixel.FlxG;
 import flixel.FlxSprite;
@@ -221,7 +225,6 @@ class ChartEditorState extends MusicBeatState
 	var speedStepper:UIStepper;
 	var offsetStepper:UIStepper;
 	var keysStepper:UIStepper;
-	var camUI:Array<{time:UIStepper, ease:UIDropdown, zoom:UIStepper, x:UIStepper, y:UIStepper}> = [];
 	var p1Field:UITextField;
 	var p2Field:UITextField;
 	var gfField:UITextField;
@@ -257,7 +260,12 @@ class ChartEditorState extends MusicBeatState
 	var evV2Hint:FlxText;
 	var evTime:UITextField;
 	var evShared:UICheckbox;
+	var evForm:EventFormView;
+	var evRaw:UICheckbox;
+	var evRawY:Float = 0;
 	var historyText:FlxText;
+	var historyLine:FlxSprite;
+	var historyTitle:FlxText;
 
 	// ---- Interaction state ----
 	var hoverLane:Int = -2; // -1 = events lane, 0..7 = note lanes (0-3 opponent, 4-7 player), -2 = none
@@ -566,6 +574,7 @@ class ChartEditorState extends MusicBeatState
 		add(uiLayer);
 		buildChrome();
 		buildPanels();
+		buildPreview();
 
 		hitsound = FlxG.sound.load('assets/sounds/editor/hitsound.ogg');
 		hitsoundOpp = FlxG.sound.load('assets/sounds/editor/hitsound_opp.ogg');
@@ -582,6 +591,7 @@ class ChartEditorState extends MusicBeatState
 
 		songTime = s.time;
 		test = null;
+		prepareCameraTriggers();
 		refreshAll();
 
 		super.create();
@@ -763,8 +773,10 @@ class ChartEditorState extends MusicBeatState
 		buildCameraTab(tabGroups[4]);
 
 		// History list under the tabs
-		uiLayer.add(UI.rect(16, GY + GH - 150, 286, 1, UI.BORDER));
-		uiLayer.add(UI.text(16, GY + GH - 144, 280, "Recent changes", 12, UI.TEXT, true));
+		historyLine = UI.rect(16, GY + GH - 150, 286, 1, UI.BORDER);
+		uiLayer.add(historyLine);
+		historyTitle = UI.text(16, GY + GH - 144, 280, "Recent changes", 12, UI.TEXT, true);
+		uiLayer.add(historyTitle);
 		historyText = UI.text(16, GY + GH - 124, 286, "", 11, UI.TEXT_QUIET);
 		uiLayer.add(historyText);
 		selectTab(0);
@@ -778,7 +790,39 @@ class ChartEditorState extends MusicBeatState
 			tabGroups[k].visible = tabGroups[k].active = (k == i);
 			tabButtons[k].toggled = (k == i);
 		}
+		// The Event tab's menus need the whole panel height
+		historyLine.visible = historyTitle.visible = historyText.visible = i != 3;
 		refreshPanels();
+	}
+
+	/** label + text box + "…" search button; the label turns red with "missing" when the name isn't found. **/
+	var assetLabels:Array<{l:FlxText, f:UITextField, kind:String, base:String}> = [];
+
+	function assetField(g:FlxSpriteGroup, x:Float, y:Float, name:String, kind:String, tip:String, onSet:String->Void):UITextField
+	{
+		var l = label(g, x, y, name, true, 108);
+		var f = new UITextField(x + 110, y - 2, 142, "", function(v) onSet(v.trim()), tip);
+		g.add(f);
+		g.add(new UIButton(x + 256, y - 2, 26, 22, "…", function() openAssetPicker(kind, f.text, function(v) onSet(v)), "Search the list of " + AssetLists.kindName(kind) + "s (base game and mods)"));
+		assetLabels.push({l: l, f: f, kind: kind, base: name});
+		return f;
+	}
+
+	function refreshAssetLabels():Void
+	{
+		for (a in assetLabels)
+		{
+			var ok = AssetLists.exists(a.kind, a.f.text);
+			a.l.text = ok ? a.base : a.base + " (missing!)";
+			a.l.color = ok ? UI.TEXT_QUIET : 0xFFFF6A6A;
+		}
+	}
+
+	/** Searchable list for an asset field. For animations, lists the chart's characters' animations. **/
+	function openAssetPicker(kind:String, current:String, pick:String->Void):Void
+	{
+		var items = AssetLists.forKind(kind, [chart.meta.player1, chart.meta.player2, chart.meta.gfVersion]);
+		AssetPickerPopup.show(kind, current, items, pick, FlxG.mouse.screenX - 170, FlxG.mouse.screenY - 40);
 	}
 
 	inline function label(g:FlxSpriteGroup, x:Float, y:Float, t:String, ?quiet:Bool = true, w:Float = 280):FlxText
@@ -821,21 +865,13 @@ class ChartEditorState extends MusicBeatState
 			"Lanes per side, 1 to 9. 4 is normal FNF. Saved in a small <chart>.claude.json file next to the chart.");
 		g.add(keysStepper);
 		y += 30;
-		label(g, x, y, "Player");
-		p1Field = new UITextField(x + 110, y - 2, 172, "", function(v) setMeta("Player character", function(m) m.player1 = v), "Character name for the player (BF) side");
-		g.add(p1Field);
+		p1Field = assetField(g, x, y, "Player", "char", "Character name for the player (BF) side", function(v) setMeta("Player character", function(m) m.player1 = v));
 		y += 28;
-		label(g, x, y, "Opponent");
-		p2Field = new UITextField(x + 110, y - 2, 172, "", function(v) setMeta("Opponent character", function(m) m.player2 = v), "Character name for the opponent side");
-		g.add(p2Field);
+		p2Field = assetField(g, x, y, "Opponent", "char", "Character name for the opponent side", function(v) setMeta("Opponent character", function(m) m.player2 = v));
 		y += 28;
-		label(g, x, y, "Girlfriend");
-		gfField = new UITextField(x + 110, y - 2, 172, "", function(v) setMeta("Girlfriend character", function(m) m.gfVersion = v), "Girlfriend's character (gf, gf-car, gf-christmas, gf-pixel…)");
-		g.add(gfField);
+		gfField = assetField(g, x, y, "Girlfriend", "char", "Girlfriend's character (gf, gf-car, gf-christmas, gf-pixel…)", function(v) setMeta("Girlfriend character", function(m) m.gfVersion = v));
 		y += 28;
-		label(g, x, y, "Stage");
-		stageField = new UITextField(x + 110, y - 2, 172, "", function(v) setMeta("Stage", function(m) m.stage = v), "Stage name (Psych). Claude Engine picks base-game stages by song name for now.");
-		g.add(stageField);
+		stageField = assetField(g, x, y, "Stage", "stage", "Stage name. Blank = the base game's stage for this song.", function(v) setMeta("Stage", function(m) m.stage = v));
 		y += 30;
 		voicesCheck = new UICheckbox(x, y, "Song has vocals", true, function(v) setMeta("Vocals on/off", function(m) m.needsVoices = v), "Off = only the instrumental plays (like Tutorial)");
 		g.add(voicesCheck);
@@ -851,72 +887,87 @@ class ChartEditorState extends MusicBeatState
 		}, "Look for the song's audio files again"));
 	}
 
-	static var EASE_LABELS:Array<String> = ["Default", "Linear", "Smooth", "Snappy", "Instant"];
-
 	/**
-		Camera tab: how the camera moves when it switches to each character.
-		Every value at its default = the original game. Saved in the chart's .claude.json file.
+		Camera tab: the Character Camera triggers. One sits at every turn change (added for you);
+		each one says who the camera looks at and how it gets there (its own settings).
 	**/
+	var camStatus:FlxText;
+	var camForm:EventFormView;
+
+	function cameraTriggers():Array<ChartEvent>
+		return [for (ev in chart.events) if (ev.name == CC) ev];
+
+	/** The trigger in charge at a time (the last one at or before it). **/
+	function activeTrigger(t:Float):ChartEvent
+	{
+		var cur:ChartEvent = null;
+		for (ev in cameraTriggers())
+			if (ev.time <= t + 1)
+				cur = ev;
+		return cur;
+	}
+
+	function selectTrigger(ev:ChartEvent):Void
+	{
+		if (ev == null)
+			return;
+		clearSelection();
+		selectedEvent = ev;
+		setTime(ev.time);
+		refreshAll();
+	}
+
 	function buildCameraTab(g:FlxSpriteGroup):Void
 	{
 		var x = 18, y = GY + 40;
-		for (side in 0...2)
+		label(g, x, y, "Character Camera triggers", false);
+		y += 22;
+		label(g, x, y, "One sits at every turn change. Each sets who the camera looks at and how it gets there. Untouched = the original camera.", true, 284);
+		y += 56;
+		g.add(new UIButton(x, y, 90, 24, "◀ Previous", function()
 		{
-			var isBf = side == 0;
-			var who = isBf ? "Boyfriend" : "Opponent";
-			function cam():CameraSide
-				return isBf ? chart.meta.camera.bf : chart.meta.camera.dad;
-			function edit(what:String, f:CameraSide->Void)
-				setMeta("Camera (" + who + "): " + what, function(m) f(isBf ? m.camera.bf : m.camera.dad));
-
-			label(g, x, y, who + " camera", false);
-			y += 26;
-			label(g, x, y, "Move time (s)");
-			var time = new UIStepper(x + 110, y - 2, 172, 0, 0.1, 0, 10, 2, function(v) edit("move time", function(c) c.time = v <= 0 ? -1 : v),
-				"How long the camera takes to reach " + who + ". 0 = default (the original gradual follow).");
-			g.add(time);
-			y += 28;
-			label(g, x, y, "Curve");
-			var ease = new UIDropdown(x + 110, y - 2, 172, EASE_LABELS, "Default", function(v) edit("curve", function(c) c.ease = v.toLowerCase()),
-				"How the camera moves: Linear = steady, Smooth = slow start and end, Snappy = fast then settles, Instant = jumps.");
-			g.add(ease);
-			y += 28;
-			label(g, x, y, "Zoom");
-			var zoom = new UIStepper(x + 110, y - 2, 172, 0, 0.05, 0, 3, 2, function(v) edit("zoom", function(c) c.zoom = v <= 0 ? -1 : v),
-				"Camera zoom while " + who + " has focus. 0 = default (the stage's zoom). Bigger = closer.");
-			g.add(zoom);
-			y += 28;
-			label(g, x, y, "Offset X / Y");
-			var ox = new UIStepper(x + 110, y - 2, 84, 0, 5, -3000, 3000, 0, function(v) edit("offset X", function(c) c.x = v),
-				"Moves the camera left (-) or right (+) for " + who + ". Shift+click = 50.");
-			var oy = new UIStepper(x + 198, y - 2, 84, 0, 5, -3000, 3000, 0, function(v) edit("offset Y", function(c) c.y = v),
-				"Moves the camera up (-) or down (+) for " + who + ". Shift+click = 50.");
-			g.add(ox);
-			g.add(oy);
-			y += 30;
-			g.add(new UIButton(x, y - 2, 284, 22, "Reset " + who + " to default", function()
-			{
-				if (!cam().isDefault())
-					edit("reset", function(c) c.reset());
-			}, "Back to the original camera behaviour for " + who));
-			y += 36;
-			camUI.push({time: time, ease: ease, zoom: zoom, x: ox, y: oy});
-		}
-		label(g, x, y, "To change these part-way through the song, add a \"Camera Settings\" event (Event tab).", true, 284);
+			var prev:ChartEvent = null;
+			var ref = selectedEvent != null && selectedEvent.name == CC ? selectedEvent.time : songTime;
+			for (ev in cameraTriggers())
+				if (ev.time < ref - 1)
+					prev = ev;
+			selectTrigger(prev);
+		}, "Select the camera trigger before this one"));
+		g.add(new UIButton(x + 96, y, 90, 24, "At playhead", function() selectTrigger(activeTrigger(songTime)), "Select the camera trigger in charge at the playhead"));
+		g.add(new UIButton(x + 192, y, 90, 24, "Next ▶", function()
+		{
+			var ref = selectedEvent != null && selectedEvent.name == CC ? selectedEvent.time : songTime;
+			for (ev in cameraTriggers())
+				if (ev.time > ref + 1)
+				{
+					selectTrigger(ev);
+					return;
+				}
+		}, "Select the next camera trigger"));
+		y += 32;
+		camStatus = label(g, x, y, "", false, 284);
+		y += 38;
+		camForm = new EventFormView(x, y, 282, function() return selectedEvent != null && selectedEvent.name == CC ? selectedEvent : null, editEvent);
+		g.add(camForm);
+		y += 6 * 27 + 2;
+		g.add(new UIButton(x, y, 282, 24, "Reset this trigger to default", function()
+		{
+			if (selectedEvent != null && selectedEvent.name == CC && selectedEvent.value2 != "")
+				editEvent("Camera trigger: reset", function(ev) ev.value2 = "");
+		}, "Back to the original camera movement for this trigger only"));
+		y += 34;
+		label(g, x, y, "Also editable in the Event tab. Beat zoom is its own event (\"Beat Zoom\").", true, 284);
 	}
 
 	function refreshCameraTab():Void
 	{
-		for (side in 0...camUI.length)
-		{
-			var c = side == 0 ? chart.meta.camera.bf : chart.meta.camera.dad;
-			var u = camUI[side];
-			u.time.setValue(c.time < 0 ? 0 : c.time);
-			u.ease.setSelected(EASE_LABELS[Std.int(Math.max(0, CameraSide.EASES.indexOf(c.ease)))]);
-			u.zoom.setValue(c.zoom < 0 ? 0 : c.zoom);
-			u.x.setValue(c.x);
-			u.y.setValue(c.y);
-		}
+		var n = cameraTriggers().length;
+		if (selectedEvent != null && selectedEvent.name == CC)
+			camStatus.text = "Selected: camera → " + (SongScene.isBf(selectedEvent.value1) ? "Boyfriend" : "Opponent") + " at " + ChartChecker.fmt(selectedEvent.time)
+				+ "\n(" + n + " camera triggers in this chart)";
+		else
+			camStatus.text = "None selected: use the buttons above or click one in the events lane. (" + n + " in this chart)";
+		camForm.refresh();
 	}
 
 	function buildSectionTab(g:FlxSpriteGroup):Void
@@ -1111,23 +1162,6 @@ class ChartEditorState extends MusicBeatState
 			editEvent("Event name", function(ev) ev.name = v);
 		});
 		g.add(evName);
-		y += 30;
-		evV1Hint = label(g, x, y, "Value 1");
-		y += 18;
-		evV1 = new UITextField(x, y, 282, "", function(v) editEvent("Event value", function(ev) ev.value1 = v));
-		g.add(evV1);
-		y += 30;
-		evV2Hint = label(g, x, y, "Value 2");
-		y += 18;
-		evV2 = new UITextField(x, y, 282, "", function(v) editEvent("Event value", function(ev) ev.value2 = v));
-		g.add(evV2);
-		y += 30;
-		evShared = new UICheckbox(x, y, "Use in every difficulty (events.json)", false, function(v) editEvent("Event: all difficulties", function(ev)
-		{
-			ev.shared = v;
-			ev.local = !v;
-		}), "On: saved once in events.json and played on every difficulty. Off: saved only in this difficulty's chart.");
-		g.add(evShared);
 		y += 28;
 		label(g, x, y, "Time (ms)");
 		evTime = new UITextField(x + 110, y - 2, 172, "", function(v)
@@ -1137,7 +1171,14 @@ class ChartEditorState extends MusicBeatState
 				editEvent("Event time", function(ev) ev.time = t);
 		}, null, true);
 		g.add(evTime);
-		y += 32;
+		y += 28;
+		evShared = new UICheckbox(x, y, "Use in every difficulty (events.json)", false, function(v) editEvent("Event: all difficulties", function(ev)
+		{
+			ev.shared = v;
+			ev.local = !v;
+		}), "On: saved once in events.json and played on every difficulty. Off: saved only in this difficulty's chart.");
+		g.add(evShared);
+		y += 26;
 		g.add(new UIButton(x, y, 136, 24, "Delete event", function()
 		{
 			if (selectedEvent == null)
@@ -1160,6 +1201,43 @@ class ChartEditorState extends MusicBeatState
 			selectedEvent = c;
 			refreshAll();
 		}, "Copy the selected event to the playhead"));
+		y += 34;
+		g.add(UI.rect(x, y - 6, 280, 1, UI.BORDER));
+		label(g, x, y, "Settings", false);
+		y += 22;
+		evForm = new EventFormView(x, y, 282, function() return selectedEvent, editEvent);
+		evForm.openPicker = openAssetPicker;
+		evForm.onRebuilt = layoutEventRaw;
+		g.add(evForm);
+		evRawY = y;
+		evRaw = new UICheckbox(x, y, "Show raw values", false, function(v) refreshPanels(), "The event's two values as plain text (what gets saved)");
+		g.add(evRaw);
+		evV1Hint = label(g, x, y, "Value 1");
+		evV1 = new UITextField(x, y, 282, "", function(v) editEvent("Event value", function(ev) ev.value1 = v));
+		g.add(evV1);
+		evV2Hint = label(g, x, y, "Value 2");
+		evV2 = new UITextField(x, y, 282, "", function(v) editEvent("Event value", function(ev) ev.value2 = v));
+		g.add(evV2);
+	}
+
+	/** Place the raw value boxes under the event's menu (its height changes with the event type). **/
+	function layoutEventRaw():Void
+	{
+		var custom = selectedEvent != null && EventForms.formFor(selectedEvent.name) == null;
+		var y = evRawY + evForm.formHeight + 8;
+		evRaw.visible = selectedEvent != null && !custom;
+		evRaw.y = y;
+		if (evRaw.visible)
+			y += 26;
+		var show = selectedEvent != null && (custom || evRaw.checked);
+		for (o in [evV1Hint, evV2Hint])
+			o.visible = show;
+		evV1.visible = evV1.active = show;
+		evV2.visible = evV2.active = show;
+		evV1Hint.y = y;
+		evV1.y = y + 18;
+		evV2Hint.y = y + 48;
+		evV2.y = y + 66;
 	}
 
 	// =====================================================================
@@ -1172,9 +1250,12 @@ class ChartEditorState extends MusicBeatState
 		// A text box that was focused at the start of the frame owns this frame's keys
 		// (so Enter that confirms a value doesn't also start a playtest).
 		var wasTyping = UI.typing;
+		// A key that closes a list or menu (Esc, Enter) must not also act in the editor
+		var hadPopup = UI.popup != null;
 		super.update(elapsed);
 
 		updatePlayback(elapsed);
+		updatePreview(elapsed);
 
 		if (helpOverlay != null)
 		{
@@ -1183,7 +1264,7 @@ class ChartEditorState extends MusicBeatState
 		}
 		else
 		{
-			if (UI.popup == null && !UI.typing && !wasTyping)
+			if (UI.popup == null && !hadPopup && !UI.typing && !wasTyping)
 				handleKeys(elapsed);
 			handleMouse(elapsed);
 			handleAutosave(elapsed);
@@ -1275,6 +1356,106 @@ class ChartEditorState extends MusicBeatState
 				}
 			}
 		}
+	}
+
+	// =====================================================================
+	// Live preview
+	// =====================================================================
+
+	var preview:ChartPreview;
+	var previewBar:FlxSpriteGroup;
+	var previewPlayBtn:UIButton;
+	var previewMsg:FlxText;
+	static inline var PREVIEW_BAR:Int = 24;
+
+	function previewX():Float
+		return GX + GW - ChartPreview.W - 4;
+
+	function previewY():Float
+		return EditorSettings.previewTop ? GY + PREVIEW_BAR + 4 : GY + GH - ChartPreview.H - 4;
+
+	/** The preview's window is made when first shown (building a stage costs memory on small PCs). **/
+	function buildPreview():Void
+	{
+		previewBar = new FlxSpriteGroup();
+		uiLayer.add(previewBar);
+		if (EditorSettings.showPreview)
+			setPreviewShown(true);
+	}
+
+	function layoutPreviewBar():Void
+	{
+		previewBar.forEach(function(m) m.destroy());
+		previewBar.clear();
+		var x = previewX(), y = previewY() - PREVIEW_BAR;
+		previewBar.add(UI.box(Std.int(x - 2), Std.int(y), ChartPreview.W + 4, PREVIEW_BAR + ChartPreview.H + 2, UI.PANEL_LIGHT, UI.ACCENT));
+		previewBar.add(UI.text(x + 6, y + 4, 120, "Live preview", 12, UI.TEXT, true));
+		previewPlayBtn = new UIButton(x + 122, y + 2, 64, 20, playing ? "Pause" : "Play", togglePlay, "Play / pause the song (Space)", 11);
+		previewBar.add(previewPlayBtn);
+		previewBar.add(new UIButton(x + 190, y + 2, 64, 20, "Restart", function()
+		{
+			setTime(0);
+			if (!playing)
+				startPlayback();
+			preview.invalidate();
+		}, "Play from the start of the song", 11));
+		previewBar.add(new UIButton(x + 258, y + 2, 64, 20, EditorSettings.previewTop ? "Bottom" : "Top", function()
+		{
+			EditorSettings.previewTop = !EditorSettings.previewTop;
+			EditorSettings.flush();
+			preview.setPosition(previewX(), previewY());
+			layoutPreviewBar();
+		}, "Move the preview to the other corner", 11));
+		previewBar.add(new UIButton(x + 326, y + 2, 56, 20, "Hide", function() setPreviewShown(false), "Hide the preview (View → Live preview shows it again)", 11));
+		previewMsg = UI.text(x + 10, previewY() + 10, ChartPreview.W - 20, "", 11, 0xFFFF8080);
+		previewBar.add(previewMsg);
+	}
+
+	function setPreviewShown(v:Bool):Void
+	{
+		EditorSettings.showPreview = v;
+		EditorSettings.flush();
+		if (v)
+		{
+			if (preview == null)
+			{
+				preview = new ChartPreview(previewX(), previewY());
+				add(preview);
+			}
+			preview.setShown(true);
+			preview.invalidate();
+			layoutPreviewBar();
+			previewBar.visible = true;
+		}
+		else
+		{
+			// Free the stage and characters
+			if (preview != null)
+			{
+				remove(preview, true);
+				preview.destroy();
+				preview = null;
+			}
+			previewBar.visible = false;
+		}
+	}
+
+	function updatePreview(elapsed:Float):Void
+	{
+		if (preview == null)
+			return;
+		// Menus and lists are drawn under the preview's window: hide it while one is open
+		var popupOpen = UI.popup != null;
+		preview.cam.visible = !popupOpen;
+		previewBar.visible = !popupOpen;
+		if (popupOpen)
+			return;
+		preview.sync(chart, songTime, playing, audio.rate, elapsed);
+		previewPlayBtn.setText(playing ? "Pause" : "Play");
+		previewMsg.text = preview.problem == null ? "" : preview.problem;
+		// Clicks on the preview don't place notes underneath it
+		if (UI.mouseIn(previewX() - 2, previewY() - PREVIEW_BAR, ChartPreview.W + 4, ChartPreview.H + PREVIEW_BAR + 2))
+			UI.mouseOverUI = true;
 	}
 
 	function togglePlay():Void
@@ -2433,6 +2614,7 @@ class ChartEditorState extends MusicBeatState
 			chart.ensureSectionsUntil(audio.length);
 		if (beats != null)
 			notesFromBeats(beats);
+		syncCameraTriggers(e);
 		history.commit(e);
 		refreshAll();
 	}
@@ -2513,6 +2695,113 @@ class ChartEditorState extends MusicBeatState
 		refreshAll();
 	}
 
+	// =====================================================================
+	// Character Camera triggers
+	// =====================================================================
+
+	static inline var CC:String = "Character Camera";
+
+	/** Where the camera's character changes: the first section, and every section whose Must hit differs from the one before. **/
+	function turnPoints():Array<{time:Float, bf:Bool}>
+	{
+		var out:Array<{time:Float, bf:Bool}> = [];
+		var prev:Null<Bool> = null;
+		for (i in 0...chart.sections.length)
+		{
+			var bf = chart.sections[i].mustHit;
+			if (prev == null || bf != prev)
+				out.push({time: chart.sectionStartTime(i), bf: bf});
+			prev = bf;
+		}
+		return out;
+	}
+
+	function triggerAt(time:Float):ChartEvent
+	{
+		for (ev in chart.events)
+			if (ev.name == CC && Math.abs(ev.time - time) < 1)
+				return ev;
+		return null;
+	}
+
+	/**
+		Give every turn change a Character Camera trigger (new ones get default settings), and keep the
+		character of a trigger that sits on a turn change in step with that section's Must hit.
+		Triggers placed anywhere else are left alone.
+	**/
+	function syncCameraTriggers(e:ChartEdit, ?old:Map<String, CameraSide>):Int
+	{
+		var added = 0;
+		for (p in turnPoints())
+		{
+			var ex = triggerAt(p.time);
+			var who = p.bf ? "BF" : "Dad";
+			if (ex == null)
+			{
+				e.addEvent(new ChartEvent(p.time, CC, who, old != null ? initialSettings(old, p.bf, p.time) : ""));
+				added++;
+			}
+			else if (SongScene.isBf(ex.value1) != p.bf)
+			{
+				e.modifyEvent(ex);
+				ex.value1 = who;
+			}
+		}
+		return added;
+	}
+
+	/** Old song-wide camera settings (+ Camera Settings events) as a new trigger's starting settings. **/
+	function initialSettings(old:Map<String, CameraSide>, bf:Bool, time:Float):String
+	{
+		var side = (bf ? old.get("bf") : old.get("dad")).clone();
+		for (ev in chart.events)
+			if (ev.name == "Camera Settings" && ev.time <= time + 1 && SongScene.isBf(ev.value1) == bf)
+				side.applyText(ev.value2);
+		return side.toText();
+	}
+
+	/**
+		When a chart opens: turn older song-wide camera settings and "Camera Settings" events into
+		per-trigger settings, then add any missing triggers. One undoable step. Older charts get
+		default triggers, which behave exactly like the original camera.
+	**/
+	function prepareCameraTriggers():Void
+	{
+		var hadOld = !chart.meta.camera.isDefault() || Lambda.exists(chart.events, function(ev) return ev.name == "Camera Settings");
+		var e = history.begin(hadOld ? "Camera settings → triggers" : "Add Character Camera triggers");
+		var old:Map<String, CameraSide> = hadOld ? ["bf" => chart.meta.camera.bf.clone(), "dad" => chart.meta.camera.dad.clone()] : null;
+		var added = syncCameraTriggers(e, old);
+		if (hadOld)
+		{
+			// A "Camera Settings" event that changed the camera of the character who had it at that
+			// moment took effect at once: keep that with an extra trigger at the same time.
+			for (ev in chart.events.copy())
+				if (ev.name == "Camera Settings" && triggerAt(ev.time) == null)
+				{
+					var bf = SongScene.isBf(ev.value1);
+					var turn:Null<Bool> = null;
+					for (p in turnPoints())
+						if (p.time <= ev.time + 1)
+							turn = p.bf;
+					if (turn == bf)
+					{
+						e.addEvent(new ChartEvent(ev.time, CC, bf ? "BF" : "Dad", initialSettings(old, bf, ev.time)));
+						added++;
+					}
+				}
+			for (ev in chart.events.copy())
+				if (ev.name == "Camera Settings")
+					e.removeEvent(ev);
+			e.modifyMeta();
+			chart.meta.camera = new CameraSettings();
+		}
+		history.commit(e);
+		if (hadOld)
+			toast.show("Old camera settings moved into Character Camera triggers (" + added + " added). Save to keep them.", null, 4);
+		else if (added > 0)
+			toast.show(added + " Character Camera triggers added (one per turn). Save to keep them.", null, 3);
+	}
+
 	function editEvent(label:String, f:ChartEvent->Void):Void
 	{
 		if (selectedEvent == null)
@@ -2560,6 +2849,7 @@ class ChartEditorState extends MusicBeatState
 		s.curDiff = d;
 		if (audio.hasInst())
 			chart.ensureSectionsUntil(audio.length);
+		prepareCameraTriggers();
 		refreshAll();
 		toast.show("Editing " + d.toUpperCase(), null, 1.3);
 	}
@@ -3204,6 +3494,11 @@ class ChartEditorState extends MusicBeatState
 				checked: function() return EditorSettings.showNoteTypeLabels
 			},
 			{
+				label: "Live preview",
+				action: function() setPreviewShown(!EditorSettings.showPreview),
+				checked: function() return EditorSettings.showPreview
+			},
+			{
 				label: "Timing heatmap (after playtests)",
 				action: function()
 				{
@@ -3367,6 +3662,8 @@ class ChartEditorState extends MusicBeatState
 	function refreshAll():Void
 	{
 		chart.rebuildTiming();
+		if (preview != null)
+			preview.invalidate(); // show edits at once
 		if (selectedEvent != null && chart.events.indexOf(selectedEvent) < 0)
 			selectedEvent = null;
 		refreshPanels();
@@ -3388,6 +3685,7 @@ class ChartEditorState extends MusicBeatState
 		p2Field.text = m.player2;
 		gfField.text = m.gfVersion;
 		stageField.text = m.stage;
+		refreshAssetLabels();
 		voicesCheck.checked = m.needsVoices;
 		var info = "Instrumental: " + shortPath(s.instPath);
 		if (s.vocalFiles.length == 0)
@@ -3463,6 +3761,8 @@ class ChartEditorState extends MusicBeatState
 			evV1Hint.text = "Value 1: " + ei.v1;
 			evV2Hint.text = "Value 2: " + ei.v2;
 		}
+		evForm.refresh();
+		layoutEventRaw();
 
 		historyText.text = [for (l in history.recentLabels(6)) "• " + l].join("\n");
 	}
@@ -3819,6 +4119,10 @@ class ChartEditorState extends MusicBeatState
 			var y = yOfTime(e.time);
 			var sel = e == selectedEvent;
 			var c:FlxColor = ChartDefs.SUPPORTED_IN_GAME.indexOf(e.name) >= 0 ? UI.ACCENT_2 : 0xFFB08AD6;
+			if (e.name == CC)
+				c = SongScene.isBf(e.value1) ? 0xFF31A2FD : 0xFFC46BFF;
+			else if (e.name == SongScene.BEAT_ZOOM)
+				c = 0xFFFFC94D;
 			for (r in 0...7)
 				fill(px, EV_X + 10 - r, y - 6 + r, r * 2 + 1, 1, sel ? UI.ACCENT : c);
 			for (r in 0...6)
@@ -3826,8 +4130,10 @@ class ChartEditorState extends MusicBeatState
 			fill(px, EV_X + 20, y, EV_W - 24, 1, sel ? UI.ACCENT : 0xFF4A3F58);
 			var t = takeText();
 			var txt = e.name;
-			if (e.value1 != "" || e.value2 != "")
-				txt += "  (" + e.value1 + (e.value2 != "" ? ", " + e.value2 : "") + ")";
+			if (e.name == CC)
+				txt = "Camera → " + (SongScene.isBf(e.value1) ? "Boyfriend" : "Opponent") + (e.value2.trim() != "" ? "  (custom: " + e.value2 + ")" : "  (default)");
+			else if (e.value1 != "" || e.value2 != "")
+				txt += "  (" + [for (v in [e.value1, e.value2]) if (v.trim() != "") v].join(", ") + ")";
 			if (txt.length > 40)
 				txt = txt.substr(0, 39) + "…";
 			if (e.shared)

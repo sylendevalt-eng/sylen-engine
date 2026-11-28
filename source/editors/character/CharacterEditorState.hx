@@ -2,6 +2,7 @@ package editors.character;
 
 import Character.CharacterFile;
 import editors.ui.UI;
+import editors.AssetPicker;
 import flixel.FlxCamera;
 import flixel.FlxG;
 import flixel.FlxSprite;
@@ -455,9 +456,12 @@ class CharacterEditorState extends MusicBeatState
 	{
 		var x = 18, y = PY + 40;
 		label(g, x, y, "Health icon");
-		iconDrop = new UIDropdown(x + 100, y - 2, 182, listIcons(), "face", function(v) change("Health icon", function() doc.data.healthicon = v),
+		iconDrop = new UIDropdown(x + 100, y - 2, 152, listIcons(), "face", function(v) change("Health icon", function() doc.data.healthicon = v),
 			"Icon from images/icons (icon-<name>.png)");
 		g.add(iconDrop);
+		g.add(new UIButton(x + 256, y - 2, 26, 22, "…", function() AssetPickerPopup.show("icon", doc.data.healthicon, AssetLists.forKind("icon"),
+			function(v) change("Health icon", function() doc.data.healthicon = v), FlxG.mouse.screenX - 170, FlxG.mouse.screenY - 40),
+			"Search the health icons (base game and mods)"));
 		y += 28;
 		iconPreview = new FlxSprite(x, y);
 		g.add(iconPreview);
@@ -1661,7 +1665,7 @@ class CharacterEditorState extends MusicBeatState
 
 	function openPrompt():Void
 	{
-		new UIListPopup(PX + 300, PY + 40, 300, listFiles("characters"), doc.name, function(v) confirmDiscard(function() openCharacter(v))).open();
+		AssetPickerPopup.show("char", doc.name, AssetLists.forKind("char"), function(v) confirmDiscard(function() openCharacter(v)), PX + 300, PY + 40);
 	}
 
 	function newCharacterPrompt():Void

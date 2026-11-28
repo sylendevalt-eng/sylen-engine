@@ -129,6 +129,30 @@ class CameraSide
 		}
 	}
 
+	/** As event text ("time=0.5 ease=smooth zoom=1.2 x=10 y=-20"); "" when everything is default. **/
+	public function toText():String
+	{
+		var parts:Array<String> = [];
+		if (time >= 0)
+			parts.push("time=" + time);
+		if (ease != "default")
+			parts.push("ease=" + ease);
+		if (zoom >= 0)
+			parts.push("zoom=" + zoom);
+		if (x != 0)
+			parts.push("x=" + x);
+		if (y != 0)
+			parts.push("y=" + y);
+		return parts.join(" ");
+	}
+
+	public static function fromText(text:String):CameraSide
+	{
+		var c = new CameraSide();
+		c.applyText(text);
+		return c;
+	}
+
 	/** Easing function for the curve (input and output 0..1). **/
 	public static function easeFn(ease:String):Float->Float
 	{

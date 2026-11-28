@@ -1,24 +1,60 @@
 # Camera settings and triggers
 
-## Camera settings (chart editor → Camera tab)
-How the camera moves when it switches to Boyfriend or to the opponent. Each character has its own set;
-anything left at its default behaves exactly like the original game.
+## Character Camera triggers (chart editor → Camera tab)
+A **Character Camera** trigger says who the camera looks at (Boyfriend or the opponent) and how it gets there.
+Each trigger keeps its **own** settings, so two Boyfriend triggers can move differently.
+
+- **Added for you**: when a chart opens, every turn change (the first section, and every section whose
+  *Camera on player (must hit)* differs from the one before) gets a trigger with default settings. Changing a
+  section's Must hit later adds or updates the trigger on that turn. Triggers you put anywhere else are left alone.
+- **Default settings = the original game**, so older charts play exactly as before.
+- Once a chart has these triggers, they decide the camera; the sections' Must hit no longer moves it.
+- Edit a trigger in the **Camera tab** (◀ Previous / At playhead / Next ▶ to pick one) or the **Event tab**
+  (same menu). In the events lane they show as *Camera → Boyfriend* (blue) or *Camera → Opponent* (purple).
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Move time (s) | 0 = default | How long the move to this character takes. Default = the original gradual follow. |
-| Curve | Default | Linear (steady), Smooth (slow start and end), Snappy (fast, then settles), Instant (jumps). |
-| Zoom | 0 = default | Zoom while this character has focus. Default = the stage's zoom. |
-| Offset X / Y | 0 | Moves the camera for this character (negative X = left, negative Y = up). |
+| Character | from the turn | Boyfriend or Opponent. |
+| Move time (s) | off = original | How long the move takes. Off = the original gradual follow. |
+| Curve | Original | Linear (steady), Smooth (slow start and end), Snappy (fast, then settles), Instant (jumps). |
+| Zoom | off = stage zoom | Zoom while this trigger is in charge. |
+| Offset X / Y | 0 | Moves the camera (negative X = left, negative Y = up). |
 
-- **Reset … to default** puts one character back to the original behaviour.
-- A curve with no move time takes 1 second.
-- Every switch uses the settings of the character it switches to, so nothing carries over between them.
-- To change settings part-way through the song: a **Camera Settings** event. Value 1 = `BF` or `Dad`,
-  Value 2 = e.g. `time=0.5 ease=smooth zoom=0.9 x=20 y=-10` (only what you write changes; `default` resets all,
-  `zoom=default` resets one). It applies from that point on, to that character only.
-- Saved in the chart's `.claude.json` file. Psych Engine opens the chart normally (it ignores these settings).
-- **Options → Graphics → Camera follows notes**: the camera leans about 25 px toward the note being sung.
+Saved as an event: Value 1 = `BF` or `Dad`, Value 2 = e.g. `time=0.5 ease=smooth zoom=0.9 x=20 y=-10`
+(blank = all default). Psych Engine keeps the event and ignores it.
+
+**Older Claude Engine charts** (song-wide Camera tab settings in `.claude.json`, and *Camera Settings* events):
+when such a chart opens in the editor, those values are copied into each trigger's own settings (a Camera Settings
+event that changed the camera of the character who had it at that moment becomes an extra trigger at that time),
+then removed. This is one undoable step; save to keep it. Until converted, the game still reads the old settings.
+
+## Beat Zoom (event)
+The zoom on the beat, from that point on. Value 1: `on`, `off` or `default` (the original). Value 2 (all optional):
+`game=0.015 hud=0.03 every=4 speed=1` — how far the game / HUD camera zooms in (0 = that camera doesn't zoom),
+every how many beats, and how fast it eases back (1 = original, 2 = twice as fast). Charts without it behave as
+before. It adds to whatever zoom the current Character Camera trigger set, so they don't fight.
+
+## Event menus
+Selecting an event shows a menu made for its type (dropdowns, number boxes, tick boxes, colour boxes) in the
+Event tab. Number boxes with a tick box: unticked = the default. *Show raw values* shows the two plain values
+that are actually saved. Character, sound, animation and group fields have a **…** button that opens a
+searchable list.
+
+## Searchable lists
+Player / Opponent / Girlfriend / Stage (Song tab), event fields, and the character editor's Open (Ctrl+O) and
+Health icon use a list you can type into: typing filters (names starting with the text first), Up/Down + Enter or
+a click picks, Esc cancels. Each entry shows where it comes from (base game or the mod's folder). A name that
+doesn't exist is marked **MISSING** in red in the list, and the Song tab label turns red: "Stage (missing!)".
+Typing a name that isn't listed and pressing Enter still uses it.
+
+## Live preview (chart editor → View → Live preview)
+A small window with the real game scene: stage, characters (they sing the chart's notes), Character Camera
+triggers, beat zoom, camera triggers and group triggers. It uses the same code as the game.
+- Follows the playhead: play, pause, scrub (jumping while paused shows the exact moment, even half-way through
+  a camera move), speed changes.
+- Header buttons: Play/Pause, Restart (from the start), Top/Bottom (which corner), Hide.
+- It only reads the chart; nothing it shows is saved. Off by default (it loads a stage, which costs memory).
+- Known limit: paused during a *Camera Trigger: zoom* that takes time, it shows the zoom it is heading to.
 
 ## Triggers (Geometry Dash style)
 Trigger events go in the chart editor's events lane like any other event (Psych keeps them in the chart and
@@ -44,4 +80,4 @@ ignores them). Value 1 = **who**, Value 2 = the settings. `time=` is in seconds 
   (the stage editor, Stage 3, will set these without editing the file)
 
 Timing follows the song clock. An editor test that starts mid-song first applies every earlier trigger
-(and Camera Settings event) instantly, so the scene looks as it would at that point.
+(and camera event) instantly, so the scene looks as it would at that point.

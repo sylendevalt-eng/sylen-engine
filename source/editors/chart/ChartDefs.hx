@@ -68,10 +68,16 @@ class ChartDefs
 			v2: "Y"
 		},
 		{
-			name: "Camera Settings",
-			info: "Claude Engine: change one character's camera settings from here on (Camera tab values). 'default' = back to normal.",
-			v1: "Who: BF or Dad",
-			v2: "e.g. time=0.5 ease=smooth zoom=0.9 x=20 y=-10"
+			name: "Character Camera",
+			info: "Points the camera at Boyfriend or the opponent with this trigger's own move time, curve, zoom and offset. Added for you at every turn change.",
+			v1: "BF or Dad",
+			v2: "time=0.5 ease=smooth zoom=0.9 x=20 y=-10 (blank = original camera)"
+		},
+		{
+			name: "Beat Zoom",
+			info: "Zoom on the beat from here on: on/off, how far each camera zooms, how often, and how fast it goes back.",
+			v1: "on, off or default",
+			v2: "game=0.015 hud=0.03 every=4 speed=1"
 		},
 		{
 			name: "Move Group",
@@ -212,6 +218,6 @@ class ChartDefs
 	}
 
 	/** Event names that Claude Engine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
-	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Move Group", "Rotate Group",
+	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Move Group", "Rotate Group",
 		"Scale Group", "Fade Group", "Colour Group", "Show/Hide Group", "Pulse Group", "Follow Group", "Camera Trigger"];
 }

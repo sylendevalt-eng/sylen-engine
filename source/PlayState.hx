@@ -213,6 +213,10 @@ class PlayState extends MusicBeatState
 
 
 	/** Test hook (CLAUDE_TRACE_AUDIO=1): prints clock and vocal sync once a second. **/
+	/** Test hook (CLAUDE_TRACE_CAM=1): prints the game camera 20 times a second. **/
+	static var traceCam:Bool = #if sys Sys.getEnv("CLAUDE_TRACE_CAM") == "1" #else false #end;
+	var camTraceTimer:Float = 0;
+
 	static var traceAudio:Bool = #if sys Sys.getEnv("CLAUDE_TRACE_AUDIO") == "1" #else false #end;
 	var audioTraceTimer:Float = 0;
 	var voiceFixes:Int = 0;
@@ -1340,6 +1344,17 @@ class PlayState extends MusicBeatState
 				for (t in voiceTracks)
 					parts.push('voice' + t.owner + ':vol=' + t.snd.volume + ',drift=' + Math.round(t.snd.time - mt));
 				Sys.println('[audio] ' + parts.join(' '));
+			}
+		}
+		if (traceCam && !startingSong)
+		{
+			camTraceTimer += elapsed;
+			if (camTraceTimer >= 0.05)
+			{
+				camTraceTimer = 0;
+				Sys.println('[cam] t=' + Math.round(Conductor.songPosition) + ' target=' + scene.camTarget + ' zoom=' + Math.round(camGame.zoom * 1000) / 1000
+					+ ' follow=' + Math.round(scene.camFollow.x) + ',' + Math.round(scene.camFollow.y) + ' center=' + Math.round(camGame.scroll.x + camGame.width / 2)
+					+ ',' + Math.round(camGame.scroll.y + camGame.height / 2));
 			}
 		}
 		#end

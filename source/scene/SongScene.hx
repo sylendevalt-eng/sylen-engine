@@ -95,6 +95,23 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	/** Called when the camera switches character (PlayState: Tutorial zooms, Mom's vocals). **/
 	public var onFocus:Bool->Void;
 
+	/**
+		The chart editor's preview draws the game camera small: every zoom the scene uses is
+		multiplied by this on the real camera (1 in the game).
+	**/
+	public var viewScale:Float = 1;
+
+	var camZoom(get, set):Float;
+
+	inline function get_camZoom():Float
+		return cam.zoom / viewScale;
+
+	inline function set_camZoom(v:Float):Float
+	{
+		cam.zoom = v * viewScale;
+		return v;
+	}
+
 	/** Lean toward the note being sung (Options). The preview passes its own value. **/
 	public var cameraOnNote:Bool = true;
 	public var zoomsAllowed:Bool = true;
@@ -192,7 +209,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		if (follow != null)
 			camFollow = follow;
 		cam.follow(camFollow, LOCKON, 0.04);
-		cam.zoom = defaultCamZoom;
+		camZoom = defaultCamZoom;
 		cam.focusOn(camFollow.getPosition());
 		setupTriggers();
 	}
@@ -261,7 +278,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		{
 			stopCameraMove();
 			cam.focusOn(camFollow.getPosition());
-			cam.zoom = wantZoom;
+			camZoom = wantZoom;
 			return;
 		}
 		if (!cs.customMove())
@@ -276,7 +293,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		{
 			stopCameraMove();
 			cam.focusOn(camFollow.getPosition());
-			cam.zoom = wantZoom;
+			camZoom = wantZoom;
 			return;
 		}
 		startMove(dur, CameraSide.easeFn(cs.ease), wantZoom);
@@ -289,7 +306,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		camMoveT = 0;
 		camMoveDur = secs;
 		camMoveEase = ease;
-		zoomFrom = cam.zoom;
+		zoomFrom = camZoom;
 		zoomTo = toZoom;
 		camMoving = true;
 		cam.follow(camMover, LOCKON, 1);
@@ -336,7 +353,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			var p = Math.min(1, camMoveT / camMoveDur);
 			var e = camMoveEase(p);
 			camMover.setPosition(camMoveFrom.x + (camFollow.x - camMoveFrom.x) * e, camMoveFrom.y + (camFollow.y - camMoveFrom.y) * e);
-			cam.zoom = zoomFrom + (zoomTo - zoomFrom) * e;
+			camZoom = zoomFrom + (zoomTo - zoomFrom) * e;
 			if (p >= 1)
 				stopCameraMove();
 		}
@@ -344,22 +361,22 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		{
 			// After a beat zoom, ease back (speed from the Beat Zoom event; 1 = original)
 			var k = Math.pow(0.95, bzSpeed * elapsed * 60);
-			cam.zoom = FlxMath.lerp(defaultCamZoom, cam.zoom, k);
+			camZoom = FlxMath.lerp(defaultCamZoom, camZoom, k);
 			if (hudCam != null)
 				hudCam.zoom = FlxMath.lerp(1, hudCam.zoom, k);
 		}
 		else if (zoomOverride)
-			cam.zoom = FlxMath.lerp(defaultCamZoom, cam.zoom, Math.pow(0.95, elapsed * 60));
+			camZoom = FlxMath.lerp(defaultCamZoom, camZoom, Math.pow(0.95, elapsed * 60));
 	}
 
 	/** Beat zoom bump (the original every-4-beats zoom, changeable with Beat Zoom events). **/
 	public function beatZoom(beat:Int):Void
 	{
-		if (!bzOn || !camZooming || !zoomsAllowed || camMoving || cam.zoom >= 1.35)
+		if (!bzOn || !camZooming || !zoomsAllowed || camMoving || camZoom >= 1.35)
 			return;
 		if (bzEvery < 1 || beat % bzEvery != 0)
 			return;
-		cam.zoom += bzGame;
+		camZoom += bzGame;
 		if (hudCam != null)
 			hudCam.zoom += bzHud;
 	}
@@ -421,9 +438,9 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				if (zoomTween != null)
 					zoomTween.cancel();
 				if (secs <= 0)
-					cam.zoom = z;
+					camZoom = z;
 				else
-					zoomTween = FlxTween.num(cam.zoom, z, secs, {ease: ease}, function(v) cam.zoom = v);
+					zoomTween = FlxTween.num(camZoom, z, secs, {ease: ease}, function(v) camZoom = v);
 			case "move":
 				camForced = true;
 				camFollow.setPosition(n("x", camFollow.x), n("y", camFollow.y));
@@ -433,7 +450,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 					cam.focusOn(camFollow.getPosition());
 				}
 				else
-					startMove(secs, ease, cam.zoom);
+					startMove(secs, ease, camZoom);
 			case "shake":
 				cam.shake(n("shake", 0.02), secs > 0 ? secs : 0.3);
 			case "flash":
@@ -490,9 +507,9 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			case "Add Camera Zoom":
 				if (instant)
 					return;
-				if (cam.zoom < 1.35 && zoomsAllowed)
+				if (camZoom < 1.35 && zoomsAllowed)
 				{
-					cam.zoom += Math.isNaN(f1) ? 0.015 : f1;
+					camZoom += Math.isNaN(f1) ? 0.015 : f1;
 					if (hudCam != null)
 						hudCam.zoom += Math.isNaN(f2) ? 0.03 : f2;
 				}
@@ -620,16 +637,41 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		var sorted = events.copy();
 		sorted.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		for (e in sorted)
-			if (e.time <= time && handles(e.name))
-				runEvent(e.name, e.value1, e.value2, e.time, true);
-		if (!useCharTriggers && !camForced)
 		{
-			var mh = sectionMustHitAt(time);
-			focus(!mh, camSettings != null ? (mh ? camSettings.bf : camSettings.dad) : null, true);
+			if (e.time > time)
+				continue;
+			// Moved groups are where they were at this event's time (the camera aims at characters as they were then)
+			triggers.update(e.time);
+			if (e.name == "Camera Trigger")
+			{
+				// zoom / move / reset land at their end state; a shake or flash is over by now
+				var a = e.value1 == null ? "" : e.value1.trim().toLowerCase();
+				if (a != "shake" && a != "flash")
+					triggers.run(e.name, e.value1, e.value2, e.time, true);
+			}
+			else if (TriggerSystem.isTrigger(e.name))
+				triggers.run(e.name, e.value1, e.value2, e.time, false); // triggers.update() puts it where it should be by now
+			else if (handles(e.name))
+				runEvent(e.name, e.value1, e.value2, e.time, true);
 		}
-		else if (camTarget < 0)
-			focus(false, null, true);
+		// Put moved groups (characters too) where they are by now, THEN aim the camera at them
 		triggers.update(time);
-		cam.zoom = defaultCamZoom;
+		if (!camForced)
+		{
+			if (!useCharTriggers)
+			{
+				var mh = sectionMustHitAt(time);
+				focus(!mh, camSettings != null ? (mh ? camSettings.bf : camSettings.dad) : null, true);
+			}
+			else if (camTarget < 0)
+				focus(false, null, true);
+			else
+			{
+				// The trigger already set where to look; just be there
+				stopCameraMove();
+				cam.focusOn(camFollow.getPosition());
+			}
+		}
+		camZoom = defaultCamZoom;
 	}
 }

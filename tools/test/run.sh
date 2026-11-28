@@ -1,10 +1,10 @@
 #!/bin/bash
 # Drive the Linux build of Claude Engine under a virtual screen and take screenshots.
 # usage: run.sh <prefix> step...      (screenshots go to $OUT, default /tmp/ce-shots)
-#   steps: "sleep N" | "click X Y" | "rclick X Y" | "move X Y" | "drag X1 Y1 X2 Y2" | "cdrag X1 Y1 X2 Y2"
+#   steps: "sleep N" | "click X Y" | "rclick X Y" | "move X Y" | "wheel N" (N down, -N up) | "drag X1 Y1 X2 Y2" | "cdrag X1 Y1 X2 Y2"
 #          "key K" (K can be ctrl+z, shift+Up…) | "down K" / "up K" (hold, release) | "type TEXT" | "shot NAME"
 # env: PLAY=<song>[:<chart>] starts a song, SONG=<song> opens the chart editor, CHAR=<name> opens the character editor,
-#      SET="downscroll=true,..." overrides settings, TRACE=1 logs audio sync once a second, BOT=1 plays the player's notes automatically, GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
+#      SET="downscroll=true,..." overrides settings, TRACE=1 logs audio sync once a second, CAM=1 logs the game camera 20×/s, BOT=1 plays the player's notes automatically, GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
 #      WAIT=<sec> startup wait (default 6), POSES=<dir> opens the pose importer.
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$REPO/export/release/linux/bin}; EXE=${EXE:-ClaudeEngine}; OUT=${OUT:-/tmp/ce-shots}
@@ -12,7 +12,7 @@ PRE=$1; shift; mkdir -p $OUT
 export SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null DISPLAY=:${DISP:-99}
 Xvfb $DISPLAY -screen 0 1280x720x24 >/dev/null 2>&1 & XP=$!
 sleep 1; cd $BIN
-ENVS="CLAUDE_TRACE_MEM=$MEM CLAUDE_SETTINGS=$SET CLAUDE_TRACE_AUDIO=$TRACE CLAUDE_BOTPLAY=$BOT CLAUDE_PLAY=$PLAY CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_POSES=$POSES"
+ENVS="CLAUDE_TRACE_MEM=$MEM CLAUDE_SETTINGS=$SET CLAUDE_TRACE_AUDIO=$TRACE CLAUDE_TRACE_CAM=$CAM CLAUDE_BOTPLAY=$BOT CLAUDE_PLAY=$PLAY CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_POSES=$POSES"
 if [ -n "$GDB" ]; then env $ENVS gdb -batch -ex run -ex bt ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!
 else env $ENVS ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!; fi
 sleep ${WAIT:-6}
@@ -25,6 +25,7 @@ for step in "$@"; do
     click) xdotool mousemove $2 $3; sleep 0.15; xdotool mousedown 1; sleep 0.08; xdotool mouseup 1; sleep 0.3;;
     rclick) xdotool mousemove $2 $3; sleep 0.15; xdotool mousedown 3; sleep 0.08; xdotool mouseup 3; sleep 0.3;;
     move) xdotool mousemove $2 $3; sleep 0.3;;
+    wheel) for ((w=0;w<${2#-};w++)); do xdotool click $([ ${2:0:1} = - ] && echo 4 || echo 5); sleep 0.08; done; sleep 0.2;;
     drag|cdrag) [ $1 = cdrag ] && xdotool keydown ctrl; xdotool mousemove $2 $3; sleep 0.15; xdotool mousedown 1; sleep 0.2
           xdotool mousemove $4 $5; sleep 0.3; xdotool mousemove $4 $(( $5 + 1 )); sleep 0.2; xdotool mouseup 1
           [ $1 = cdrag ] && xdotool keyup ctrl; sleep 0.3;;

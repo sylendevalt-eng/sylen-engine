@@ -54,3 +54,21 @@ d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
 json.dump(d, open(os.path.join(out_dir, "keytest-fx.json"), "w"))
 json.dump({"keys": 4, "camera": {"bf": {"time": 1, "ease": "smooth", "zoom": 1.3, "y": -50}, "dad": {"ease": "instant", "zoom": 0.7}}},
           open(os.path.join(out_dir, "keytest-fx.claude.json"), "w"))
+
+# Character Camera triggers + Beat Zoom test song ("keytest-bz"): Bopeebo with a trigger at every turn
+# (opponent: instant, zoom 0.7; Boyfriend: 1 s smooth, zoom 1.3), beat zoom off at 4.8 s, strong zoom on
+# every beat from 9.6 s, back to the original from 14.4 s.
+out_dir = os.path.join(bin_dir, "mods/data/keytest-bz")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+ev, prev, t = [], None, 0.0
+for sec in d["song"]["notes"]:
+    bf = bool(sec.get("mustHitSection", True))
+    if bf != prev:
+        ev.append([t, [["Character Camera", "BF" if bf else "Dad", "time=1 ease=smooth zoom=1.3" if bf else "ease=instant zoom=0.7"]]])
+    prev = bf
+    t += sec.get("lengthInSteps", 16) * 60000 / d["song"]["bpm"] / 4
+ev += [[4800, [["Beat Zoom", "off", ""]]], [9600, [["Beat Zoom", "on", "game=0.05 hud=0 every=1 speed=2"]]], [14400, [["Beat Zoom", "default", ""]]]]
+d["song"]["events"] = sorted(ev, key=lambda e: e[0])
+json.dump(d, open(os.path.join(out_dir, "keytest-bz.json"), "w"))
