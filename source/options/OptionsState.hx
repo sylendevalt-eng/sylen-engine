@@ -55,6 +55,20 @@ class OptionsState extends MusicBeatState
 						kind: TOGGLE,
 						get: function() return Settings.showFPS,
 						set: function(v) Settings.showFPS = v
+					},
+					{
+						name: "Player note splashes",
+						desc: "A splash on your arrow when you hit a note with a SICK! rating.",
+						kind: TOGGLE,
+						get: function() return Settings.playerSplashes,
+						set: function(v) Settings.playerSplashes = v
+					},
+					{
+						name: "Opponent note splashes",
+						desc: "A splash on the opponent's arrow whenever they hit a note.",
+						kind: TOGGLE,
+						get: function() return Settings.opponentSplashes,
+						set: function(v) Settings.opponentSplashes = v
 					}
 				]
 			},

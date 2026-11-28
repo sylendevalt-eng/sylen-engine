@@ -74,6 +74,9 @@ class PlayState extends MusicBeatState
 
 	private var strumLineNotes:FlxTypedGroup<FlxSprite>;
 	private var playerStrums:FlxTypedGroup<FlxSprite>;
+	private var opponentStrums:FlxTypedGroup<FlxSprite>;
+	/** Pool of note splashes (reused, never more than are visible at once). **/
+	var grpNoteSplashes:FlxTypedGroup<NoteSplash>;
 
 	private var camZooming:Bool = false;
 	private var curSong:String = "";
@@ -273,8 +276,15 @@ class PlayState extends MusicBeatState
 
 		strumLineNotes = new FlxTypedGroup<FlxSprite>();
 		add(strumLineNotes);
+		grpNoteSplashes = new FlxTypedGroup<NoteSplash>();
+		add(grpNoteSplashes);
+		// Preload one splash so the first hit doesn't stutter
+		var warm = new NoteSplash();
+		warm.kill();
+		grpNoteSplashes.add(warm);
 
 		playerStrums = new FlxTypedGroup<FlxSprite>();
+		opponentStrums = new FlxTypedGroup<FlxSprite>();
 
 		// startCountdown();
 
@@ -329,6 +339,7 @@ class PlayState extends MusicBeatState
 		add(iconP2);
 
 		strumLineNotes.cameras = [camHUD];
+		grpNoteSplashes.cameras = [camHUD];
 		notes.cameras = [camHUD];
 		healthBar.cameras = [camHUD];
 		healthBarBG.cameras = [camHUD];
@@ -853,9 +864,9 @@ class PlayState extends MusicBeatState
 			babyArrow.ID = i;
 
 			if (player == 1)
-			{
 				playerStrums.add(babyArrow);
-			}
+			else
+				opponentStrums.add(babyArrow);
 
 			babyArrow.animation.play('static');
 			babyArrow.x += 50;
@@ -1414,6 +1425,9 @@ class PlayState extends MusicBeatState
 
 					singer.holdTimer = 0;
 
+					if (!daNote.isSustainNote && daNote.noteType != "Hurt Note" && options.Settings.opponentSplashes)
+						spawnSplash(opponentStrums, daNote.noteData, false);
+
 					if (SONG.needsVoices)
 						vocals.volume = 1;
 
@@ -1550,7 +1564,18 @@ class PlayState extends MusicBeatState
 
 	var endingSong:Bool = false;
 
-	private function popUpScore(strumtime:Float):Void
+	/** Show a note splash over a strum arrow. Purely visual. **/
+	function spawnSplash(strums:FlxTypedGroup<FlxSprite>, lane:Int, hurt:Bool):Void
+	{
+		var strum = strums.members[lane];
+		if (strum == null)
+			return;
+		var splash = grpNoteSplashes.recycle(NoteSplash);
+		splash.setup(strum, lane, hurt);
+		grpNoteSplashes.add(splash);
+	}
+
+	private function popUpScore(strumtime:Float, ?lane:Int = -1):Void
 	{
 		var noteDiff:Float = Math.abs(strumtime - Conductor.songPosition);
 		// boyfriend.playAnim('hey');
@@ -1585,6 +1610,9 @@ class PlayState extends MusicBeatState
 		}
 
 		songScore += score;
+
+		if (daRating == 'sick' && lane >= 0 && options.Settings.playerSplashes)
+			spawnSplash(playerStrums, lane, false);
 
 		/* if (combo > 60)
 				daRating = 'sick';
@@ -1973,6 +2001,8 @@ class PlayState extends MusicBeatState
 			health -= 0.3;
 			combo = 0;
 			FlxG.sound.play(Paths.sound('missnote' + FlxG.random.int(1, 3)), FlxG.random.float(0.1, 0.2));
+			if (!note.isSustainNote && options.Settings.playerSplashes)
+				spawnSplash(playerStrums, note.noteData, true);
 			var missDirs = ['singLEFTmiss', 'singDOWNmiss', 'singUPmiss', 'singRIGHTmiss'];
 			boyfriend.playAnim(missDirs[note.noteData % 4], true);
 			if (editorTest && !note.isSustainNote)
@@ -1988,7 +2018,7 @@ class PlayState extends MusicBeatState
 				chart.PlaytestResults.record(note.strumTime, 0, note.noteData, note.strumTime - Conductor.songPosition);
 			if (!note.isSustainNote)
 			{
-				popUpScore(note.strumTime);
+				popUpScore(note.strumTime, note.noteData);
 				combo += 1;
 			}
 

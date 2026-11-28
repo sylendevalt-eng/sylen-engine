@@ -11,6 +11,8 @@ import flixel.util.FlxSave;
 class Settings
 {
 	public static var showFPS:Bool = true;
+	public static var playerSplashes:Bool = true;
+	public static var opponentSplashes:Bool = true;
 
 	static var save:FlxSave;
 
@@ -21,6 +23,10 @@ class Settings
 		var d:Dynamic = save.data;
 		if (d.showFPS != null)
 			showFPS = d.showFPS;
+		if (d.playerSplashes != null)
+			playerSplashes = d.playerSplashes;
+		if (d.opponentSplashes != null)
+			opponentSplashes = d.opponentSplashes;
 		apply();
 	}
 
@@ -29,6 +35,8 @@ class Settings
 		if (save == null)
 			return;
 		save.data.showFPS = showFPS;
+		save.data.playerSplashes = playerSplashes;
+		save.data.opponentSplashes = opponentSplashes;
 		save.flush();
 		apply();
 	}
