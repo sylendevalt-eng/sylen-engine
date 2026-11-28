@@ -205,6 +205,41 @@ class NoteLayout
 		}
 	}
 
+	/** Colour letter of a lane, but only when it differs from the base four (E-I), else null. **/
+	public static function extraLetter(keys:Int, lane:Int):String
+	{
+		if (keys == 4)
+			return null;
+		var l = letter(keys, lane);
+		return l > "D" ? l : null;
+	}
+
+	static var splashCache:Map<String, FlxAtlasFrames> = new Map();
+
+	/**
+		Note splashes recoloured for colour E-I (grey for the diamond, yellow, violet…).
+		Made from the splash of the same direction; the splash's own anim names stay the same.
+	**/
+	public static function recoloredSplash(sheet:String, letter:String, baseIndex:Int):FlxAtlasFrames
+	{
+		var key = sheet + "#" + letter;
+		var f = splashCache.get(key);
+		if (f != null && f.parent != null && f.parent.bitmap != null)
+			return f;
+		var src = loadBitmap(sheet);
+		var xmlPath = Paths.resolve('images/' + sheet + '.xml');
+		if (src == null || xmlPath == null)
+			return null;
+		var bmp = src.clone();
+		recolor(bmp, bmp.rect, LETTER_COLORS.get(["A", "B", "C", "D"][baseIndex]), LETTER_COLORS.get(letter));
+		var g = FlxGraphic.fromBitmapData(bmp, false, key);
+		g.persist = true;
+		g.destroyOnNoUse = false;
+		f = FlxAtlasFrames.fromSparrow(g, Paths.getText('images/' + sheet + '.xml'));
+		splashCache.set(key, f);
+		return f;
+	}
+
 	// ---------------------------------------------------------------- pixel stages
 
 	/** Colours of the nine lanes (A-I), same as the Shaggy sheet. **/
@@ -259,7 +294,7 @@ class NoteLayout
 		return g;
 	}
 
-	static function loadBitmap(key:String):BitmapData
+	public static function loadBitmap(key:String):BitmapData
 	{
 		var path = Paths.resolve('images/' + key + '.png');
 		if (path == null)
@@ -276,7 +311,7 @@ class NoteLayout
 		hue becomes the target's, saturation and brightness scale by target / source.
 		Grey and black pixels (outlines, shines) stay as they are.
 	**/
-	static function recolor(bmp:BitmapData, area:Rectangle, from:FlxColor, to:FlxColor):Void
+	public static function recolor(bmp:BitmapData, area:Rectangle, from:FlxColor, to:FlxColor):Void
 	{
 		var satScale = from.saturation > 0 ? to.saturation / from.saturation : 1;
 		var briScale = from.brightness > 0 ? to.brightness / from.brightness : 1;

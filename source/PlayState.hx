@@ -1523,7 +1523,7 @@ class PlayState extends MusicBeatState
 		if (strum == null)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7);
+		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7, NoteLayout.extraLetter(keyCount, lane));
 		grpNoteSplashes.add(splash);
 	}
 

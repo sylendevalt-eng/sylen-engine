@@ -21,12 +21,14 @@ class NoteSplash extends FlxSprite
 		loadSkin('noteSplashes');
 	}
 
-	function loadSkin(name:String):Void
+	function loadSkin(name:String, ?letter:String, baseIndex:Int = 0):Void
 	{
-		if (skin == name)
+		var id = letter == null ? name : name + "#" + letter;
+		if (skin == id)
 			return;
-		skin = name;
-		frames = Paths.getSparrowAtlas(name);
+		skin = id;
+		var f = letter == null ? null : NoteLayout.recoloredSplash(name, letter, baseIndex);
+		frames = f != null ? f : Paths.getSparrowAtlas(name);
 		for (c in 0...COLORS.length)
 			for (v in 1...3)
 				animation.addByPrefix('note' + c + '-' + v, 'note splash ' + COLORS[c] + ' ' + v, 24, false);
@@ -37,12 +39,13 @@ class NoteSplash extends FlxSprite
 		Show a splash centred on a strum arrow.
 		colorIndex picks the colour (0 purple, 1 blue, 2 green, 3 red; larger lane counts wrap around).
 	**/
-	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String, size:Float = 1):Void
+	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String, size:Float = 1, ?letter:String):Void
 	{
 		var want = hurt ? 'HURTnoteSplashes' : 'noteSplashes';
 		if (!hurt && customSkin != null && customSkin != "" && Paths.exists('images/' + customSkin + '.png'))
 			want = customSkin;
-		loadSkin(want);
+		// Extra colours (E-I) recolour the splash to match the note; hurt splashes keep their look.
+		loadSkin(want, hurt ? null : letter, colorIndex % COLORS.length);
 		var anim = 'note' + (colorIndex % COLORS.length) + '-' + FlxG.random.int(1, 2);
 		animation.play(anim, true);
 		if (animation.curAnim != null)
