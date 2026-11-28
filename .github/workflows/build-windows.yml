@@ -6,11 +6,17 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**.md'
+      - 'tools/**'
+      - 'backups/**'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # hxcpp reuses compiled C++ pieces whose source didn't change (by content, so it
+      # survives fresh checkouts). Cached between runs below: later builds only compile changes.
+      HXCPP_COMPILE_CACHE: ${{ github.workspace }}\hxcpp-cache
     steps:
       - uses: actions/checkout@v4
 
@@ -38,6 +44,13 @@ jobs:
           haxelib install newgrounds 1.1.3 --quiet --always
           haxelib git polymod https://github.com/larsiusprime/polymod.git v1.3.1 --quiet --always
           haxelib list
+
+      - name: Cache compiled code
+        uses: actions/cache@v4
+        with:
+          path: hxcpp-cache
+          key: hxcpp-v1-${{ github.sha }}
+          restore-keys: hxcpp-v1-
 
       - name: Build
         shell: cmd

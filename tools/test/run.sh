@@ -1,0 +1,38 @@
+#!/bin/bash
+# Drive the Linux build of Claude Engine under a virtual screen and take screenshots.
+# usage: run.sh <prefix> step...      (screenshots go to $OUT, default /tmp/ce-shots)
+#   steps: "sleep N" | "click X Y" | "rclick X Y" | "move X Y" | "drag X1 Y1 X2 Y2" | "cdrag X1 Y1 X2 Y2"
+#          "key K" (K can be ctrl+z, shift+Up…) | "type TEXT" | "shot NAME"
+# env: SONG=<song> opens the chart editor, CHAR=<name> opens the character editor,
+#      GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
+#      WAIT=<sec> startup wait (default 6), POSES=<dir> opens the pose importer.
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+BIN=${BIN:-$REPO/export/release/linux/bin}; EXE=${EXE:-ClaudeEngine}; OUT=${OUT:-/tmp/ce-shots}
+PRE=$1; shift; mkdir -p $OUT
+export SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null DISPLAY=:${DISP:-99}
+Xvfb $DISPLAY -screen 0 1280x720x24 >/dev/null 2>&1 & XP=$!
+sleep 1; cd $BIN
+ENVS="CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_POSES=$POSES"
+if [ -n "$GDB" ]; then env $ENVS gdb -batch -ex run -ex bt ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!
+else env $ENVS ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!; fi
+sleep ${WAIT:-6}
+press(){ IFS=+ read -ra P <<< "$1"; for k in "${P[@]}"; do xdotool keydown $k; sleep 0.05; done; sleep 0.08
+         for ((i=${#P[@]}-1;i>=0;i--)); do xdotool keyup ${P[$i]}; sleep 0.03; done; sleep 0.4; }
+for step in "$@"; do
+  set -- $step
+  case $1 in
+    sleep) sleep $2;;
+    click) xdotool mousemove $2 $3; sleep 0.15; xdotool mousedown 1; sleep 0.08; xdotool mouseup 1; sleep 0.3;;
+    rclick) xdotool mousemove $2 $3; sleep 0.15; xdotool mousedown 3; sleep 0.08; xdotool mouseup 3; sleep 0.3;;
+    move) xdotool mousemove $2 $3; sleep 0.3;;
+    drag|cdrag) [ $1 = cdrag ] && xdotool keydown ctrl; xdotool mousemove $2 $3; sleep 0.15; xdotool mousedown 1; sleep 0.2
+          xdotool mousemove $4 $5; sleep 0.3; xdotool mousemove $4 $(( $5 + 1 )); sleep 0.2; xdotool mouseup 1
+          [ $1 = cdrag ] && xdotool keyup ctrl; sleep 0.3;;
+    key) press $2;;
+    type) xdotool type "${step#type }"; sleep 0.3;;
+    shot) import -window root $OUT/${PRE}_$2.png;;
+  esac
+done
+CRASH=$(grep -E "SIGSEGV|SIGABRT|Critical Error|Uncaught" $OUT/$PRE.log | head -1)
+kill $GP 2>/dev/null; sleep 0.5; kill $XP 2>/dev/null
+if [ -n "$CRASH" ]; then echo "CRASH in $PRE: $CRASH"; grep -E "^#[0-6] " $OUT/$PRE.log | head -7; exit 1; fi
