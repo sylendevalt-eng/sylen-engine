@@ -53,13 +53,11 @@ class StrumNote extends FlxSprite
 	public function playAnim(name:String, force:Bool = false):Void
 	{
 		animation.play(name, force);
+		// Pressed and confirm pictures are bigger than the resting arrow. Re-centre both the
+		// offset and the scaling point, so the arrow stays exactly where it was (the base game
+		// only nudged the confirm frame by 13 px, which was close but not exact).
 		centerOffsets();
-		// The base FNF confirm frames are drawn 13px off-centre (same fix as the base game).
-		if (name == 'confirm' && !pixel && NoteLayout.usesBaseArt(keys))
-		{
-			offset.x -= 13;
-			offset.y -= 13;
-		}
+		centerOrigin();
 	}
 
 	public inline function current():String
