@@ -32,4 +32,4 @@
   and grey `arrowLEFT/DOWN/UP/RIGHT/SPACE`.
 - Pixel diamond (middle lane): `images/weeb/pixelUI/arrows-pixels-space.png` (17×85: one column, 5 rows:
   static, note, pressed, confirm 1, confirm 2) and `arrowEnds-space.png` (7×12: hold, tail).
-  Until those exist, the pixel Up arrow is used.
+  Claude Engine ships with diamonds drawn by SylenPaws; a mod can replace them with its own.
