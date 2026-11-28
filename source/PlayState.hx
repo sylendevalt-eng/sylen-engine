@@ -422,7 +422,10 @@ class PlayState extends MusicBeatState
 		healthBar = new FlxBar(healthBarBG.x + 4, healthBarBG.y + 4, RIGHT_TO_LEFT, Std.int(healthBarBG.width - 8), Std.int(healthBarBG.height - 8), this,
 			'health', 0, 2);
 		healthBar.scrollFactor.set();
-		healthBar.createFilledBar(dad.healthColor, boyfriend.healthColor); // each side in its character's colour (Psych style)
+		if (options.Settings.modernHealthBar)
+			healthBar.createFilledBar(dad.healthColor, boyfriend.healthColor); // each side in its character's colour (Psych style)
+		else
+			healthBar.createFilledBar(0xFFFF0000, 0xFF66FF33); // the original game's red and green
 		// healthBar
 		add(healthBar);
 
@@ -1280,8 +1283,21 @@ class PlayState extends MusicBeatState
 
 		var iconOffset:Int = 26;
 
-		iconP1.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01) - iconOffset);
-		iconP2.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01)) - (iconP2.width - iconOffset);
+		if (options.Settings.stationaryIcons)
+		{
+			// Fixed at the ends of the bar, where the original puts them at full health either way.
+			// Placed by their centre, so the beat bounce grows them in place instead of shifting them.
+			// The icons' pictures are narrower than their 150 px frames: pull them 20 px in so they touch the bar
+			var rest = 150, snug = 20;
+			iconP2.x = healthBar.x - (rest - iconOffset) + rest / 2 + snug - iconP2.width / 2;
+			iconP1.x = healthBar.x + healthBar.width - iconOffset + rest / 2 - snug - iconP1.width / 2;
+		}
+		else
+		{
+			// Legacy: the icons slide with the health
+			iconP1.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01) - iconOffset);
+			iconP2.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01)) - (iconP2.width - iconOffset);
+		}
 
 		if (health > 2)
 			health = 2;
@@ -1355,6 +1371,8 @@ class PlayState extends MusicBeatState
 				Sys.println('[cam] t=' + Math.round(Conductor.songPosition) + ' target=' + scene.camTarget + ' zoom=' + Math.round(camGame.zoom * 1000) / 1000
 					+ ' follow=' + Math.round(scene.camFollow.x) + ',' + Math.round(scene.camFollow.y) + ' center=' + Math.round(camGame.scroll.x + camGame.width / 2)
 					+ ',' + Math.round(camGame.scroll.y + camGame.height / 2));
+				Sys.println('[hud] t=' + Math.round(Conductor.songPosition) + ' health=' + Math.round(health * 1000) / 1000 + ' bar=' + Math.round(healthBar.percent)
+					+ ' p1x=' + Math.round(iconP1.x + iconP1.width / 2) + ' p2x=' + Math.round(iconP2.x + iconP2.width / 2) + ' p1frame=' + iconP1.animation.curAnim.curFrame);
 			}
 		}
 		#end

@@ -23,6 +23,13 @@ class Settings
 	/** Low-end mode: no stage animations, no note splashes, no smoothing, no camera zoom bumps. **/
 	public static var lowEnd:Bool = false;
 
+	// HUD
+	/** true (default) = Boyfriend's icon stays at the right end of the health bar and the opponent's at the left end.
+		false = legacy: both icons slide along the bar with the health. **/
+	public static var stationaryIcons:Bool = true;
+	/** true (default) = the health bar uses each character's colour. false = legacy red and green bar. **/
+	public static var modernHealthBar:Bool = true;
+
 	// Gameplay
 	/** Milliseconds notes arrive later (positive) or earlier (negative), to match your speakers/headphones. **/
 	public static var noteOffset:Int = 0;
@@ -37,7 +44,7 @@ class Settings
 
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
-		"scrollSpeed", "hitWindow"
+		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar"
 	];
 
 	static var save:FlxSave;

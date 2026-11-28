@@ -27,6 +27,9 @@ PY
 echo "8. Freeplay (week files), HUD, settings (downscroll + middlescroll + low-end, 6 keys)"
 run smoke_freeplay "sleep 1" "key Return" "sleep 2" "key Return" "sleep 4" "key Down" "key Return" "sleep 3" "key Down" "key Right" "key Left" "sleep 1" "shot freeplay" "key Return" "sleep 6" "shot song" "key Escape" "sleep 1"
 PLAY=keytest-bopeebo:keytest-bopeebo-6k BOT=1 SET="downscroll=true,middlescroll=true,lowEnd=true,ghostTapping=true,scrollSpeed=2.5,hitWindow=133" run smoke_settings "sleep 9" "key s" "key d" "shot settings"
+echo "8b. health bar: stationary/legacy icons x modern/legacy bar, custom mod character"
+for c in "true,true" "true,false" "false,true" "false,false"; do i=${c%,*}; b=${c#*,}
+  PLAY=hudtest SET="stationaryIcons=$i,modernHealthBar=$b" run smoke_hud_${i}_$b "sleep 5" "shot hud"; done
 echo "9. camera settings and every trigger type"
 PLAY=keytest-fx BOT=1 run smoke_fx "sleep 18" "shot fx"
 echo "10. developer keys: F3 performance, F5 hot reload, F6 compatibility report; Options pages"

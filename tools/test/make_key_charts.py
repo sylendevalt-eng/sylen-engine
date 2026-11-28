@@ -72,3 +72,19 @@ for sec in d["song"]["notes"]:
 ev += [[4800, [["Beat Zoom", "off", ""]]], [9600, [["Beat Zoom", "on", "game=0.05 hud=0 every=1 speed=2"]]], [14400, [["Beat Zoom", "default", ""]]]]
 d["song"]["events"] = sorted(ev, key=lambda e: e[0])
 json.dump(d, open(os.path.join(out_dir, "keytest-bz.json"), "w"))
+
+# Custom character test ("hudtest"): Bopeebo against "testguy", a mod character (Pico's sprites) with its own
+# health icon in mods/images/icons and a gold health bar colour.
+import shutil
+os.makedirs(os.path.join(bin_dir, "mods/characters"), exist_ok=True)
+os.makedirs(os.path.join(bin_dir, "mods/images/icons"), exist_ok=True)
+c = json.load(open(os.path.join(bin_dir, "assets/characters/pico.json")))
+c["healthicon"] = "testguy"
+c["healthbar_colors"] = [255, 200, 0]
+json.dump(c, open(os.path.join(bin_dir, "mods/characters/testguy.json"), "w"))
+shutil.copy(os.path.join(bin_dir, "assets/images/icons/icon-pico.png"), os.path.join(bin_dir, "mods/images/icons/icon-testguy.png"))
+out_dir = os.path.join(bin_dir, "mods/data/hudtest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["player2"] = "testguy"
+json.dump(d, open(os.path.join(out_dir, "hudtest.json"), "w"))

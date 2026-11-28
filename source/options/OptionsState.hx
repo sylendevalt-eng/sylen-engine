@@ -176,6 +176,27 @@ class OptionsState extends MusicBeatState
 				]
 			},
 			{
+				name: "HUD",
+				options: [
+					{
+						name: "Health icons",
+						desc: "Stationary: Boyfriend's icon stays at the right end of the health bar, the opponent's at the left. Legacy: they slide along the bar.",
+						kind: CHOICE,
+						choices: [{label: "STATIONARY", value: true}, {label: "LEGACY", value: false}],
+						get: function() return Settings.stationaryIcons,
+						set: function(v) Settings.stationaryIcons = v
+					},
+					{
+						name: "Health bar style",
+						desc: "Modern: each side in its character's colour. Legacy: the original red and green bar.",
+						kind: CHOICE,
+						choices: [{label: "MODERN", value: true}, {label: "LEGACY", value: false}],
+						get: function() return Settings.modernHealthBar,
+						set: function(v) Settings.modernHealthBar = v
+					}
+				]
+			},
+			{
 				name: "Audio",
 				options: [
 					{
