@@ -205,6 +205,12 @@ class CharacterEditorState extends MusicBeatState
 
 		openCharacter(startName, true);
 		super.create();
+		#if sys
+		// Developer test hook: CLAUDE_POSES=<folder> opens the pose importer on that folder's PNGs
+		var poseDir = Sys.getEnv("CLAUDE_POSES");
+		if (poseDir != null && poseDir != "" && sys.FileSystem.exists(poseDir))
+			openPoseImport([for (f in sys.FileSystem.readDirectory(poseDir)) if (f.endsWith(".png")) poseDir + "/" + f]);
+		#end
 	}
 
 	function buildChrome():Void
@@ -622,6 +628,13 @@ class CharacterEditorState extends MusicBeatState
 			problem = Std.string(e);
 			char = null;
 		}
+		var fellBack = char != null && char.curCharacter != doc.name && doc.name != Character.DEFAULT_CHARACTER;
+		if (fellBack)
+		{
+			// Character replaced itself with Boyfriend because its spritesheet couldn't be loaded
+			char.destroy();
+			char = null;
+		}
 		if (char == null || char.frames == null)
 		{
 			animWarn.text = "The spritesheet \"" + doc.data.image + "\" could not be loaded. Use Character > Choose… to pick one."
@@ -635,6 +648,8 @@ class CharacterEditorState extends MusicBeatState
 
 		// Ghost for lining up poses
 		ghost = null;
+		if (char.alpha == 1)
+			animWarn.text = "";
 		if (showGhost && ghostAnim != "" && char.alpha == 1)
 		{
 			ghost = new Character(0, 0, doc.name, slot == "player", cast doc.data);
@@ -1374,7 +1389,8 @@ class CharacterEditorState extends MusicBeatState
 			indicesField.text = ind != null && ind.length > 0 ? ind.join(",") : "";
 			offX.setValue(a.offsets[0]);
 			offY.setValue(a.offsets[1]);
-			animWarn.text = char.animation.getByName(a.anim) == null && char.alpha == 1 ? 'No frames in the sheet start with "${a.name}". Pick one in "Frames from".' : "";
+			if (char.alpha == 1)
+				animWarn.text = char.animation.getByName(a.anim) == null ? 'No frames in the sheet start with "${a.name}". Pick one in "Frames from".' : "";
 		}
 		else
 		{
@@ -1392,7 +1408,8 @@ class CharacterEditorState extends MusicBeatState
 		costumeField.text = d.costume_of != null ? d.costume_of : "";
 		var base = d.costume_of != null && d.costume_of != "" ? d.costume_of : doc.name;
 		var family = [for (n in listFiles("characters")) if (n != doc.name && costumeBaseOf(n) == base) n];
-		costumeList.text = family.length == 0 ? "No costumes yet." : "Costumes of " + base + ": " + family.join(", ");
+		var isCostume = base != doc.name;
+		costumeList.text = (isCostume ? "This is a costume of " + base + ".\n" : "") + (family.length == 0 ? (isCostume ? "No other costumes." : "No costumes yet.") : (isCostume ? "Other costumes: " : "Costumes of " + base + ": ") + family.join(", "));
 		refreshLook();
 	}
 
@@ -1763,9 +1780,15 @@ class CharacterEditorState extends MusicBeatState
 	{
 		#if desktop
 		var fd = new lime.ui.FileDialog();
-		fd.onSelectMultiple.add(function(paths:Array<String>)
+		fd.onSelectMultiple.add(function(paths:Array<String>) openPoseImport([for (p in paths) p.replace("\\", "/")]));
+		fd.browse(lime.ui.FileDialogType.OPEN_MULTIPLE, "png", null, "Choose pose pictures (.png)");
+		#end
+	}
+
+	function openPoseImport(paths:Array<String>):Void
+	{
 		{
-			new PoseImportPopup([for (p in paths) p.replace("\\", "/")], doc.name, function(result)
+			new PoseImportPopup(paths, doc.name, function(result)
 			{
 				// result: the new sheet key and the animations made from the pictures
 				change("Import poses", function()
@@ -1785,12 +1808,10 @@ class CharacterEditorState extends MusicBeatState
 				});
 				curAnim = Std.int(Math.max(0, doc.animIndex("idle")));
 				ghostAnim = doc.animIndex("idle") >= 0 ? "idle" : ghostAnim;
-				rebuildWorld();
+				rebuildWorld(true);
 				toast.show("Imported " + result.anims.length + " animations into " + result.image, UI.GOOD, 3);
 			}).open();
-		});
-		fd.browse(lime.ui.FileDialogType.OPEN_MULTIPLE, "png", null, "Choose pose pictures (.png)");
-		#end
+		}
 	}
 
 	function exitEditor():Void

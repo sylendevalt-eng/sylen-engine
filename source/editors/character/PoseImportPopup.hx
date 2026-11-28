@@ -211,10 +211,40 @@ class PoseImportPopup extends UIPopup
 	{
 		return switch (mode)
 		{
-			case "centre": new Point(f.bmp.width / 2, f.bmp.height / 2);
-			case "keep": new Point(-f.trimX, -f.trimY); // original canvas corner
-			default: new Point(f.bmp.width / 2, f.bmp.height); // feet: bottom centre of the visible pixels
+			// Centre of mass of all visible pixels (arms and props barely move it)
+			case "centre": centreOfMass(f.bmp, 0);
+			// Original canvas corner: pictures drawn on one canvas stay where they were drawn
+			case "keep": new Point(-f.trimX, -f.trimY);
+			// Feet: middle of the visible pixels in the bottom rows, at the very bottom
+			default:
+				var feet = centreOfMass(f.bmp, Std.int(Math.max(4, f.bmp.height * 0.08)));
+				new Point(feet.x, f.bmp.height);
 		}
+	}
+
+	/** Average position of visible pixels; only the bottom `rows` rows if rows > 0. **/
+	static function centreOfMass(b:BitmapData, rows:Int):Point
+	{
+		var sx = 0.0, sy = 0.0, n = 0;
+		var y0 = rows > 0 ? b.height - rows : 0;
+		var step = b.width * b.height > 400000 ? 2 : 1;
+		var y = y0;
+		while (y < b.height)
+		{
+			var x = 0;
+			while (x < b.width)
+			{
+				if ((b.getPixel32(x, y) >>> 24) > 40)
+				{
+					sx += x;
+					sy += y;
+					n++;
+				}
+				x += step;
+			}
+			y += step;
+		}
+		return n == 0 ? new Point(b.width / 2, b.height / 2) : new Point(sx / n, sy / n);
 	}
 
 	/** Estimate every frame's place so that all anchors meet at the same point. **/
