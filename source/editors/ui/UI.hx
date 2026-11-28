@@ -146,6 +146,21 @@ class UI
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
 
+	/** Mark a control (and the controls inside it) as part of a popup. **/
+	public static function claim(s:Dynamic, owner:Dynamic):Void
+	{
+		if (Std.is(s, UIButton))
+			cast(s, UIButton).setPopupOwner(owner);
+		else if (Std.is(s, UIStepper))
+			cast(s, UIStepper).setPopupOwner(owner);
+		else if (Std.is(s, UICheckbox))
+			cast(s, UICheckbox).popupOwner = owner;
+		else if (Std.is(s, UITextField))
+			cast(s, UITextField).popupOwner = owner;
+		else if (Std.is(s, UIDropdown))
+			cast(s, UIDropdown).popupOwner = owner;
+	}
+
 	/** True if this widget may react to the mouse (no popup open, or the widget belongs to the open popup). **/
 	public static inline function canInteract(owner:Dynamic):Bool
 		return popup == null || popup == owner;
@@ -165,6 +180,17 @@ class UIPopup extends FlxSpriteGroup
 	public function new()
 	{
 		super();
+	}
+
+	/**
+		Anything placed in a popup belongs to it, so it keeps working while the popup is open
+		(the editor ignores controls outside the open popup). Before this was automatic, controls
+		had to be marked by hand, and the number boxes in Editor settings were forgotten.
+	**/
+	override public function add(s:FlxSprite):FlxSprite
+	{
+		UI.claim(s, this);
+		return super.add(s);
 	}
 
 	public function open():Void
@@ -322,6 +348,8 @@ class UICheckbox extends FlxSpriteGroup
 {
 	public var checked(default, set):Bool;
 	public var onChange:Bool->Void;
+	/** The popup this control is in (null = the main screen). **/
+	public var popupOwner:Dynamic = null;
 	public var tooltip:String;
 
 	var boxSpr:FlxSprite;
@@ -363,7 +391,7 @@ class UICheckbox extends FlxSpriteGroup
 		super.update(elapsed);
 		if (!visible)
 			return;
-		var over = UI.mouseIn(x, y - 2, w, 20) && UI.canInteract(null);
+		var over = UI.mouseIn(x, y - 2, w, 20) && UI.canInteract(popupOwner);
 		if (over)
 		{
 			UI.mouseOverUI = true;
@@ -384,6 +412,8 @@ class UITextField extends FlxSpriteGroup
 {
 	public var input:FlxInputText;
 	public var onCommit:String->Void;
+	/** The popup this control is in (null = the main screen). **/
+	public var popupOwner:Dynamic = null;
 	public var tooltip:String;
 	public var text(get, set):String;
 
@@ -433,7 +463,7 @@ class UITextField extends FlxSpriteGroup
 
 	override function update(elapsed:Float)
 	{
-		if (!UI.canInteract(null) && FlxG.mouse.justPressed)
+		if (!UI.canInteract(popupOwner) && FlxG.mouse.justPressed)
 		{
 			// A popup is open: don't let a click through it focus this field.
 			var had = input.hasFocus;
@@ -468,7 +498,20 @@ class UIStepper extends FlxSpriteGroup
 	public var onChange:Float->Void;
 
 	var field:UITextField;
+	var minus:UIButton;
+	var plus:UIButton;
 	var w:Int;
+	var popupOwner:Dynamic = null;
+
+	/** Part of a popup: its buttons, box and mouse wheel keep working while it is open. **/
+	public function setPopupOwner(p:Dynamic):UIStepper
+	{
+		popupOwner = p;
+		minus.setPopupOwner(p);
+		plus.setPopupOwner(p);
+		field.popupOwner = p;
+		return this;
+	}
 
 	public function new(x:Float, y:Float, w:Int, value:Float, step:Float, min:Float, max:Float, decimals:Int, ?onChange:Float->Void, ?tooltip:String)
 	{
@@ -479,11 +522,11 @@ class UIStepper extends FlxSpriteGroup
 		this.max = max;
 		this.decimals = decimals;
 		this.onChange = onChange;
-		var minus = new UIButton(0, 0, 22, 22, "−", function() nudge(-1), tooltip);
+		minus = new UIButton(0, 0, 22, 22, "−", function() nudge(-1), tooltip);
 		add(minus);
 		field = new UITextField(24, 0, w - 48, "", function(t) setFromUser(Std.parseFloat(t)), tooltip, true);
 		add(field);
-		var plus = new UIButton(w - 22, 0, 22, 22, "+", function() nudge(1), tooltip);
+		plus = new UIButton(w - 22, 0, 22, 22, "+", function() nudge(1), tooltip);
 		add(plus);
 		setValue(value);
 	}
@@ -530,7 +573,7 @@ class UIStepper extends FlxSpriteGroup
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
-		if (visible && UI.canInteract(null) && UI.mouseIn(x, y, w, 22) && FlxG.mouse.wheel != 0)
+		if (visible && UI.canInteract(popupOwner) && UI.mouseIn(x, y, w, 22) && FlxG.mouse.wheel != 0)
 			nudge(FlxG.mouse.wheel > 0 ? 1 : -1);
 	}
 }
@@ -540,6 +583,8 @@ class UIDropdown extends FlxSpriteGroup
 {
 	public var options:Array<String>;
 	public var selected(default, null):String;
+	/** The popup this control is in (null = the main screen). **/
+	public var popupOwner:Dynamic = null;
 	public var onChange:String->Void;
 	public var tooltip:String;
 
