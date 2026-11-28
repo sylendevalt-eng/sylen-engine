@@ -23,7 +23,7 @@
 
 ## Keys
 Press **F1** in the editor for the full list. Help → Keybinds… changes any of them.
-Most used: Space play/pause · F12 test from here · Enter full test · Ctrl+Z / Ctrl+Y undo/redo · Ctrl+S save · [ ] speed · L loop · 1–8 live input.
+Most used: Space play/pause · F12 test from here · Enter full test · Ctrl+Z / Ctrl+Y undo/redo · Ctrl+S save · [ ] speed · L loop · Ctrl+R live recording (uses your game keys).
 
 ## Testing
 - **F12** plays the chart in game from the playhead; **Enter** plays from the start. You can't die in a test. **Esc** returns to the editor.

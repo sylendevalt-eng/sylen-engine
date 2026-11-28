@@ -25,6 +25,8 @@ typedef OptionCategory =
 {
 	var name:String;
 	var options:Array<OptionDef>;
+	/** If set, choosing the category runs this instead of listing options. **/
+	@:optional var onOpen:Void->Void;
 }
 
 /**
@@ -47,6 +49,15 @@ class OptionsState extends MusicBeatState
 	{
 		return [
 			{
+				name: "Controls",
+				options: [],
+				onOpen: function()
+				{
+					ControlsState.returnTo = "options";
+					FlxG.switchState(new ControlsState(4));
+				}
+			},
+			{
 				name: "Graphics",
 				options: [
 					{
@@ -62,13 +73,6 @@ class OptionsState extends MusicBeatState
 						kind: TOGGLE,
 						get: function() return Settings.playerSplashes,
 						set: function(v) Settings.playerSplashes = v
-					},
-					{
-						name: "Opponent note splashes",
-						desc: "A splash on the opponent's arrow whenever they hit a note.",
-						kind: TOGGLE,
-						get: function() return Settings.opponentSplashes,
-						set: function(v) Settings.opponentSplashes = v
 					}
 				]
 			},
@@ -226,7 +230,10 @@ class OptionsState extends MusicBeatState
 			if (controls.ACCEPT)
 			{
 				FlxG.sound.play('assets/sounds/confirmMenu' + TitleState.soundExt);
-				openCategory(curSel);
+				if (cats[curSel].onOpen != null)
+					cats[curSel].onOpen();
+				else
+					openCategory(curSel);
 			}
 			else if (controls.BACK)
 			{

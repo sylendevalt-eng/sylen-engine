@@ -1,13 +1,14 @@
 package;
 
 import flixel.FlxSprite;
-import flixel.graphics.frames.FlxAtlasFrames;
-import flixel.math.FlxMath;
-import flixel.util.FlxColor;
-import polymod.format.ParseRules.TargetSignatureElement;
 
 using StringTools;
 
+/**
+	A note (or one piece of a hold) scrolling towards the strum line.
+	Horizontal position comes from its lane's strum: PlayState sets x = strum.x + offsetX every frame.
+	Art and size depend on the song's key count (see NoteLayout).
+**/
 class Note extends FlxSprite
 {
 	public var strumTime:Float = 0;
@@ -27,141 +28,90 @@ class Note extends FlxSprite
 	/** Psych-style note type ("" = normal). Kept even when Claude Engine has no special behaviour for it. **/
 	public var noteType:String = "";
 
+	/** Key count of the song this note belongs to. **/
+	public var keys:Int = 4;
+
+	/** Distance from the strum's left edge (hold pieces are centred under the arrow). **/
+	public var offsetX:Float = 0;
+
+	/** Lane spacing for 4 keys (112). Use NoteLayout.spacing(keys) for other key counts. **/
 	public static var swagWidth:Float = 160 * 0.7;
 	public static var PURP_NOTE:Int = 0;
 	public static var GREEN_NOTE:Int = 2;
 	public static var BLUE_NOTE:Int = 1;
 	public static var RED_NOTE:Int = 3;
 
-	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false)
+	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?keys:Int = -1)
 	{
 		super();
 
 		if (prevNote == null)
 			prevNote = this;
 
+		this.keys = keys > 0 ? keys : PlayState.keyCount;
 		this.prevNote = prevNote;
 		isSustainNote = sustainNote;
 
-		x += 50;
 		// MAKE SURE ITS DEFINITELY OFF SCREEN?
 		y -= 2000;
 		this.strumTime = strumTime;
 
 		this.noteData = noteData;
 
-		switch (PlayState.isPixelStage ? 'pixel' : 'normal')
+		var pixel = PlayState.isPixelStage;
+		var noteScale = NoteLayout.scale(this.keys);
+
+		if (pixel)
 		{
-			case 'pixel':
+			var k = this.keys;
+			if (k == 4)
 				loadGraphic(Paths.image('weeb/pixelUI/arrows-pixels'), true, 17, 17);
-
-				animation.add('greenScroll', [6]);
-				animation.add('redScroll', [7]);
-				animation.add('blueScroll', [5]);
-				animation.add('purpleScroll', [4]);
-
-				if (isSustainNote)
-				{
+			else
+				loadGraphic(NoteLayout.pixelArrows(k), true, 17, 17);
+			animation.add('scroll', [k + noteData]);
+			if (isSustainNote)
+			{
+				if (k == 4)
 					loadGraphic(Paths.image('weeb/pixelUI/arrowEnds'), true, 7, 6);
-
-					animation.add('purpleholdend', [4]);
-					animation.add('greenholdend', [6]);
-					animation.add('redholdend', [7]);
-					animation.add('blueholdend', [5]);
-
-					animation.add('purplehold', [0]);
-					animation.add('greenhold', [2]);
-					animation.add('redhold', [3]);
-					animation.add('bluehold', [1]);
-				}
-
-				setGraphicSize(Std.int(width * PlayState.daPixelZoom));
-				updateHitbox();
-
-			default:
-				frames = Paths.getSparrowAtlas('NOTE_assets');
-
-				animation.addByPrefix('greenScroll', 'green0');
-				animation.addByPrefix('redScroll', 'red0');
-				animation.addByPrefix('blueScroll', 'blue0');
-				animation.addByPrefix('purpleScroll', 'purple0');
-
-				animation.addByPrefix('purpleholdend', 'pruple end hold');
-				animation.addByPrefix('greenholdend', 'green hold end');
-				animation.addByPrefix('redholdend', 'red hold end');
-				animation.addByPrefix('blueholdend', 'blue hold end');
-
-				animation.addByPrefix('purplehold', 'purple hold piece');
-				animation.addByPrefix('greenhold', 'green hold piece');
-				animation.addByPrefix('redhold', 'red hold piece');
-				animation.addByPrefix('bluehold', 'blue hold piece');
-
-				setGraphicSize(Std.int(width * 0.7));
-				updateHitbox();
-				antialiasing = true;
+				else
+					loadGraphic(NoteLayout.pixelEnds(k), true, 7, 6);
+				animation.add('holdend', [k + noteData]);
+				animation.add('hold', [noteData]);
+			}
+			setGraphicSize(Std.int(width * PlayState.daPixelZoom * noteScale / 0.7));
+			updateHitbox();
 		}
-
-		switch (noteData)
+		else
 		{
-			case 0:
-				x += swagWidth * 0;
-				animation.play('purpleScroll');
-			case 1:
-				x += swagWidth * 1;
-				animation.play('blueScroll');
-			case 2:
-				x += swagWidth * 2;
-				animation.play('greenScroll');
-			case 3:
-				x += swagWidth * 3;
-				animation.play('redScroll');
+			NoteLayout.addNoteAnims(this, this.keys, noteData);
+			setGraphicSize(Std.int(width * noteScale));
+			updateHitbox();
+			antialiasing = true;
 		}
 
-		// trace(prevNote);
+		animation.play('scroll');
 
 		if (isSustainNote && prevNote != null)
 		{
 			noteScore * 0.2;
 			alpha = 0.6;
 
-			x += width / 2;
-
-			switch (noteData)
-			{
-				case 2:
-					animation.play('greenholdend');
-				case 3:
-					animation.play('redholdend');
-				case 1:
-					animation.play('blueholdend');
-				case 0:
-					animation.play('purpleholdend');
-			}
-
+			// Centre the hold under the arrow: half the arrow's width minus half the hold's width.
+			var headWidth = width;
+			animation.play('holdend');
 			updateHitbox();
+			offsetX = headWidth / 2 - width / 2;
 
-			x -= width / 2;
-
-			if (PlayState.isPixelStage)
-				x += 30;
+			if (pixel)
+				offsetX += 30 * noteScale / 0.7;
 
 			if (prevNote.isSustainNote)
 			{
-				switch (prevNote.noteData)
-				{
-					case 0:
-						prevNote.animation.play('purplehold');
-					case 1:
-						prevNote.animation.play('bluehold');
-					case 2:
-						prevNote.animation.play('greenhold');
-					case 3:
-						prevNote.animation.play('redhold');
-				}
-
-				prevNote.scale.y *= Conductor.stepCrochet / 100 * 1.5 * PlayState.SONG.speed;
+				prevNote.animation.play('hold');
+				var stretch = Conductor.stepCrochet / 100 * 1.5 * PlayState.SONG.speed;
+				stretch *= 0.7 / noteScale; // keep holds the same length on smaller arrows
+				prevNote.scale.y *= stretch;
 				prevNote.updateHitbox();
-				// prevNote.setGraphicSize();
 			}
 		}
 	}

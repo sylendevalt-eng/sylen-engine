@@ -67,6 +67,7 @@ class TitleState extends MusicBeatState
 
 		FlxG.save.bind('funkin', 'ninjamuffin99');
 		options.Settings.load();
+		options.NoteKeybinds.load();
 
 		Highscore.load();
 
@@ -90,6 +91,17 @@ class TitleState extends MusicBeatState
 		if (editChar != null && editChar != "")
 		{
 			FlxG.switchState(new editors.character.CharacterEditorState(editChar));
+			return;
+		}
+		// CLAUDE_PLAY=<song> or <song>:<chart file> starts a song in normal gameplay (freeplay rules).
+		var playSong = Sys.getEnv("CLAUDE_PLAY");
+		if (playSong != null && playSong != "")
+		{
+			var parts = playSong.split(":");
+			PlayState.SONG = Song.loadFromJson(parts.length > 1 ? parts[1] : parts[0], parts[0]);
+			PlayState.isStoryMode = false;
+			PlayState.storyDifficulty = 1;
+			FlxG.switchState(new PlayState());
 			return;
 		}
 		var editSong = Sys.getEnv("CLAUDE_EDITOR");

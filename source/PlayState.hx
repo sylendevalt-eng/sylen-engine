@@ -46,6 +46,9 @@ class PlayState extends MusicBeatState
 	public static var curStage:String = '';
 	/** Pixel-art stage (week 6 style UI, notes and countdown). Set from the stage file. **/
 	public static var isPixelStage:Bool = false;
+
+	/** Number of lanes per side in the current song (1-9, normally 4). **/
+	public static var keyCount:Int = 4;
 	/** Every named object of the current stage (for stage behaviours, triggers and groups). **/
 	public var stageObjects:Map<String, stages.StageSprite> = new Map();
 	public static var SONG:SwagSong;
@@ -73,8 +76,8 @@ class PlayState extends MusicBeatState
 	private static var prevCamFollow:FlxObject;
 
 	private var strumLineNotes:FlxTypedGroup<FlxSprite>;
-	private var playerStrums:FlxTypedGroup<FlxSprite>;
-	private var opponentStrums:FlxTypedGroup<FlxSprite>;
+	private var playerStrums:FlxTypedGroup<StrumNote>;
+	private var opponentStrums:FlxTypedGroup<StrumNote>;
 	/** Pool of note splashes (reused, never more than are visible at once). **/
 	var grpNoteSplashes:FlxTypedGroup<NoteSplash>;
 
@@ -155,6 +158,7 @@ class PlayState extends MusicBeatState
 				songEvents.push(e);
 		songEvents.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		baseScrollSpeed = SONG.speed;
+		keyCount = NoteLayout.clampKeys(SONG.keys == null ? 4 : SONG.keys);
 		// var gameCam:FlxCamera = FlxG.camera;
 		camGame = new FlxCamera();
 		camHUD = new FlxCamera();
@@ -289,8 +293,8 @@ class PlayState extends MusicBeatState
 		warm.kill();
 		grpNoteSplashes.add(warm);
 
-		playerStrums = new FlxTypedGroup<FlxSprite>();
-		opponentStrums = new FlxTypedGroup<FlxSprite>();
+		playerStrums = new FlxTypedGroup<StrumNote>();
+		opponentStrums = new FlxTypedGroup<StrumNote>();
 
 		// startCountdown();
 
@@ -703,14 +707,14 @@ class PlayState extends MusicBeatState
 			for (songNotes in section.sectionNotes)
 			{
 				var daStrumTime:Float = songNotes[0];
-				var daNoteData:Int = Std.int(songNotes[1] % 4);
+				var daNoteData:Int = Std.int(songNotes[1] % keyCount);
 				if (daStrumTime < testStart - 1)
 					continue;
 				var daType:String = songNotes.length > 3 && songNotes[3] != null ? Std.string(songNotes[3]) : "";
 
 				var gottaHitNote:Bool = section.mustHitSection;
 
-				if (songNotes[1] > 3)
+				if (songNotes[1] >= keyCount)
 				{
 					gottaHitNote = !section.mustHitSection;
 				}
@@ -745,22 +749,9 @@ class PlayState extends MusicBeatState
 					unspawnNotes.push(sustainNote);
 
 					sustainNote.mustPress = gottaHitNote;
-
-					if (sustainNote.mustPress)
-					{
-						sustainNote.x += FlxG.width / 2; // general offset
-					}
 				}
 
 				swagNote.mustPress = gottaHitNote;
-
-				if (swagNote.mustPress)
-				{
-					swagNote.x += FlxG.width / 2; // general offset
-				}
-				else
-				{
-				}
 			}
 			daBeats += 1;
 		}
@@ -780,103 +771,21 @@ class PlayState extends MusicBeatState
 
 	private function generateStaticArrows(player:Int):Void
 	{
-		for (i in 0...4)
+		for (i in 0...keyCount)
 		{
-			// FlxG.log.add(i);
-			var babyArrow:FlxSprite = new FlxSprite(0, strumLine.y);
-
-			switch (isPixelStage ? 'pixel' : 'normal')
-			{
-				case 'pixel':
-					babyArrow.loadGraphic(Paths.image('weeb/pixelUI/arrows-pixels'), true, 17, 17);
-					babyArrow.animation.add('green', [6]);
-					babyArrow.animation.add('red', [7]);
-					babyArrow.animation.add('blue', [5]);
-					babyArrow.animation.add('purplel', [4]);
-
-					babyArrow.setGraphicSize(Std.int(babyArrow.width * daPixelZoom));
-					babyArrow.updateHitbox();
-					babyArrow.antialiasing = false;
-
-					switch (Math.abs(i))
-					{
-						case 0:
-							babyArrow.x += Note.swagWidth * 0;
-							babyArrow.animation.add('static', [0]);
-							babyArrow.animation.add('pressed', [4, 8], 12, false);
-							babyArrow.animation.add('confirm', [12, 16], 24, false);
-						case 1:
-							babyArrow.x += Note.swagWidth * 1;
-							babyArrow.animation.add('static', [1]);
-							babyArrow.animation.add('pressed', [5, 9], 12, false);
-							babyArrow.animation.add('confirm', [13, 17], 24, false);
-						case 2:
-							babyArrow.x += Note.swagWidth * 2;
-							babyArrow.animation.add('static', [2]);
-							babyArrow.animation.add('pressed', [6, 10], 12, false);
-							babyArrow.animation.add('confirm', [14, 18], 12, false);
-						case 3:
-							babyArrow.x += Note.swagWidth * 3;
-							babyArrow.animation.add('static', [3]);
-							babyArrow.animation.add('pressed', [7, 11], 12, false);
-							babyArrow.animation.add('confirm', [15, 19], 24, false);
-					}
-
-				default:
-					babyArrow.frames = Paths.getSparrowAtlas('NOTE_assets');
-					babyArrow.animation.addByPrefix('green', 'arrowUP');
-					babyArrow.animation.addByPrefix('blue', 'arrowDOWN');
-					babyArrow.animation.addByPrefix('purple', 'arrowLEFT');
-					babyArrow.animation.addByPrefix('red', 'arrowRIGHT');
-
-					babyArrow.antialiasing = true;
-					babyArrow.setGraphicSize(Std.int(babyArrow.width * 0.7));
-
-					switch (Math.abs(i))
-					{
-						case 0:
-							babyArrow.x += Note.swagWidth * 0;
-							babyArrow.animation.addByPrefix('static', 'arrowLEFT');
-							babyArrow.animation.addByPrefix('pressed', 'left press', 24, false);
-							babyArrow.animation.addByPrefix('confirm', 'left confirm', 24, false);
-						case 1:
-							babyArrow.x += Note.swagWidth * 1;
-							babyArrow.animation.addByPrefix('static', 'arrowDOWN');
-							babyArrow.animation.addByPrefix('pressed', 'down press', 24, false);
-							babyArrow.animation.addByPrefix('confirm', 'down confirm', 24, false);
-						case 2:
-							babyArrow.x += Note.swagWidth * 2;
-							babyArrow.animation.addByPrefix('static', 'arrowUP');
-							babyArrow.animation.addByPrefix('pressed', 'up press', 24, false);
-							babyArrow.animation.addByPrefix('confirm', 'up confirm', 24, false);
-						case 3:
-							babyArrow.x += Note.swagWidth * 3;
-							babyArrow.animation.addByPrefix('static', 'arrowRIGHT');
-							babyArrow.animation.addByPrefix('pressed', 'right press', 24, false);
-							babyArrow.animation.addByPrefix('confirm', 'right confirm', 24, false);
-					}
-			}
-
-			babyArrow.updateHitbox();
-			babyArrow.scrollFactor.set();
+			var babyArrow = new StrumNote(NoteLayout.strumX(keyCount, i, player), strumLine.y, i, keyCount, isPixelStage);
 
 			if (!isStoryMode)
 			{
 				babyArrow.y -= 10;
 				babyArrow.alpha = 0;
-				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: 1}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i)});
+				FlxTween.tween(babyArrow, {y: babyArrow.y + 10, alpha: 1}, 1, {ease: FlxEase.circOut, startDelay: 0.5 + (0.2 * i * 4 / Math.max(4, keyCount))});
 			}
-
-			babyArrow.ID = i;
 
 			if (player == 1)
 				playerStrums.add(babyArrow);
 			else
 				opponentStrums.add(babyArrow);
-
-			babyArrow.animation.play('static');
-			babyArrow.x += 50;
-			babyArrow.x += ((FlxG.width / 2) * player);
 
 			strumLineNotes.add(babyArrow);
 		}
@@ -1398,13 +1307,17 @@ class PlayState extends MusicBeatState
 				}
 
 				daNote.y = (strumLine.y - (Conductor.songPosition - daNote.strumTime) * (0.45 * FlxMath.roundDecimal(SONG.speed, 2)));
+				var laneStrum = (daNote.mustPress ? playerStrums : opponentStrums).members[daNote.noteData];
+				if (laneStrum != null)
+					daNote.x = laneStrum.x + daNote.offsetX;
+				var halfLane = NoteLayout.spacing(keyCount) / 2;
 
 				// i am so fucking sorry for this if condition
 				if (daNote.isSustainNote
-					&& daNote.y + daNote.offset.y <= strumLine.y + Note.swagWidth / 2
+					&& daNote.y + daNote.offset.y <= strumLine.y + halfLane
 					&& (!daNote.mustPress || (daNote.wasGoodHit || (daNote.prevNote.wasGoodHit && !daNote.canBeHit))))
 				{
-					var swagRect = new FlxRect(0, strumLine.y + Note.swagWidth / 2 - daNote.y, daNote.width * 2, daNote.height * 2);
+					var swagRect = new FlxRect(0, strumLine.y + halfLane - daNote.y, daNote.width * 2, daNote.height * 2);
 					swagRect.y /= daNote.scale.y;
 					swagRect.height -= swagRect.y;
 
@@ -1430,7 +1343,6 @@ class PlayState extends MusicBeatState
 					var sec = SONG.notes[curSectionIndex()];
 					if (daNote.noteType == "GF Sing" || (sec != null && sec.gfSection))
 						singer = gf;
-					var singDirs = ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
 					if (daNote.noteType == "Hurt Note")
 					{
 						// The opponent never hits hurt notes.
@@ -1439,7 +1351,7 @@ class PlayState extends MusicBeatState
 						singer.playAnim(singer == gf ? 'cheer' : 'hey', true);
 					else if (daNote.noteType != "No Animation")
 					{
-						var anim = singDirs[Std.int(Math.abs(daNote.noteData)) % 4];
+						var anim = NoteLayout.singAnim(keyCount, daNote.noteData);
 						if (singer.animation.getByName(anim + altAnim) != null)
 							anim += altAnim;
 						singer.playAnim(anim, true);
@@ -1447,8 +1359,16 @@ class PlayState extends MusicBeatState
 
 					singer.holdTimer = 0;
 
-					if (!daNote.isSustainNote && daNote.noteType != "Hurt Note" && options.Settings.opponentSplashes && dad.noteSplash != "none")
-						spawnSplash(opponentStrums, daNote.noteData, false, dad.noteSplash);
+					// The opponent's arrow lights up like the player's does (no splash). Purely visual.
+					if (daNote.noteType != "Hurt Note")
+					{
+						var glow = opponentStrums.members[daNote.noteData];
+						if (glow != null)
+						{
+							glow.playAnim('confirm', true);
+							glow.resetTimer = 0.15 + (daNote.isSustainNote ? 0.15 : 0);
+						}
+					}
 
 					if (SONG.needsVoices)
 						vocals.volume = 1;
@@ -1491,7 +1411,12 @@ class PlayState extends MusicBeatState
 		}
 
 		if (!inCutscene)
-			keyShit();
+		{
+			if (botPlay)
+				botHits();
+			else
+				keyShit();
+		}
 
 		#if debug
 		if (FlxG.keys.justPressed.ONE)
@@ -1592,13 +1517,13 @@ class PlayState extends MusicBeatState
 	var endingSong:Bool = false;
 
 	/** Show a note splash over a strum arrow. Purely visual. **/
-	function spawnSplash(strums:FlxTypedGroup<FlxSprite>, lane:Int, hurt:Bool, ?skin:String):Void
+	function spawnSplash(strums:FlxTypedGroup<StrumNote>, lane:Int, hurt:Bool, ?skin:String):Void
 	{
 		var strum = strums.members[lane];
 		if (strum == null)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, lane, hurt, skin);
+		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7);
 		grpNoteSplashes.add(splash);
 	}
 
@@ -1759,154 +1684,79 @@ class PlayState extends MusicBeatState
 		curSection += 1;
 	}
 
+	/** Test helper (CLAUDE_BOTPLAY=1): hits every player note exactly on time. **/
+	static var botPlay:Bool = #if sys Sys.getEnv("CLAUDE_BOTPLAY") == "1" #else false #end;
+
+	function botHits():Void
+	{
+		notes.forEachAlive(function(daNote:Note)
+		{
+			if (daNote.mustPress && !daNote.wasGoodHit && daNote.strumTime <= Conductor.songPosition && daNote.noteType != "Hurt Note")
+			{
+				var lane = daNote.noteData;
+				goodNoteHit(daNote);
+				boyfriend.holdTimer = 0;
+				var st = playerStrums.members[lane];
+				if (st != null)
+					st.resetTimer = 0.15;
+			}
+		});
+		if (boyfriend.holdTimer > Conductor.stepCrochet * 4 * 0.001 && boyfriend.animation.curAnim.name.startsWith('sing'))
+			boyfriend.playAnim('idle');
+	}
+
 	private function keyShit():Void
 	{
-		// HOLDING
-		var up = controls.UP;
-		var right = controls.RIGHT;
-		var down = controls.DOWN;
-		var left = controls.LEFT;
+		var k = keyCount;
+		var holdArray:Array<Bool> = [for (i in 0...k) options.NoteKeybinds.pressed(k, i)];
+		var pressArray:Array<Bool> = [for (i in 0...k) options.NoteKeybinds.justPressed(k, i)];
+		var releaseArray:Array<Bool> = [for (i in 0...k) options.NoteKeybinds.justReleased(k, i)];
+		var anyPress = pressArray.indexOf(true) >= 0;
+		var anyHold = holdArray.indexOf(true) >= 0;
 
-		var upP = controls.UP_P;
-		var rightP = controls.RIGHT_P;
-		var downP = controls.DOWN_P;
-		var leftP = controls.LEFT_P;
-
-		var upR = controls.UP_R;
-		var rightR = controls.RIGHT_R;
-		var downR = controls.DOWN_R;
-		var leftR = controls.LEFT_R;
-
-		var controlArray:Array<Bool> = [leftP, downP, upP, rightP];
-
-		// FlxG.watch.addQuick('asdfa', upP);
-		if ((upP || rightP || downP || leftP) && !boyfriend.stunned && generatedMusic)
+		// Tapping: each pressed lane hits its earliest hittable note.
+		// A press with nothing to hit in that lane is a miss (no ghost tapping, like the base game).
+		if (anyPress && !boyfriend.stunned && generatedMusic)
 		{
 			boyfriend.holdTimer = 0;
 
-			var possibleNotes:Array<Note> = [];
-
-			var ignoreList:Array<Int> = [];
-
-			notes.forEachAlive(function(daNote:Note)
-			{
-				if (daNote.canBeHit && daNote.mustPress && !daNote.tooLate)
-				{
-					// the sorting probably doesn't need to be in here? who cares lol
-					possibleNotes.push(daNote);
-					possibleNotes.sort((a, b) -> Std.int(a.strumTime - b.strumTime));
-
-					ignoreList.push(daNote.noteData);
-				}
-			});
-
-			if (possibleNotes.length > 0)
-			{
-				var daNote = possibleNotes[0];
-
-				if (perfectMode)
-					noteCheck(true, daNote);
-
-				// Jump notes
-				if (possibleNotes.length >= 2)
-				{
-					if (possibleNotes[0].strumTime == possibleNotes[1].strumTime)
-					{
-						for (coolNote in possibleNotes)
-						{
-							if (controlArray[coolNote.noteData])
-								goodNoteHit(coolNote);
-							else
-							{
-								var inIgnoreList:Bool = false;
-								for (shit in 0...ignoreList.length)
-								{
-									if (controlArray[ignoreList[shit]])
-										inIgnoreList = true;
-								}
-								if (!inIgnoreList)
-									badNoteCheck();
-							}
-						}
-					}
-					else if (possibleNotes[0].noteData == possibleNotes[1].noteData)
-					{
-						noteCheck(controlArray[daNote.noteData], daNote);
-					}
-					else
-					{
-						for (coolNote in possibleNotes)
-						{
-							noteCheck(controlArray[coolNote.noteData], coolNote);
-						}
-					}
-				}
-				else // regular notes?
-				{
-					noteCheck(controlArray[daNote.noteData], daNote);
-				}
-				/* 
-					if (controlArray[daNote.noteData])
-						goodNoteHit(daNote);
-				 */
-				// trace(daNote.noteData);
-				/* 
-					switch (daNote.noteData)
-					{
-						case 2: // NOTES YOU JUST PRESSED
-							if (upP || rightP || downP || leftP)
-								noteCheck(upP, daNote);
-						case 3:
-							if (upP || rightP || downP || leftP)
-								noteCheck(rightP, daNote);
-						case 1:
-							if (upP || rightP || downP || leftP)
-								noteCheck(downP, daNote);
-						case 0:
-							if (upP || rightP || downP || leftP)
-								noteCheck(leftP, daNote);
-					}
-				 */
-				if (daNote.wasGoodHit)
-				{
-					daNote.kill();
-					notes.remove(daNote, true);
-					daNote.destroy();
-				}
-			}
-			else
-			{
-				badNoteCheck();
-			}
-		}
-
-		if ((up || right || down || left) && !boyfriend.stunned && generatedMusic)
-		{
+			var firstInLane:Array<Note> = [for (i in 0...k) null];
+			var holdInLane:Array<Bool> = [for (i in 0...k) false];
 			notes.forEachAlive(function(daNote:Note)
 			{
 				if (daNote.canBeHit && daNote.mustPress && daNote.isSustainNote)
+					holdInLane[daNote.noteData] = true;
+				if (daNote.canBeHit && daNote.mustPress && !daNote.tooLate && !daNote.wasGoodHit && !daNote.isSustainNote)
 				{
-					switch (daNote.noteData)
-					{
-						// NOTES YOU ARE HOLDING
-						case 0:
-							if (left)
-								goodNoteHit(daNote);
-						case 1:
-							if (down)
-								goodNoteHit(daNote);
-						case 2:
-							if (up)
-								goodNoteHit(daNote);
-						case 3:
-							if (right)
-								goodNoteHit(daNote);
-					}
+					var cur = firstInLane[daNote.noteData];
+					if (cur == null || daNote.strumTime < cur.strumTime)
+						firstInLane[daNote.noteData] = daNote;
 				}
+			});
+
+			for (lane in 0...k)
+			{
+				if (!pressArray[lane])
+					continue;
+				var daNote = firstInLane[lane];
+				if (daNote != null)
+					goodNoteHit(daNote);
+				else if (!holdInLane[lane]) // pressing again during a hold is not a miss
+					noteMiss(lane);
+			}
+		}
+
+		// Holding: sustain pieces are hit while their lane's key is down.
+		if (anyHold && !boyfriend.stunned && generatedMusic)
+		{
+			notes.forEachAlive(function(daNote:Note)
+			{
+				if (daNote.canBeHit && daNote.mustPress && daNote.isSustainNote && holdArray[daNote.noteData])
+					goodNoteHit(daNote);
 			});
 		}
 
-		if (boyfriend.holdTimer > Conductor.stepCrochet * 4 * 0.001 && !up && !down && !right && !left)
+		if (boyfriend.holdTimer > Conductor.stepCrochet * 4 * 0.001 && !anyHold)
 		{
 			if (boyfriend.animation.curAnim.name.startsWith('sing') && !boyfriend.animation.curAnim.name.endsWith('miss'))
 			{
@@ -1914,40 +1764,12 @@ class PlayState extends MusicBeatState
 			}
 		}
 
-		playerStrums.forEach(function(spr:FlxSprite)
+		playerStrums.forEach(function(spr:StrumNote)
 		{
-			switch (spr.ID)
-			{
-				case 0:
-					if (leftP && spr.animation.curAnim.name != 'confirm')
-						spr.animation.play('pressed');
-					if (leftR)
-						spr.animation.play('static');
-				case 1:
-					if (downP && spr.animation.curAnim.name != 'confirm')
-						spr.animation.play('pressed');
-					if (downR)
-						spr.animation.play('static');
-				case 2:
-					if (upP && spr.animation.curAnim.name != 'confirm')
-						spr.animation.play('pressed');
-					if (upR)
-						spr.animation.play('static');
-				case 3:
-					if (rightP && spr.animation.curAnim.name != 'confirm')
-						spr.animation.play('pressed');
-					if (rightR)
-						spr.animation.play('static');
-			}
-
-			if (spr.animation.curAnim.name == 'confirm' && !isPixelStage)
-			{
-				spr.centerOffsets();
-				spr.offset.x -= 13;
-				spr.offset.y -= 13;
-			}
-			else
-				spr.centerOffsets();
+			if (pressArray[spr.lane] && spr.current() != 'confirm')
+				spr.playAnim('pressed');
+			if (releaseArray[spr.lane])
+				spr.playAnim('static');
 		});
 	}
 
@@ -1976,37 +1798,15 @@ class PlayState extends MusicBeatState
 				boyfriend.stunned = false;
 			});
 
-			switch (direction)
-			{
-				case 0:
-					boyfriend.playAnim('singLEFTmiss', true);
-				case 1:
-					boyfriend.playAnim('singDOWNmiss', true);
-				case 2:
-					boyfriend.playAnim('singUPmiss', true);
-				case 3:
-					boyfriend.playAnim('singRIGHTmiss', true);
-			}
+			boyfriend.playAnim(NoteLayout.singAnim(keyCount, direction) + 'miss', true);
 		}
 	}
 
 	function badNoteCheck()
 	{
-		// just double pasting this shit cuz fuk u
-		// REDO THIS SYSTEM!
-		var upP = controls.UP_P;
-		var rightP = controls.RIGHT_P;
-		var downP = controls.DOWN_P;
-		var leftP = controls.LEFT_P;
-
-		if (leftP)
-			noteMiss(0);
-		if (downP)
-			noteMiss(1);
-		if (upP)
-			noteMiss(2);
-		if (rightP)
-			noteMiss(3);
+		for (lane in 0...keyCount)
+			if (options.NoteKeybinds.justPressed(keyCount, lane))
+				noteMiss(lane);
 	}
 
 	function noteCheck(keyP:Bool, note:Note):Void
@@ -2030,8 +1830,7 @@ class PlayState extends MusicBeatState
 			FlxG.sound.play(Paths.sound('missnote' + FlxG.random.int(1, 3)), FlxG.random.float(0.1, 0.2));
 			if (!note.isSustainNote && options.Settings.playerSplashes)
 				spawnSplash(playerStrums, note.noteData, true);
-			var missDirs = ['singLEFTmiss', 'singDOWNmiss', 'singUPmiss', 'singRIGHTmiss'];
-			boyfriend.playAnim(missDirs[note.noteData % 4], true);
+			boyfriend.playAnim(NoteLayout.singAnim(keyCount, note.noteData) + 'miss', true);
 			if (editorTest && !note.isSustainNote)
 				chart.PlaytestResults.record(note.strumTime, 0, note.noteData, Math.NaN);
 			note.kill();
@@ -2057,27 +1856,13 @@ class PlayState extends MusicBeatState
 			if (note.noteType == "Hey!")
 				boyfriend.playAnim('hey', true);
 			else if (note.noteType == "GF Sing")
-				gf.playAnim(['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'][note.noteData % 4], true);
+				gf.playAnim(NoteLayout.singAnim(keyCount, note.noteData), true);
 			else if (note.noteType != "No Animation")
-				switch (note.noteData)
-				{
-					case 0:
-						boyfriend.playAnim('singLEFT', true);
-					case 1:
-						boyfriend.playAnim('singDOWN', true);
-					case 2:
-						boyfriend.playAnim('singUP', true);
-					case 3:
-						boyfriend.playAnim('singRIGHT', true);
-				}
+				boyfriend.playAnim(NoteLayout.singAnim(keyCount, note.noteData), true);
 
-			playerStrums.forEach(function(spr:FlxSprite)
-			{
-				if (Math.abs(note.noteData) == spr.ID)
-				{
-					spr.animation.play('confirm', true);
-				}
-			});
+			var hitStrum = playerStrums.members[note.noteData];
+			if (hitStrum != null)
+				hitStrum.playAnim('confirm', true);
 
 			note.wasGoodHit = true;
 			vocals.volume = 1;

@@ -37,7 +37,7 @@ class NoteSplash extends FlxSprite
 		Show a splash centred on a strum arrow.
 		colorIndex picks the colour (0 purple, 1 blue, 2 green, 3 red; larger lane counts wrap around).
 	**/
-	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String):Void
+	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String, size:Float = 1):Void
 	{
 		var want = hurt ? 'HURTnoteSplashes' : 'noteSplashes';
 		if (!hurt && customSkin != null && customSkin != "" && Paths.exists('images/' + customSkin + '.png'))
@@ -48,8 +48,20 @@ class NoteSplash extends FlxSprite
 		if (animation.curAnim != null)
 			animation.curAnim.frameRate = 24 + FlxG.random.int(-2, 2);
 		// Same placement as the official Week 7 / Psych splashes (made for this art)
+		scale.set(1, 1);
 		setPosition(strum.x - Note.swagWidth * 0.95, strum.y - Note.swagWidth);
 		offset.set(10, 10);
+		if (size != 1)
+		{
+			// Smaller arrows (more keys): shrink the splash around the arrow's centre.
+			// 107 x 110 is the size of a normal 4-key arrow, which the placement above was made for.
+			var cx = strum.x + strum.width / 2, cy = strum.y + strum.height / 2;
+			var sx = strum.x - Note.swagWidth * 0.95 - 10 + frameWidth / 2 - (strum.x + 107.1 / 2);
+			var sy = strum.y - Note.swagWidth - 10 + frameHeight / 2 - (strum.y + 109.9 / 2);
+			scale.set(size, size);
+			offset.set(0, 0);
+			setPosition(cx + sx * size - frameWidth / 2, cy + sy * size - frameHeight / 2);
+		}
 		alpha = 0.6;
 		scrollFactor.set();
 		cameras = strum.cameras;

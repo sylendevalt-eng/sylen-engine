@@ -20,6 +20,8 @@ typedef SwagSong =
 	@:optional var gfVersion:String;
 	@:optional var stage:String;
 	@:optional var offset:Float;
+	/** Lanes per side (1-9). Missing = 4. **/
+	@:optional var keys:Int;
 }
 
 class Song

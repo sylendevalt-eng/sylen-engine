@@ -92,23 +92,73 @@ class ChartEditorState extends MusicBeatState
 	static inline var GY:Int = 34;
 	static inline var GW:Int = 832;
 	static inline var GH:Int = 590;
-	static inline var LANE:Int = 44;
-	static inline var NOTE:Int = 40;
+	// Lane sizes and the x of the columns depend on the chart's key count (see relayout()).
+	var LANE:Int = 44;
+	var NOTE:Int = 40;
 	static inline var RULER_W:Int = 50;
 	static inline var STRIPE_X:Int = 50;
 	static inline var OPP_WAVE_X:Int = 56;
 	static inline var WAVE_W:Int = 40;
-	static inline var OPP_X:Int = 98;
-	static inline var INST_WAVE_X:Int = 280;
-	static inline var PLR_X:Int = 326;
-	static inline var PLR_WAVE_X:Int = 506;
-	static inline var EV_X:Int = 556;
-	static inline var EV_W:Int = 270;
+	var OPP_X:Int = 98;
+	var INST_WAVE_X:Int = 280;
+	var PLR_X:Int = 326;
+	var PLR_WAVE_X:Int = 506;
+	var EV_X:Int = 556;
+	var EV_W:Int = 270;
 	static inline var OV_X:Int = 1160;
 	static inline var OV_W:Int = 112;
 
-	static var LANE_COLORS:Array<FlxColor> = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F];
-	static var LANE_TAIL:Array<FlxColor> = [0xFF7A2F60, 0xFF009A9A, 0xFF0B9A03, 0xFF9A2327];
+	/** Note colours by colour letter (A-D are the normal four arrows). **/
+	static var LETTER_COLORS:Map<String, FlxColor> = [
+		"A" => 0xFFC24B99, "B" => 0xFF00FFFF, "C" => 0xFF12FA05, "D" => 0xFFF9393F, "E" => 0xFFCCCCCC,
+		"F" => 0xFFFFFF00, "G" => 0xFF8B4AFF, "H" => 0xFFC00000, "I" => 0xFF0033FF
+	];
+
+	/** Key count the grid is currently laid out for. **/
+	var gridKeys:Int = 4;
+
+	function laneColor(column:Int):FlxColor
+		return LETTER_COLORS.get(NoteLayout.letter(gridKeys, column));
+
+	function laneTail(column:Int):FlxColor
+	{
+		var c = laneColor(column);
+		return FlxColor.fromRGB(Std.int(c.red * 0.62), Std.int(c.green * 0.62), Std.int(c.blue * 0.62));
+	}
+
+	/**
+		Lay the grid out for a key count. 4 keys (and fewer) keep the normal 44 px lanes;
+		more keys share the space, so the event column gets a little narrower.
+	**/
+	function relayout(keys:Int):Void
+	{
+		gridKeys = keys;
+		EV_W = keys > 4 ? 200 : 270;
+		var room = GW - (98 + 6 + 46 + 4 + 50 + EV_W);
+		LANE = keys <= 4 ? 44 : Std.int(Math.min(44, room / (keys * 2)));
+		NOTE = LANE - 4;
+		OPP_X = 98;
+		INST_WAVE_X = OPP_X + keys * LANE + 6;
+		PLR_X = INST_WAVE_X + 46;
+		PLR_WAVE_X = PLR_X + keys * LANE + 4;
+		EV_X = PLR_WAVE_X + 50;
+		// Note sprites use the art of this key count: rebuild them.
+		noteFrames = NoteLayout.frames(keys);
+		for (n in notePool)
+		{
+			noteLayer.remove(n, true);
+			n.destroy();
+		}
+		notePool = [];
+		if (ghost != null)
+		{
+			remove(ghost, true);
+			ghost.destroy();
+		}
+		ghost = makeNoteSprite();
+		ghost.alpha = 0.45;
+		insert(members.indexOf(noteLayer) + 1, ghost);
+	}
 	static inline var PLAYER_COLOR:FlxColor = 0xFF31B0D1;
 	static inline var OPP_COLOR:FlxColor = 0xFFAF66CE;
 
@@ -169,6 +219,7 @@ class ChartEditorState extends MusicBeatState
 	var bpmStepper:UIStepper;
 	var speedStepper:UIStepper;
 	var offsetStepper:UIStepper;
+	var keysStepper:UIStepper;
 	var p1Field:UITextField;
 	var p2Field:UITextField;
 	var gfField:UITextField;
@@ -229,9 +280,10 @@ class ChartEditorState extends MusicBeatState
 	var lastSelectionKey:String = "";
 
 	// Live input
-	var liveHeld:Array<ChartNote> = [null, null, null, null, null, null, null, null];
-	var liveEdit:Array<ChartEdit> = [null, null, null, null, null, null, null, null];
-	var liveStart:Array<Float> = [0, 0, 0, 0, 0, 0, 0, 0];
+	// Live input: one slot per lane (up to 9)
+	var liveHeld:Array<ChartNote> = [for (i in 0...NoteLayout.MAX_KEYS) null];
+	var liveEdit:Array<ChartEdit> = [for (i in 0...NoteLayout.MAX_KEYS) null];
+	var liveStart:Array<Float> = [for (i in 0...NoteLayout.MAX_KEYS) 0];
 
 	// Sounds
 	var hitsound:FlxSound;
@@ -490,7 +542,7 @@ class ChartEditorState extends MusicBeatState
 		canvas.makeGraphic(GW, GH, UI.BG, true);
 		add(canvas);
 
-		noteFrames = FlxAtlasFrames.fromSparrow('assets/images/NOTE_assets.png', 'assets/images/NOTE_assets.xml');
+		noteFrames = NoteLayout.frames(4);
 		noteLayer = new FlxTypedGroup<FlxSprite>();
 		add(noteLayer);
 		ghost = makeNoteSprite();
@@ -583,10 +635,8 @@ class ChartEditorState extends MusicBeatState
 	{
 		var n = new FlxSprite();
 		n.frames = noteFrames;
-		n.animation.addByPrefix('0', 'purple0');
-		n.animation.addByPrefix('1', 'blue0');
-		n.animation.addByPrefix('2', 'green0');
-		n.animation.addByPrefix('3', 'red0');
+		for (i in 0...gridKeys)
+			n.animation.addByPrefix(Std.string(i), gridKeys == 4 ? ['purple0', 'blue0', 'green0', 'red0'][i] : NoteLayout.letter(gridKeys, i) + '0');
 		n.animation.play('0');
 		n.setGraphicSize(NOTE);
 		n.updateHitbox();
@@ -758,7 +808,12 @@ class ChartEditorState extends MusicBeatState
 		label(g, x, y, "Audio offset (ms)");
 		offsetStepper = new UIStepper(x + 110, y - 2, 172, 0, 1, -2000, 2000, 0, function(v) setMeta("Audio offset", function(m) m.offset = v), "Shifts all notes later (positive) or earlier (negative) in game, if the audio file has silence at the start.");
 		g.add(offsetStepper);
-		y += 34;
+		y += 30;
+		label(g, x, y, "Keys");
+		keysStepper = new UIStepper(x + 110, y - 2, 172, 4, 1, NoteLayout.MIN_KEYS, NoteLayout.MAX_KEYS, 0, function(v) changeKeyCount(Std.int(v)),
+			"Lanes per side, 1 to 9. 4 is normal FNF. Saved in a small <chart>.claude.json file next to the chart.");
+		g.add(keysStepper);
+		y += 30;
 		label(g, x, y, "Player");
 		p1Field = new UITextField(x + 110, y - 2, 172, "", function(v) setMeta("Player character", function(m) m.player1 = v), "Character name for the player (BF) side");
 		g.add(p1Field);
@@ -779,7 +834,7 @@ class ChartEditorState extends MusicBeatState
 		g.add(voicesCheck);
 		y += 28;
 		audioInfo = label(g, x, y, "", true, 284);
-		y += 66;
+		y += 48;
 		g.add(new UIButton(x, y, 136, 24, "Choose audio…", chooseAudio, "Pick the instrumental (Inst) file. Vocals next to it are found automatically."));
 		g.add(new UIButton(x + 146, y, 136, 24, "Reload audio", function()
 		{
@@ -1059,6 +1114,13 @@ class ChartEditorState extends MusicBeatState
 			handleAutosave(elapsed);
 		}
 
+		// Undo/redo or switching difficulty can change the key count: follow it.
+		if (chart.meta.keys != gridKeys)
+		{
+			finishLiveInput();
+			relayout(chart.meta.keys);
+			refreshPanels();
+		}
 		draw_timeline();
 		refreshChromeTexts();
 	}
@@ -1218,13 +1280,13 @@ class ChartEditorState extends MusicBeatState
 	function curSection():Int
 		return chart.sectionAtTime(songTime + 0.5);
 
-	/** Lane under a canvas x: 0-3 opponent, 4-7 player, -1 events, -2 none. **/
+	/** Lane under a canvas x: 0..K-1 opponent, K..2K-1 player, -1 events, -2 none. **/
 	function laneAt(cx:Float):Int
 	{
-		if (cx >= OPP_X && cx < OPP_X + LANE * 4)
+		if (cx >= OPP_X && cx < OPP_X + LANE * gridKeys)
 			return Std.int((cx - OPP_X) / LANE);
-		if (cx >= PLR_X && cx < PLR_X + LANE * 4)
-			return 4 + Std.int((cx - PLR_X) / LANE);
+		if (cx >= PLR_X && cx < PLR_X + LANE * gridKeys)
+			return gridKeys + Std.int((cx - PLR_X) / LANE);
 		if (cx >= EV_X && cx < EV_X + EV_W)
 			return -1;
 		return -2;
@@ -1234,10 +1296,10 @@ class ChartEditorState extends MusicBeatState
 		return (strum == Chart.PLAYER ? PLR_X : OPP_X) + column * LANE;
 
 	inline function laneStrum(lane:Int):Int
-		return lane >= 4 ? Chart.PLAYER : Chart.OPPONENT;
+		return lane >= gridKeys ? Chart.PLAYER : Chart.OPPONENT;
 
 	inline function laneColumn(lane:Int):Int
-		return lane % 4;
+		return lane % gridKeys;
 
 	/** Note y on the canvas (top of the note in downscroll, bottom in upscroll). **/
 	function noteTop(n:ChartNote):Float
@@ -1601,6 +1663,28 @@ class ChartEditorState extends MusicBeatState
 		inline function jp(id:String)
 			return EditorSettings.justPressed(id);
 
+		// Live recording: while the song plays, the gameplay keys place notes and the
+		// editor's own shortcuts pause (many of them use the same letters).
+		if (jp("live_record"))
+			toggleLiveRecord();
+		if (jp("live_side"))
+			toggleLiveSide();
+		if (EditorSettings.liveInputEnabled && playing)
+		{
+			handleLiveInput();
+			var playIsLane = false;
+			for (c in EditorSettings.binds.get("play"))
+				if (!c.ctrl && !c.shift && !c.alt && options.NoteKeybinds.isLaneKey(gridKeys, c.key))
+					playIsLane = true;
+			if (FlxG.keys.justPressed.ESCAPE || (!playIsLane && jp("play")))
+			{
+				togglePlay();
+				finishLiveInput();
+			}
+			return;
+		}
+		finishLiveInput();
+
 		if (jp("play"))
 			togglePlay();
 		if (jp("test_here"))
@@ -1704,10 +1788,6 @@ class ChartEditorState extends MusicBeatState
 		if (jp("quantize"))
 			quantize();
 
-		// Live input
-		if (EditorSettings.liveInputEnabled)
-			handleLiveInput();
-
 		// File
 		if (jp("save"))
 			save();
@@ -1725,30 +1805,44 @@ class ChartEditorState extends MusicBeatState
 			exitEditor();
 	}
 
+	function toggleLiveRecord():Void
+	{
+		finishLiveInput();
+		EditorSettings.liveInputEnabled = !EditorSettings.liveInputEnabled;
+		EditorSettings.flush();
+		toast.show(EditorSettings.liveInputEnabled ? "Live recording on: press play, then use your game keys ("
+			+ liveKeysLabel() + "). Esc stops." : "Live recording off", null, 2.5);
+	}
+
+	function toggleLiveSide():Void
+	{
+		finishLiveInput();
+		EditorSettings.livePlayerSide = !EditorSettings.livePlayerSide;
+		EditorSettings.flush();
+		toast.show("Live input records to the " + (EditorSettings.livePlayerSide ? "player" : "opponent") + " side", null, 1.5);
+	}
+
+	function liveKeysLabel():String
+		return [for (i in 0...gridKeys) options.NoteKeybinds.prettyKey(options.NoteKeybinds.get(gridKeys, i, 0))].join(" ");
+
+	/** Record notes with the same keys as gameplay (Options > Controls). **/
 	function handleLiveInput():Void
 	{
-		for (i in 0...8)
+		var k = gridKeys;
+		var strum = EditorSettings.livePlayerSide ? Chart.PLAYER : Chart.OPPONENT;
+		for (i in 0...k)
 		{
-			var id = "live_" + (i + 1);
-			if (EditorSettings.justPressed(id))
+			if (options.NoteKeybinds.justPressed(k, i) && liveHeld[i] == null)
 			{
 				var t = snapTime(songTime, 0);
-				var strum = i >= 4 ? Chart.PLAYER : Chart.OPPONENT;
-				var col = i % 4;
-				// Pressing on an existing note removes it (handy for fixing while paused)
 				var existing:ChartNote = null;
 				for (n in chart.notes)
-					if (n.strum == strum && n.column == col && Math.abs(n.time - t) < 2)
+					if (n.strum == strum && n.column == i && Math.abs(n.time - t) < 2)
 						existing = n;
-				var e = history.begin(existing != null ? "Live input: remove" : "Live input");
 				if (existing != null)
-				{
-					e.removeNote(existing);
-					history.commit(e);
-					refreshAll();
-					continue;
-				}
-				var n = new ChartNote(t, strum, col, 0, s.placeType);
+					continue; // already a note there (second pass over the same part)
+				var e = history.begin("Live input");
+				var n = new ChartNote(t, strum, i, 0, s.placeType);
 				e.addNote(n);
 				liveHeld[i] = n;
 				liveEdit[i] = e;
@@ -1758,14 +1852,13 @@ class ChartEditorState extends MusicBeatState
 			if (liveHeld[i] != null)
 			{
 				var n = liveHeld[i];
-				var held = EditorSettings.pressed(id) || FlxG.keys.checkStatus(EditorSettings.binds.get(id)[0].key, PRESSED);
-				if (held && playing)
+				if (options.NoteKeybinds.pressed(k, i))
 				{
 					var endT = snapTime(songTime, 0);
 					var len = endT - n.time;
 					n.length = len >= snapStepMs(n.time) * 2 ? len : 0;
 				}
-				if (!held)
+				else
 				{
 					history.commit(liveEdit[i]);
 					liveHeld[i] = null;
@@ -1778,13 +1871,17 @@ class ChartEditorState extends MusicBeatState
 
 	function finishLiveInput():Void
 	{
-		for (i in 0...8)
+		var any = false;
+		for (i in 0...liveHeld.length)
 			if (liveHeld[i] != null)
 			{
 				history.commit(liveEdit[i]);
 				liveHeld[i] = null;
 				liveEdit[i] = null;
+				any = true;
 			}
+		if (any)
+			refreshAll();
 	}
 
 	function zoom(d:Int):Void
@@ -2002,7 +2099,7 @@ class ChartEditorState extends MusicBeatState
 		for (n in sel)
 		{
 			e.modifyNote(n);
-			n.column = 3 - n.column;
+			n.column = NoteLayout.mirrorLane(gridKeys, n.column);
 		}
 		history.commit(e);
 		refreshAll();
@@ -2108,6 +2205,34 @@ class ChartEditorState extends MusicBeatState
 		}
 		history.commit(e);
 		refreshAll();
+	}
+
+	/** Change the number of lanes. Notes in lanes that would disappear are removed (after asking). **/
+	function changeKeyCount(k:Int):Void
+	{
+		k = NoteLayout.clampKeys(k);
+		if (k == chart.meta.keys)
+			return;
+		var lost = [for (n in chart.notes) if (n.column >= k) n];
+		function apply()
+		{
+			finishLiveInput();
+			var e = history.begin('$k keys');
+			for (n in lost)
+				e.removeNote(n);
+			e.modifyMeta();
+			chart.meta.keys = k;
+			history.commit(e);
+			relayout(k);
+			refreshAll();
+			toast.show('$k keys' + (lost.length > 0 ? ' (${lost.length} notes removed)' : ''), null, 1.5);
+		}
+		if (lost.length > 0)
+			UIDialog.confirm("Change to " + k + " keys?",
+				lost.length + " notes are in lanes that " + k + "-key charts don't have. They will be removed (Undo brings them back).", "Change", apply,
+				"Cancel").onClose = function() refreshPanels();
+		else
+			apply();
 	}
 
 	function setMeta(label:String, f:ChartMeta->Void):Void
@@ -2377,13 +2502,16 @@ class ChartEditorState extends MusicBeatState
 				// Keep a copy of the original file the first time we overwrite it
 				if (sys.FileSystem.exists(path) && !s.backedUp.exists(path))
 				{
-					writeBackup(d, sys.io.File.getContent(path), "original");
+					var ex = ChartIO.readExtras(path);
+					var origKeys = ex != null && Reflect.field(ex, "keys") != null ? Std.int(Reflect.field(ex, "keys")) : 4;
+					writeBackup(d, sys.io.File.getContent(path), "original", origKeys);
 					s.backedUp.set(path, true);
 				}
 				// Each event goes back to the file it came from: the chart itself, or the shared events.json
 				var toSave = c.clone();
 				toSave.events = [for (e in toSave.events) if (e.local) e];
 				sys.io.File.saveContent(path, ChartIO.toPsychJson(toSave));
+				ChartIO.writeExtras(path, toSave);
 				c.sourcePath = path;
 				s.savedVersions.set(d, s.histories.get(d).version);
 				saved++;
@@ -2449,7 +2577,7 @@ class ChartEditorState extends MusicBeatState
 		#end
 	}
 
-	function writeBackup(diff:String, content:String, tag:String):Void
+	function writeBackup(diff:String, content:String, tag:String, keys:Int = 4):Void
 	{
 		#if sys
 		try
@@ -2458,12 +2586,24 @@ class ChartEditorState extends MusicBeatState
 			if (!sys.FileSystem.exists(dirPath))
 				sys.FileSystem.createDirectory(dirPath);
 			var stamp = DateTools.format(Date.now(), "%Y%m%d-%H%M%S");
-			sys.io.File.saveContent(dirPath + "/" + diff + "_" + stamp + "_" + tag + ".json", content);
+			var file = dirPath + "/" + diff + "_" + stamp + "_" + tag + ".json";
+			sys.io.File.saveContent(file, content);
+			// The key count lives next to the backup, like next to the real chart
+			if (keys != 4)
+				sys.io.File.saveContent(ChartIO.extrasPath(file), haxe.Json.stringify({keys: keys}, "\t"));
 			// Keep only the newest N backups (originals are always kept)
-			var files = [for (f in sys.FileSystem.readDirectory(dirPath)) if (f.startsWith(diff + "_") && f.indexOf("_original") < 0) f];
+			var files = [
+				for (f in sys.FileSystem.readDirectory(dirPath))
+					if (f.startsWith(diff + "_") && f.indexOf("_original") < 0 && !f.endsWith(".claude.json")) f
+			];
 			files.sort(function(a, b) return a < b ? -1 : 1);
 			while (files.length > EditorSettings.backupsToKeep)
-				sys.FileSystem.deleteFile(dirPath + "/" + files.shift());
+			{
+				var old = dirPath + "/" + files.shift();
+				sys.FileSystem.deleteFile(old);
+				if (sys.FileSystem.exists(ChartIO.extrasPath(old)))
+					sys.FileSystem.deleteFile(ChartIO.extrasPath(old));
+			}
 		}
 		catch (e:Dynamic)
 		{
@@ -2484,7 +2624,7 @@ class ChartEditorState extends MusicBeatState
 		for (d in s.diffs)
 			if (s.isDirty(d))
 			{
-				writeBackup(d, ChartIO.toPsychJson(s.charts.get(d).clone()), "autosave");
+				writeBackup(d, ChartIO.toPsychJson(s.charts.get(d).clone()), "autosave", s.charts.get(d).meta.keys);
 				any = true;
 			}
 		if (any)
@@ -2777,14 +2917,14 @@ class ChartEditorState extends MusicBeatState
 			UIDialog.message("No backups", "There are no backups for this song yet.");
 			return;
 		}
-		var files = [for (f in sys.FileSystem.readDirectory(dirPath)) if (f.endsWith(".json")) f];
+		var files = [for (f in sys.FileSystem.readDirectory(dirPath)) if (f.endsWith(".json") && !f.endsWith(".claude.json")) f];
 		files.sort(function(a, b) return a > b ? -1 : 1);
 		new UIListPopup(GX + 200, GY + 40, 420, files, "", function(f)
 		{
 			var raw = sys.io.File.getContent(dirPath + "/" + f);
 			try
 			{
-				var c = ChartIO.parse(raw, null);
+				var c = ChartIO.parse(raw, dirPath + "/" + f);
 				var e = history.begin("Restore backup");
 				e.modifySections();
 				e.modifyMeta();
@@ -3023,13 +3163,16 @@ class ChartEditorState extends MusicBeatState
 			{label: "Full playtest from the start", shortcut: EditorSettings.label("test_full"), action: function() playtest(false)},
 			{label: "", separator: true},
 			{
-				label: "Live input with keys 1–8",
-				action: function()
-				{
-					EditorSettings.liveInputEnabled = !EditorSettings.liveInputEnabled;
-					EditorSettings.flush();
-				},
+				label: "Record live input (game keys, while playing)",
+				shortcut: EditorSettings.label("live_record"),
+				action: toggleLiveRecord,
 				checked: function() return EditorSettings.liveInputEnabled
+			},
+			{
+				label: "Live input goes to the player side",
+				shortcut: EditorSettings.label("live_side"),
+				action: toggleLiveSide,
+				checked: function() return EditorSettings.livePlayerSide
 			}
 		];
 	}
@@ -3046,6 +3189,18 @@ class ChartEditorState extends MusicBeatState
 					s.time = songTime;
 					editors.character.CharacterEditorState.returnTo = "chart";
 					FlxG.switchState(new editors.character.CharacterEditorState(chart.meta.player2));
+				}
+			},
+			{
+				label: "Game keys (note keybinds)…",
+				action: function()
+				{
+					// Same screen as Options > Controls; the chart stays open meanwhile
+					finishLiveInput();
+					stopPlayback();
+					s.time = songTime;
+					options.ControlsState.returnTo = "chart";
+					FlxG.switchState(new options.ControlsState(gridKeys));
 				}
 			}
 		];
@@ -3082,6 +3237,7 @@ class ChartEditorState extends MusicBeatState
 		bpmStepper.setValue(m.bpm);
 		speedStepper.setValue(m.speed);
 		offsetStepper.setValue(m.offset);
+		keysStepper.setValue(m.keys);
 		p1Field.text = m.player1;
 		p2Field.text = m.player2;
 		gfField.text = m.gfVersion;
@@ -3317,9 +3473,9 @@ class ChartEditorState extends MusicBeatState
 
 		// Background areas
 		fill(px, 0, 0, GW, GH, UI.BG);
-		fill(px, OPP_X, 0, LANE * 4, GH, 0xFF1F2128);
-		fill(px, PLR_X, 0, LANE * 4, GH, 0xFF1F2128);
-		for (i in 0...4)
+		fill(px, OPP_X, 0, LANE * gridKeys, GH, 0xFF1F2128);
+		fill(px, PLR_X, 0, LANE * gridKeys, GH, 0xFF1F2128);
+		for (i in 0...gridKeys)
 		{
 			if (i % 2 == 1)
 			{
@@ -3349,9 +3505,9 @@ class ChartEditorState extends MusicBeatState
 			var sec = si < chart.sections.length ? chart.sections[si] : null;
 			if (si % 2 == 1)
 			{
-				fill(px, OPP_X, top, LANE * 4, h, 0x10FFFFFF & 0xFF26292F);
-				fill(px, PLR_X, top, LANE * 4, h, 0xFF26292F);
-				fill(px, OPP_X, top, LANE * 4, h, 0xFF26292F);
+				fill(px, OPP_X, top, LANE * gridKeys, h, 0x10FFFFFF & 0xFF26292F);
+				fill(px, PLR_X, top, LANE * gridKeys, h, 0xFF26292F);
+				fill(px, OPP_X, top, LANE * gridKeys, h, 0xFF26292F);
 			}
 			var mustHit = sec != null ? sec.mustHit : false;
 			fill(px, STRIPE_X, top, 4, h, sec == null ? UI.BORDER : (mustHit ? PLAYER_COLOR : OPP_COLOR));
@@ -3393,8 +3549,8 @@ class ChartEditorState extends MusicBeatState
 			var h = isSec ? 2 : 1;
 			if (isSec || isBeat || k % lineStep == 0)
 			{
-				fill(px, OPP_X, y, LANE * 4, h, c);
-				fill(px, PLR_X, y, LANE * 4, h, c);
+				fill(px, OPP_X, y, LANE * gridKeys, h, c);
+				fill(px, PLR_X, y, LANE * gridKeys, h, c);
 				fill(px, EV_X, y, EV_W, h, isSec ? c : 0xFF2A2D34);
 				if (isBeat)
 					fill(px, RULER_W - 8, y, 8, 1, 0xFF5A6070);
@@ -3407,7 +3563,7 @@ class ChartEditorState extends MusicBeatState
 		{
 			var ye = yOfTime(audio.length);
 			if (ye >= 0 && ye < GH)
-				fill(px, OPP_X, ye, PLR_X + LANE * 4 - OPP_X, 3, UI.DANGER);
+				fill(px, OPP_X, ye, PLR_X + LANE * gridKeys - OPP_X, 3, UI.DANGER);
 		}
 
 		// Loop region
@@ -3449,7 +3605,7 @@ class ChartEditorState extends MusicBeatState
 				var ya = yOfTime(n.time) + (d > 0 ? NOTE / 2 : -NOTE / 2);
 				var yb = yOfTime(n.time + n.length);
 				var top = Math.min(ya, yb), h = Math.abs(yb - ya);
-				var tailC = n.type == "Hurt Note" ? 0xFF551018 : LANE_TAIL[n.column];
+				var tailC = n.type == "Hurt Note" ? 0xFF551018 : laneTail(n.column);
 				fill(px, x + LANE / 2 - 6, top, 12, h, n.selected ? UI.ACCENT : tailC);
 				fill(px, x + LANE / 2 - 4, top, 8, h, tailC);
 			}

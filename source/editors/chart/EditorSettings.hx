@@ -185,14 +185,8 @@ class EditorSettings
 		{id: "swap_sides", name: "Swap selection player ↔ opponent", keys: "CTRL+F", group: "Editing"},
 		{id: "duet", name: "Duet: copy selection to other side", keys: "CTRL+SHIFT+D", group: "Editing"},
 		{id: "quantize", name: "Snap selection to grid", keys: "CTRL+Q", group: "Editing"},
-		{id: "live_1", name: "Live input: opponent left", keys: "ONE", group: "Live input"},
-		{id: "live_2", name: "Live input: opponent down", keys: "TWO", group: "Live input"},
-		{id: "live_3", name: "Live input: opponent up", keys: "THREE", group: "Live input"},
-		{id: "live_4", name: "Live input: opponent right", keys: "FOUR", group: "Live input"},
-		{id: "live_5", name: "Live input: player left", keys: "FIVE", group: "Live input"},
-		{id: "live_6", name: "Live input: player down", keys: "SIX", group: "Live input"},
-		{id: "live_7", name: "Live input: player up", keys: "SEVEN", group: "Live input"},
-		{id: "live_8", name: "Live input: player right", keys: "EIGHT", group: "Live input"},
+		{id: "live_record", name: "Live input: record on/off", keys: "CTRL+R", group: "Live input"},
+		{id: "live_side", name: "Live input: switch side (player / opponent)", keys: "CTRL+SHIFT+R", group: "Live input"},
 		// File
 		{id: "save", name: "Save", keys: "CTRL+S", group: "File"},
 		{id: "save_as", name: "Save as…", keys: "CTRL+SHIFT+S", group: "File"},
@@ -224,7 +218,11 @@ class EditorSettings
 	public static var lowEnd:Bool = false;
 	public static var pxPerBeat:Float = 160;
 	public static var snapIndex:Int = 3; // 1/16 by default
-	public static var liveInputEnabled:Bool = true;
+	/** Record notes with the gameplay keys while the song plays (editor shortcuts pause meanwhile). **/
+	public static var liveInputEnabled:Bool = false;
+
+	/** Side live input records to: true = player, false = opponent. **/
+	public static var livePlayerSide:Bool = true;
 	public static var showNoteTypeLabels:Bool = true;
 	public static var recentFiles:Array<String> = [];
 
@@ -259,7 +257,8 @@ class EditorSettings
 		lowEnd = get("lowEnd", lowEnd);
 		pxPerBeat = get("pxPerBeat", pxPerBeat);
 		snapIndex = get("snapIndex", snapIndex);
-		liveInputEnabled = get("liveInputEnabled", liveInputEnabled);
+		liveInputEnabled = get("liveRecord", liveInputEnabled);
+		livePlayerSide = get("livePlayerSide", livePlayerSide);
 		showNoteTypeLabels = get("showNoteTypeLabels", showNoteTypeLabels);
 		recentFiles = get("recentFiles", []);
 		var savedBinds:Dynamic = get("binds", null);
@@ -294,7 +293,8 @@ class EditorSettings
 		d.lowEnd = lowEnd;
 		d.pxPerBeat = pxPerBeat;
 		d.snapIndex = snapIndex;
-		d.liveInputEnabled = liveInputEnabled;
+		d.liveRecord = liveInputEnabled;
+		d.livePlayerSide = livePlayerSide;
 		d.showNoteTypeLabels = showNoteTypeLabels;
 		d.recentFiles = recentFiles;
 		var b:Dynamic = {};

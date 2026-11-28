@@ -8,5 +8,10 @@ echo "2. chart editor: edit, menus, undo, playtest"; SONG=bopeebo run smoke_char
 echo "3. chart editor keybinds: change, cancel, done"; SONG=bopeebo run smoke_keys "click 344 13" "click 400 62" "click 470 151" "key p" "click 803 615" "click 344 13" "click 400 62" "click 610 615" "click 899 615" "sleep 0.5"
 echo "4. character editor: tabs, offsets, undo, frames"; CHAR=dad run smoke_char "click 124 419" "drag 700 300 720 310" "key ctrl+z" "click 63 52" "click 256 52" "click 159 52" "click 520 588" "click 762 665" "key ctrl+z" "key W" "key S" "key G" "sleep 0.5" "shot char"
 echo "5. songs from every week";  for s in tutorial bopeebo spookeez pico satin-panties cocoa senpai thorns; do SONG=$s run smoke_song_$s "key Return" "sleep 6" "shot $s"; done
+echo "6. key counts 1-9 (normal + pixel stage, bot plays) and Options > Controls"
+BINDIR=${BIN:-$T/../../export/release/linux/bin}; python3 "$T/make_key_charts.py" "$BINDIR"
+for k in 1 3 5 6 7 8 9; do PLAY=bopeebo:bopeebo-${k}k BOT=1 run smoke_${k}k "sleep 8" "shot ${k}k"; done
+PLAY=senpai:senpai-9k BOT=1 run smoke_pixel9k "sleep 10" "shot pixel9k"
+SONG=bopeebo run smoke_controls "click 349 13" "click 430 62" "sleep 1" "key Right" "key Right" "key Down" "key Return" "key q" "key Escape" "sleep 1" "shot controls"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

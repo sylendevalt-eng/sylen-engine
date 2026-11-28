@@ -72,6 +72,20 @@ class ChartIO
 		chart.sourceFormat = isV1 ? "psych_v1" : "legacy";
 
 		readMeta(chart, song);
+		// The Claude Engine extra file (<chart>.claude.json) wins over anything in the chart itself.
+		var extras = readExtras(sourcePath);
+		if (extras != null)
+		{
+			var k = toFloat(Reflect.field(extras, "keys"));
+			if (!Math.isNaN(k))
+				chart.meta.keys = Std.int(k);
+		}
+		if (chart.meta.keys < NoteLayout.MIN_KEYS || chart.meta.keys > NoteLayout.MAX_KEYS)
+		{
+			lastWarnings.push('The chart asks for ${chart.meta.keys} keys; Claude Engine supports 1 to 9. Using ${NoteLayout.clampKeys(chart.meta.keys)}.');
+			chart.meta.keys = NoteLayout.clampKeys(chart.meta.keys);
+		}
+		var K = chart.meta.keys;
 
 		var sections:Array<Dynamic> = Reflect.field(song, "notes");
 		var secIndex = 0;
@@ -135,15 +149,15 @@ class ChartIO
 						continue;
 					}
 					var laneInt = Std.int(lane);
-					var column = laneInt % 4;
-					var firstHalf = laneInt % 8 < 4;
+					var column = laneInt % K;
+					var firstHalf = laneInt % (K * 2) < K;
 					var isPlayer:Bool;
 					if (isV1)
 						isPlayer = firstHalf;
 					else
 						isPlayer = firstHalf ? sec.mustHit : !sec.mustHit;
-					if (laneInt > 7)
-						lastWarnings.push('Section ${secIndex + 1}: a note uses lane $laneInt (only 0-7 are supported); placed in lane ${laneInt % 8}.');
+					if (laneInt > K * 2 - 1)
+						lastWarnings.push('Section ${secIndex + 1}: a note uses lane $laneInt (only 0-${K * 2 - 1} exist with $K keys); placed in lane ${laneInt % (K * 2)}.');
 					var length:Float = toFloat(arr[2]);
 					if (Math.isNaN(length) || length < 0)
 						length = 0;
@@ -242,7 +256,7 @@ class ChartIO
 		var m = chart.meta;
 		var known = [
 			"song", "notes", "events", "bpm", "needsVoices", "speed", "offset", "player1", "player2", "player3", "gfVersion", "stage", "format",
-			"validScore", "sections", "sectionLengths", "keys"
+			"validScore", "sections", "sectionLengths", "keys", "mania"
 		];
 		m.song = strOr(Reflect.field(song, "song"), "Untitled");
 		var bpm = toFloat(Reflect.field(song, "bpm"));
@@ -265,7 +279,13 @@ class ChartIO
 		m.gfVersion = strOr(gf, "gf");
 		m.stage = strOr(Reflect.field(song, "stage"), "");
 		var keys = toFloat(Reflect.field(song, "keys"));
-		m.keys = Math.isNaN(keys) ? 4 : Std.int(keys);
+		var mania = toFloat(Reflect.field(song, "mania")); // Shaggy mod charts
+		if (!Math.isNaN(keys))
+			m.keys = Std.int(keys);
+		else if (!Math.isNaN(mania))
+			m.keys = NoteLayout.keysFromMania(Std.int(mania));
+		else
+			m.keys = 4;
 		for (f in Reflect.fields(song))
 			if (known.indexOf(f) < 0)
 				m.extraFields.set(f, Reflect.field(song, f));
@@ -290,7 +310,7 @@ class ChartIO
 			var i = chart.sectionAtTime(n.time);
 			if (i >= secNotes.length)
 				i = secNotes.length - 1;
-			var lane = n.column + (n.strum == Chart.PLAYER ? 0 : 4);
+			var lane = n.column + (n.strum == Chart.PLAYER ? 0 : chart.meta.keys);
 			var parts = [num(n.time), Std.string(lane), num(n.length)];
 			if (n.type != null && n.type.length > 0)
 				parts.push(Json.stringify(n.type));
@@ -311,6 +331,9 @@ class ChartIO
 		b.add('\t"stage": ${Json.stringify(m.stage)},\n');
 		for (k in m.extraFields.keys())
 			b.add('\t${Json.stringify(k)}: ${Json.stringify(m.extraFields.get(k))},\n');
+		// Shaggy's mod reads "mania" for 6, 7 and 9 keys. The real key count is in the .claude.json file.
+		if (NoteLayout.maniaFromKeys(m.keys) > 0)
+			b.add('\t"mania": ${NoteLayout.maniaFromKeys(m.keys)},\n');
 
 		b.add('\t"events": ' + eventsArrayJson(chart.events) + ",\n");
 
@@ -332,6 +355,66 @@ class ChartIO
 		b.add('\t"format": "psych_v1"\n');
 		b.add("}\n");
 		return b.toString();
+	}
+
+	/** `songs/x/x-hard.json` -> `songs/x/x-hard.claude.json` **/
+	public static function extrasPath(chartPath:String):String
+	{
+		if (chartPath == null)
+			return null;
+		var base = chartPath.toLowerCase().endsWith(".json") ? chartPath.substr(0, chartPath.length - 5) : chartPath;
+		return base + ".claude.json";
+	}
+
+	/** Claude Engine's extra settings for a chart (key count…), or null if there is no extra file. **/
+	public static function readExtras(chartPath:String):Dynamic
+	{
+		var p = extrasPath(chartPath);
+		if (p == null)
+			return null;
+		var raw:String = null;
+		#if sys
+		if (sys.FileSystem.exists(p))
+			raw = sys.io.File.getContent(p);
+		#end
+		if (raw == null && lime.utils.Assets.exists(p))
+			raw = lime.utils.Assets.getText(p);
+		if (raw == null)
+			return null;
+		try
+		{
+			return Json.parse(cleanJson(raw));
+		}
+		catch (e:Dynamic)
+		{
+			lastWarnings.push('Could not read ${p}: $e');
+			return null;
+		}
+	}
+
+	/**
+		Write (or update) the extra file next to a saved chart. Only written when it carries
+		something: a 4-key chart with no extra file gets none, so normal charts stay a single file.
+	**/
+	public static function writeExtras(chartPath:String, chart:Chart):Void
+	{
+		#if sys
+		var p = extrasPath(chartPath);
+		var data:Dynamic = {};
+		if (sys.FileSystem.exists(p))
+		{
+			try
+			{
+				data = Json.parse(cleanJson(sys.io.File.getContent(p)));
+			}
+			catch (e:Dynamic)
+				data = {};
+		}
+		else if (chart.meta.keys == 4)
+			return;
+		Reflect.setField(data, "keys", chart.meta.keys);
+		sys.io.File.saveContent(p, Json.stringify(data, "\t"));
+		#end
 	}
 
 	/** Events only, as a Psych `events.json`. **/
@@ -402,7 +485,7 @@ class ChartIO
 				i = secs.length - 1;
 			var sec = secs[i];
 			var isPlayer = n.strum == Chart.PLAYER;
-			var lane = n.column + ((isPlayer == sec.mustHitSection) ? 0 : 4);
+			var lane = n.column + ((isPlayer == sec.mustHitSection) ? 0 : chart.meta.keys);
 			sec.sectionNotes.push([n.time, lane, n.length, n.type]);
 		}
 		return {
@@ -416,6 +499,7 @@ class ChartIO
 			gfVersion: chart.meta.gfVersion,
 			stage: chart.meta.stage,
 			offset: chart.meta.offset,
+			keys: chart.meta.keys,
 			validScore: true
 		};
 	}
