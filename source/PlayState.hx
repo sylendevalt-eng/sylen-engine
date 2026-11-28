@@ -92,6 +92,10 @@ class PlayState extends MusicBeatState
 	private var startingSong:Bool = false;
 
 	// ---- Claude Engine: chart editor playtests, events, note types ----
+	/** Set by the character editor before a test song: the character to go back to. **/
+	public static var charEditorReturn:String = null;
+	var charTest:String = null;
+
 	/** True while playing a test started from the chart editor. **/
 	var editorTest:Bool = false;
 	var testStart:Float = 0;
@@ -142,6 +146,8 @@ class PlayState extends MusicBeatState
 	{
 		var t = editors.chart.ChartEditorState.test;
 		editorTest = t != null;
+		charTest = charEditorReturn;
+		charEditorReturn = null;
 		testStart = editorTest && t.quick ? t.startTime : 0;
 		songEvents = [];
 		if (Song.lastChart != null)
@@ -1003,6 +1009,17 @@ class PlayState extends MusicBeatState
 
 	}
 
+	function backToCharacterEditor():Void
+	{
+		if (FlxG.sound.music != null)
+			FlxG.sound.music.stop();
+		if (vocals != null)
+			vocals.stop();
+		for (ex in extraVocals)
+			ex.stop();
+		FlxG.switchState(new editors.character.CharacterEditorState(charTest));
+	}
+
 	function returnToEditor():Void
 	{
 		if (FlxG.sound.music != null)
@@ -1160,6 +1177,11 @@ class PlayState extends MusicBeatState
 		if (editorTest && FlxG.keys.justPressed.ESCAPE)
 		{
 			returnToEditor();
+			return;
+		}
+		if (charTest != null && FlxG.keys.justPressed.ESCAPE)
+		{
+			backToCharacterEditor();
 			return;
 		}
 
@@ -1322,7 +1344,7 @@ class PlayState extends MusicBeatState
 			trace("User is cheating!");
 		}
 
-		if (editorTest && health <= 0)
+		if ((editorTest || charTest != null) && health <= 0)
 			health = 0.001; // playtests never end in a game over
 
 		if (health <= 0)
@@ -1425,8 +1447,8 @@ class PlayState extends MusicBeatState
 
 					singer.holdTimer = 0;
 
-					if (!daNote.isSustainNote && daNote.noteType != "Hurt Note" && options.Settings.opponentSplashes)
-						spawnSplash(opponentStrums, daNote.noteData, false);
+					if (!daNote.isSustainNote && daNote.noteType != "Hurt Note" && options.Settings.opponentSplashes && dad.noteSplash != "none")
+						spawnSplash(opponentStrums, daNote.noteData, false, dad.noteSplash);
 
 					if (SONG.needsVoices)
 						vocals.volume = 1;
@@ -1482,6 +1504,11 @@ class PlayState extends MusicBeatState
 		if (editorTest)
 		{
 			returnToEditor();
+			return;
+		}
+		if (charTest != null)
+		{
+			backToCharacterEditor();
 			return;
 		}
 		canPause = false;
@@ -1565,13 +1592,13 @@ class PlayState extends MusicBeatState
 	var endingSong:Bool = false;
 
 	/** Show a note splash over a strum arrow. Purely visual. **/
-	function spawnSplash(strums:FlxTypedGroup<FlxSprite>, lane:Int, hurt:Bool):Void
+	function spawnSplash(strums:FlxTypedGroup<FlxSprite>, lane:Int, hurt:Bool, ?skin:String):Void
 	{
 		var strum = strums.members[lane];
 		if (strum == null)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, lane, hurt);
+		splash.setup(strum, lane, hurt, skin);
 		grpNoteSplashes.add(splash);
 	}
 
@@ -1611,8 +1638,8 @@ class PlayState extends MusicBeatState
 
 		songScore += score;
 
-		if (daRating == 'sick' && lane >= 0 && options.Settings.playerSplashes)
-			spawnSplash(playerStrums, lane, false);
+		if (daRating == 'sick' && lane >= 0 && options.Settings.playerSplashes && boyfriend.noteSplash != "none")
+			spawnSplash(playerStrums, lane, false, boyfriend.noteSplash);
 
 		/* if (combo > 60)
 				daRating = 'sick';

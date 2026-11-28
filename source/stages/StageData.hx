@@ -149,7 +149,7 @@ class StageData
 				spr.loadGraphic(Paths.image(image));
 			else
 			{
-				spr.frames = Paths.exists('images/' + image + '.txt') && !Paths.exists('images/' + image + '.xml') ? Paths.getPackerAtlas(image) : Paths.getSparrowAtlas(image);
+				spr.frames = Paths.getAtlas(image);
 				var anims:Array<Dynamic> = data.animations;
 				if (anims != null)
 					for (a in anims)

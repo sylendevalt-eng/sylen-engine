@@ -174,6 +174,8 @@ class Paths
 	/** Sparrow atlas (png + xml), the usual format for animated sprites. **/
 	public static function getSparrowAtlas(key:String):FlxAtlasFrames
 	{
+		if (!exists(imageKey(key)))
+			return null;
 		var g = image(key);
 		var xml = getText(imageKey(key).substr(0, imageKey(key).length - 4) + ".xml");
 		if (xml == null)
@@ -184,9 +186,40 @@ class Paths
 	/** Sprite-sheet-packer atlas (png + txt), used by a few pixel sprites. **/
 	public static function getPackerAtlas(key:String):FlxAtlasFrames
 	{
+		if (!exists(imageKey(key)))
+			return null;
 		var g = image(key);
 		var txt = getText(imageKey(key).substr(0, imageKey(key).length - 4) + ".txt");
 		return FlxAtlasFrames.fromSpriteSheetPacker(g, txt);
+	}
+
+	/**
+		Any supported animation atlas, picked by which data file exists next to the picture:
+		.xml (Sparrow / Adobe Animate "sprite sheet"), .txt (sprite sheet packer) or
+		.json (TexturePacker / Aseprite "hash" or "array" export).
+	**/
+	public static function getAtlas(key:String):FlxAtlasFrames
+	{
+		var base = imageKey(key);
+		base = base.substr(0, base.length - 4);
+		if (exists(base + ".xml"))
+			return getSparrowAtlas(key);
+		if (exists(base + ".txt"))
+			return getPackerAtlas(key);
+		if (exists(base + ".json") && exists(imageKey(key)))
+			return FlxAtlasFrames.fromTexturePackerJson(image(key), getText(base + ".json"));
+		return getSparrowAtlas(key);
+	}
+
+	/** Which data format an atlas uses: "xml", "txt", "json" or "" if none. **/
+	public static function atlasFormat(key:String):String
+	{
+		var base = imageKey(key);
+		base = base.substr(0, base.length - 4);
+		for (ext in ["xml", "txt", "json"])
+			if (exists(base + "." + ext))
+				return ext;
+		return "";
 	}
 
 	// ------------------------------------------------------------------ audio

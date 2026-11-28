@@ -37,9 +37,12 @@ class NoteSplash extends FlxSprite
 		Show a splash centred on a strum arrow.
 		colorIndex picks the colour (0 purple, 1 blue, 2 green, 3 red; larger lane counts wrap around).
 	**/
-	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false):Void
+	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String):Void
 	{
-		loadSkin(hurt ? 'HURTnoteSplashes' : 'noteSplashes');
+		var want = hurt ? 'HURTnoteSplashes' : 'noteSplashes';
+		if (!hurt && customSkin != null && customSkin != "" && Paths.exists('images/' + customSkin + '.png'))
+			want = customSkin;
+		loadSkin(want);
 		var anim = 'note' + (colorIndex % COLORS.length) + '-' + FlxG.random.int(1, 2);
 		animation.play(anim, true);
 		if (animation.curAnim != null)

@@ -29,6 +29,10 @@ typedef CharacterFile =
 	@:optional var flip_x:Bool;
 	@:optional var no_antialiasing:Bool;
 	@:optional var healthbar_colors:Array<Int>;
+	/** Claude Engine: note splash for this character ("" = default, "none" = no splashes). **/
+	@:optional var note_splash:String;
+	/** Claude Engine: this file is a costume of another character (editor grouping only). **/
+	@:optional var costume_of:String;
 }
 
 /**
@@ -62,17 +66,21 @@ class Character extends FlxSprite
 	public var jsonScale:Float = 1;
 	public var originalFlipX:Bool = false;
 
+	/** Note splash skin for this character ("" = default, "none" = off). **/
+	public var noteSplash:String = "";
+
 	/** True for characters that alternate danceLeft / danceRight (GF, Spooky Kids). **/
 	public var danceIdle:Bool = false;
 
-	public function new(x:Float, y:Float, ?character:String = DEFAULT_CHARACTER, ?isPlayer:Bool = false)
+	/** `data` lets the character editor show unsaved changes; normally the file is loaded. **/
+	public function new(x:Float, y:Float, ?character:String = DEFAULT_CHARACTER, ?isPlayer:Bool = false, ?data:CharacterFile)
 	{
 		animOffsets = new Map<String, Array<Dynamic>>();
 		super(x, y);
 		this.isPlayer = isPlayer;
 		antialiasing = true;
 
-		var json = loadFile(character);
+		var json = data != null ? data : loadFile(character);
 		if (json == null)
 		{
 			if (missing.indexOf(character) < 0)
@@ -115,10 +123,24 @@ class Character extends FlxSprite
 		}
 	}
 
+	/** Characters whose spritesheet could not be loaded this session (for the compatibility report). **/
+	public static var missingImages:Array<String> = [];
+
 	function applyFile(json:CharacterFile):Void
 	{
 		imageFile = json.image;
-		frames = loadFrames(json.image);
+		var f = json.image != null && json.image != "" ? loadFrames(json.image) : null;
+		if (f == null && curCharacter != DEFAULT_CHARACTER)
+		{
+			// The picture or its animation data is missing: show Boyfriend instead of crashing
+			if (missingImages.indexOf(curCharacter) < 0)
+				missingImages.push(curCharacter);
+			trace('Character $curCharacter: spritesheet "${json.image}" could not be loaded, using $DEFAULT_CHARACTER');
+			curCharacter = DEFAULT_CHARACTER;
+			applyFile(loadFile(DEFAULT_CHARACTER));
+			return;
+		}
+		frames = f;
 
 		for (a in json.animations)
 		{
@@ -152,18 +174,19 @@ class Character extends FlxSprite
 		if (json.healthbar_colors != null && json.healthbar_colors.length >= 3)
 			healthColor = 0xFF000000 | (json.healthbar_colors[0] << 16) | (json.healthbar_colors[1] << 8) | json.healthbar_colors[2];
 
+		noteSplash = json.note_splash != null ? json.note_splash : "";
 		danceIdle = animation.getByName('danceLeft') != null && animation.getByName('danceRight') != null;
 	}
 
 	/** Sparrow (png+xml) or packer (png+txt) atlas. "a,b" combines several sheets. **/
-	static function loadFrames(image:String):FlxAtlasFrames
+	public static function loadFrames(image:String):FlxAtlasFrames
 	{
 		var parts = image.split(",");
 		var result:FlxAtlasFrames = null;
 		for (p in parts)
 		{
 			p = p.trim();
-			var f = Paths.exists('images/' + p + '.txt') && !Paths.exists('images/' + p + '.xml') ? Paths.getPackerAtlas(p) : Paths.getSparrowAtlas(p);
+			var f = Paths.getAtlas(p);
 			if (result == null)
 				result = f;
 			else if (f != null)

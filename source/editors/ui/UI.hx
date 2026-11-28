@@ -351,6 +351,13 @@ class UICheckbox extends FlxSpriteGroup
 		return v;
 	}
 
+	override function draw()
+	{
+		// A group being shown makes all its children visible; the tick must follow `checked`
+		tick.visible = checked;
+		super.draw();
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);

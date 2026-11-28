@@ -608,6 +608,7 @@ class ChartEditorState extends MusicBeatState
 			{name: "View", items: viewMenu},
 			{name: "Audio", items: audioMenu},
 			{name: "Test", items: testMenu},
+			{name: "Tools", items: toolsMenu},
 			{name: "Help", items: helpMenu}
 		];
 		var mx = 6;
@@ -3029,6 +3030,23 @@ class ChartEditorState extends MusicBeatState
 					EditorSettings.flush();
 				},
 				checked: function() return EditorSettings.liveInputEnabled
+			}
+		];
+	}
+
+	function toolsMenu():Array<UIMenuItem>
+	{
+		return [
+			{
+				label: "Character editor…",
+				action: function()
+				{
+					// The chart stays open in the background (unsaved changes included)
+					stopPlayback();
+					s.time = songTime;
+					editors.character.CharacterEditorState.returnTo = "chart";
+					FlxG.switchState(new editors.character.CharacterEditorState(chart.meta.player2));
+				}
 			}
 		];
 	}
