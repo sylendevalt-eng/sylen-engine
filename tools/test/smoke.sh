@@ -56,5 +56,11 @@ DLG=dlgedit run smoke_dlg_editor "move 600 300" "click 45 273" "click 158 410" "
   "click 255 52" "click 290 195" "key ctrl+z" "click 158 52" "click 212 141" "click 190 185" "sleep 0.5" "click 62 52" "key space" "sleep 1" "key space" "key Escape" "sleep 0.5" \
   "key ctrl+s" "sleep 0.5" "shot editor" "key Escape" "sleep 2"
 DLG=senpai run smoke_dlg_editor_txt "key Down" "key Down" "click 255 52" "click 158 52" "sleep 0.5"
+echo "13. editor list (7 in main menu) and stage editor: select, drag, resize, layers, add, delete, undo, anims, save"
+run smoke_hub "sleep 1" "key Return" "sleep 1" "key Return" "sleep 4" "key 7" "sleep 2" "key Down" "key Down" "key Return" "sleep 5" "key Escape" "sleep 2" "key Escape" "sleep 2"
+cp "$BINDIR/assets/stages/spooky.json" "$BINDIR/mods/stages/smoke-spooky.json"
+STG=smoke-spooky run smoke_stage "move 800 400" "wheel 3" "click 1000 200" "drag 1000 200 950 250" "key ctrl+z" "key ctrl+y" "key Right" "key shift+Down" \
+  "click 60 102" "click 196 52" "click 270 156" "click 123 52" "click 51 52" "click 116 342" "sleep 0.5" "key Escape" "click 200 342" "key Delete" "key ctrl+z" \
+  "click 270 52" "click 290 82" "sleep 0.5" "key ctrl+s" "sleep 0.5" "shot stage" "key Escape" "sleep 2"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

@@ -30,7 +30,7 @@ using StringTools;
 class CharacterEditorState extends MusicBeatState
 {
 	/** Where Exit goes back to: "menu" or "chart". **/
-	public static var returnTo:String = "menu";
+	public static var returnTo:String = "hub";
 
 	// Layout
 	static inline var PX:Int = 316;
@@ -1828,7 +1828,7 @@ class CharacterEditorState extends MusicBeatState
 			if (returnTo == "chart" && editors.chart.ChartEditorState.session != null)
 				FlxG.switchState(new editors.chart.ChartEditorState());
 			else
-				FlxG.switchState(new MainMenuState());
+				editors.EditorHubState.back();
 		});
 	}
 

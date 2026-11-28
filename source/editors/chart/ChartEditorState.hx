@@ -3169,8 +3169,7 @@ class ChartEditorState extends MusicBeatState
 			EditorSettings.flush();
 			session = null;
 			PlaytestResults.clear();
-			FlxG.mouse.visible = false;
-			FlxG.switchState(new MainMenuState());
+			editors.EditorHubState.back();
 		});
 	}
 

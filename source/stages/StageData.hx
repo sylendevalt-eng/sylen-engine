@@ -134,7 +134,8 @@ class StageData
 		return made;
 	}
 
-	static function makeSprite(data:Dynamic):StageSprite
+	/** Make one picture / animated / square object (null if its picture is missing). Used by the game and the stage editor. **/
+	public static function makeSprite(data:Dynamic):StageSprite
 	{
 		var spr = new StageSprite(num(data.x, 0), num(data.y, 0));
 		var type:String = data.type;
@@ -174,20 +175,38 @@ class StageData
 					}
 			}
 		}
+		applyProps(spr, data);
+		return spr;
+	}
+
+	/**
+		Position, size, parallax, colour, flips… from the object's data. Used when the stage is built and
+		by the stage editor after each change, so both always look the same.
+	**/
+	public static function applyProps(spr:FlxSprite, data:Dynamic):Void
+	{
+		spr.setPosition(num(data.x, 0), num(data.y, 0));
 		spr.antialiasing = data.antialiasing == true;
-		if (data.flipX == true)
-			spr.flipX = true;
-		if (data.flipY == true)
-			spr.flipY = true;
+		spr.flipX = data.flipX == true;
+		spr.flipY = data.flipY == true;
 		var scale:Array<Float> = data.scale;
 		if (scale != null && (scale[0] != 1 || scale[1] != 1))
 		{
 			spr.scale.set(scale[0], scale[1]);
 			spr.updateHitbox();
 		}
+		else if (spr.scale.x != 1 || spr.scale.y != 1)
+		{
+			// back to normal size (only happens in the editor; a fresh object is already 1)
+			spr.scale.set(1, 1);
+			spr.updateHitbox();
+		}
 		var scroll:Array<Float> = data.scroll;
 		if (scroll != null)
 			spr.scrollFactor.set(scroll[0], scroll[1]);
+		else
+			spr.scrollFactor.set(1, 1);
+		spr.color = 0xFFFFFFFF;
 		if (data.color != null)
 		{
 			var c = FlxColor.fromString(Std.string(data.color));
@@ -196,11 +215,9 @@ class StageData
 		}
 		spr.alpha = num(data.alpha, 1);
 		spr.angle = num(data.angle, 0);
-		if (data.visible == false)
-			spr.visible = false;
-		return spr;
+		spr.visible = data.visible != false;
 	}
 
-	static inline function num(v:Dynamic, def:Float):Float
+	public static inline function num(v:Dynamic, def:Float):Float
 		return v == null ? def : (Std.isOfType(v, Float) || Std.isOfType(v, Int) ? v : Std.parseFloat(Std.string(v)));
 }

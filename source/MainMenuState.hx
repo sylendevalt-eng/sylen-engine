@@ -126,6 +126,14 @@ class MainMenuState extends MusicBeatState
 				FlxG.switchState(new TitleState());
 			}
 
+			// 7: all the editors
+			if (FlxG.keys.justPressed.SEVEN)
+			{
+				selectedSomethin = true;
+				FlxG.switchState(new editors.EditorHubState());
+				return;
+			}
+
 			if (controls.ACCEPT)
 			{
 				{
