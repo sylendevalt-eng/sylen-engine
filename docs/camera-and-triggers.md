@@ -49,8 +49,10 @@ Boyfriend and the opponent change places and/or the note lanes change sides. You
 - Characters swap by their middles (side to side) and where they stand (up and down), so different sizes line up.
   Each side moves to where the other one is right now, so it adds up with Move Group triggers.
 - Turned characters are drawn mirrored; their left / right poses swap so a left arrow still points left on screen.
-- Lanes: each of your lanes goes to the matching opponent lane's place. Halfway through, the health bar fills from
-  the other side and the icons swap ends. In middlescroll your lanes stay in the middle (only characters swap).
+- Lanes: each of your lanes goes to the matching opponent lane's place. In middlescroll your lanes stay in the
+  middle (only characters swap).
+- Health bar: every swap (characters, lanes or both) switches it to the other side. Boyfriend's colour and the
+  icons slide across with the swap's time and curve; the icons turn round halfway.
 - The camera follows the character it is on, during and after the swap (also when a Move Group moves a character).
 - Scrubbing in the preview, editor tests from the middle and F5 reloads land in the right state.
 

@@ -138,8 +138,11 @@ class PlayState extends MusicBeatState
 
 	/** Set by the stage editor before "Test this Stage": go back to the stage editor afterwards. **/
 	public static var stageEditorReturn:Bool = false;
-	/** The health bar / icons are shown on swapped sides (Position Swap). **/
-	var hudShownSwapped:Bool = false;
+	/** Position Swap: the health bar drawn by hand while it is (being) swapped: the opponent's colour, Boyfriend's colour on top. **/
+	var swapBarBack:FlxSprite;
+	var swapBarFill:FlxSprite;
+	var iconP1Flip:Bool = false;
+	var iconP2Flip:Bool = false;
 	var stageTest:Bool = false;
 
 	/** True while playing a test started from the chart editor. **/
@@ -457,6 +460,19 @@ class PlayState extends MusicBeatState
 			healthBar.createFilledBar(0xFFFF0000, 0xFF66FF33); // the original game's red and green
 		// healthBar
 		add(healthBar);
+		// Stand-in for the bar while a Position Swap has it on the other side (or sliding over)
+		swapBarBack = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+		swapBarFill = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+		swapBarBack.color = options.Settings.modernHealthBar ? dad.healthColor : 0xFFFF0000;
+		swapBarFill.color = options.Settings.modernHealthBar ? boyfriend.healthColor : 0xFF66FF33;
+		for (b in [swapBarBack, swapBarFill])
+		{
+			b.origin.set(0, 0);
+			b.scrollFactor.set();
+			b.visible = false;
+			b.cameras = [camHUD];
+			add(b);
+		}
 
 		// Score | Misses | Accuracy (rating) - FC, centred under the health bar
 		scoreTxt = new FlxText(0, healthBarBG.y + 36, FlxG.width, "", 20);
@@ -492,6 +508,8 @@ class PlayState extends MusicBeatState
 		iconP2 = new HealthIcon(dad.healthIcon, false);
 		iconP2.y = healthBar.y - (iconP2.height / 2);
 		add(iconP2);
+		iconP1Flip = iconP1.flipX;
+		iconP2Flip = iconP2.flipX;
 
 		strumLineNotes.cameras = [camHUD];
 		grpNoteSplashes.cameras = [camHUD];
@@ -1200,6 +1218,33 @@ class PlayState extends MusicBeatState
 		FlxG.switchState(new editors.character.CharacterEditorState(charTest));
 	}
 
+	/**
+		Position Swap: slide the health bar to the other side. amount 0 = normal, 1 = swapped: Boyfriend's part
+		of the bar and the icons glide across (mirrored around the bar's middle), the icons turn halfway.
+	**/
+	function updateSwappedHealthBar():Void
+	{
+		var a = scene.hudAmount(Conductor.songPosition);
+		var swapping = a > 0.0001;
+		healthBar.visible = !swapping;
+		swapBarBack.visible = swapBarFill.visible = swapping;
+		iconP1.flipX = iconP1Flip != (a >= 0.5);
+		iconP2.flipX = iconP2Flip != (a >= 0.5);
+		if (!swapping)
+			return;
+		var w = healthBar.width, h = healthBar.height;
+		var bfW = w * healthBar.percent / 100;
+		swapBarBack.setPosition(healthBar.x, healthBar.y);
+		swapBarBack.scale.set(w, h);
+		// Boyfriend's colour: on the right normally, on the left when swapped
+		swapBarFill.setPosition(healthBar.x + (w - bfW) * (1 - a), healthBar.y);
+		swapBarFill.scale.set(Math.max(0.001, bfW), h);
+		swapBarFill.visible = bfW > 0.5;
+		var mid2 = healthBar.x * 2 + w;
+		iconP1.x += (mid2 - iconP1.x * 2 - iconP1.width) * a;
+		iconP2.x += (mid2 - iconP2.x * 2 - iconP2.width) * a;
+	}
+
 	function backToStageEditor():Void
 	{
 		if (FlxG.sound.music != null)
@@ -1380,20 +1425,7 @@ class PlayState extends MusicBeatState
 			iconP2.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01)) - (iconP2.width - iconOffset);
 		}
 
-		// Position Swap with the lanes: the health bar and icons change sides too (mirrored around the bar's middle)
-		if (scene.hudSwapped != hudShownSwapped)
-		{
-			hudShownSwapped = scene.hudSwapped;
-			healthBar.fillDirection = hudShownSwapped ? LEFT_TO_RIGHT : RIGHT_TO_LEFT;
-			iconP1.flipX = !iconP1.flipX;
-			iconP2.flipX = !iconP2.flipX;
-		}
-		if (hudShownSwapped)
-		{
-			var mid2 = healthBar.x * 2 + healthBar.width;
-			iconP1.x = mid2 - iconP1.x - iconP1.width;
-			iconP2.x = mid2 - iconP2.x - iconP2.width;
-		}
+		updateSwappedHealthBar();
 
 		if (health > 2)
 			health = 2;

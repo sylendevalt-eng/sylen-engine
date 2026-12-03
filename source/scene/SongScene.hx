@@ -79,8 +79,12 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var charsSwapped:Bool = false;
 	/** The note lanes are on each other's sides. **/
 	public var notesSwapped:Bool = false;
-	/** The health bar and icons should be shown swapped (changes halfway through a lane swap). **/
+	/** The health bar and icons are (heading to) swapped: every Position Swap switches them, sliding over its time. **/
 	public var hudSwapped:Bool = false;
+	var hudFrom:Float = 0;
+	var hudStart:Float = 0;
+	var hudDur:Float = 0;
+	var hudEase:Float->Float = null;
 	/** Lanes can swap (not in middlescroll, where your lanes stay in the middle). **/
 	public var allowNoteSwap:Bool = true;
 
@@ -659,6 +663,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		var now = instant ? Math.POSITIVE_INFINITY : time;
 		function wanted(cur:Bool):Bool
 			return to == "swap" ? true : (to == "back" ? false : !cur);
+		var changed = false;
 
 		if (doChars)
 		{
@@ -666,6 +671,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			if (want != charsSwapped)
 			{
 				charsSwapped = want;
+				changed = true;
 				// Side to side by their middles; up and down by where each one stands (their feet line)
 				var bm = boyfriend.getMidpoint(), dm = dad.getMidpoint();
 				var dx = dm.x - bm.x;
@@ -689,6 +695,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			if (want != notesSwapped)
 			{
 				notesSwapped = want;
+				changed = true;
 				var pl = triggers.resolve("playerStrums"), op = triggers.resolve("opponentStrums");
 				for (i in 0...Std.int(Math.min(pl.length, op.length)))
 				{
@@ -696,9 +703,29 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 					triggers.moveBy(pl[i], dx, 0, time, dur, ease);
 					triggers.moveBy(op[i], -dx, 0, time, dur, ease);
 				}
-				triggers.at(mid, now, function() hudSwapped = want);
 			}
 		}
+		// The health bar switches sides on every swap, sliding with it
+		if (changed)
+		{
+			hudFrom = hudAmount(time);
+			hudSwapped = !hudSwapped;
+			hudStart = time;
+			hudDur = dur;
+			hudEase = ease;
+		}
+	}
+
+	/** How far the health bar is swapped at a song time: 0 = normal, 1 = swapped (eased in between). **/
+	public function hudAmount(now:Float):Float
+	{
+		var to = hudSwapped ? 1.0 : 0.0;
+		if (hudDur <= 0 || now >= hudStart + hudDur)
+			return to;
+		if (now <= hudStart)
+			return hudFrom;
+		var e = hudEase((now - hudStart) / hudDur);
+		return hudFrom + (to - hudFrom) * e;
 	}
 
 	public static function isBf(who:String):Bool
@@ -758,6 +785,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	{
 		triggers.resetAll();
 		charsSwapped = notesSwapped = hudSwapped = false;
+		hudFrom = 0;
+		hudDur = 0;
 		boyfriend.setTurned(false);
 		dad.setTurned(false);
 		camForced = false;
