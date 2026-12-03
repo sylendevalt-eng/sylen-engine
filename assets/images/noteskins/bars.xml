@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <TextureAtlas imagePath="bars.png">
-	<!-- Claude Engine built-in skin (tools/make_bars_skin.py) -->
+	<!-- Claude Engine built-in skin, drawn by SylenPaws (tools/bars_template.py) -->
 	<SubTexture name="arrowLEFT0000" x="0" y="0" width="154" height="157"/>
 	<SubTexture name="left press0000" x="156" y="0" width="146" height="149"/>
 	<SubTexture name="left press0001" x="304" y="0" width="146" height="149"/>
