@@ -1,0 +1,677 @@
+package scene;
+
+import Song.SwagSong;
+import chart.CameraSettings;
+import chart.CameraSettings.CameraSide;
+import chart.ChartData.ChartEvent;
+import flixel.FlxBasic;
+import flixel.FlxCamera;
+import flixel.FlxG;
+import flixel.FlxObject;
+import flixel.addons.effects.FlxTrail;
+import flixel.group.FlxGroup;
+import flixel.math.FlxMath;
+import flixel.math.FlxPoint;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxColor;
+import triggers.TriggerSystem;
+
+using StringTools;
+
+/**
+	The song's world: stage, characters, camera, triggers and the visual chart events.
+
+	Shared by the real game (PlayState) and the chart editor's live preview, so the preview
+	shows exactly what the game does: same stage building, same camera rules, same triggers.
+	Gameplay itself (notes, input, HUD, audio, dialogue, the base game's stage gimmicks) stays
+	in PlayState.
+
+	Camera focus:
+	- Charts with "Character Camera" triggers: each trigger moves the camera to its character
+	  with its own settings (time, curve, zoom, offset). Every trigger stands alone.
+	- Older charts: the camera follows each section's "Must hit" like the original game.
+**/
+class SongScene extends FlxTypedGroup<FlxBasic>
+{
+	public static var CHAR_CAMERA:String = "Character Camera";
+	public static var BEAT_ZOOM:String = "Beat Zoom";
+
+	public var song:SwagSong;
+	public var cam:FlxCamera;
+	public var hudCam:FlxCamera;
+
+	public var curStage:String;
+	public var isPixelStage:Bool = false;
+	public var gf:Character;
+	public var dad:Character;
+	public var boyfriend:Boyfriend;
+	public var stageObjects:Map<String, stages.StageSprite> = new Map();
+	public var bfCamOffset:Array<Float> = [0, 0];
+	public var dadCamOffset:Array<Float> = [0, 0];
+	/** Where the camera starts (between the characters, like the original game). **/
+	public var startCamPos:FlxPoint;
+
+	// ---- Camera
+	public var camFollow:FlxObject;
+	public var camMover:FlxObject;
+	public var defaultCamZoom:Float = 1.05;
+	public var stageZoom:Float = 1.05;
+	public var camZooming:Bool = false;
+	public var camForced:Bool = false;
+	/** -1 none yet, 0 Boyfriend, 1 opponent **/
+	public var camTarget:Int = -1;
+	/** Song-wide settings of older charts (Claude Engine 2026-11-28 build). Not used with Character Camera triggers. **/
+	public var camSettings:CameraSettings;
+	/** The chart has Character Camera triggers: they decide where the camera looks. **/
+	public var useCharTriggers:Bool = false;
+	/** The settings of the trigger (or song-wide side) the camera is using now. **/
+	public var activeCam:CameraSide = new CameraSide();
+
+	var camBase:FlxPoint = new FlxPoint();
+	var camBaseSet:Bool = false;
+	public var camMoving:Bool = false;
+	var camMoveT:Float = 0;
+	var camMoveDur:Float = 0;
+	var camMoveEase:Float->Float;
+	var camMoveFrom:FlxPoint = new FlxPoint();
+	var zoomFrom:Float = 1;
+	var zoomTo:Float = 1;
+	var zoomOverride:Bool = false;
+	var zoomTween:FlxTween;
+
+	// ---- Beat zoom ("Beat Zoom" event; defaults = the original game)
+	public var bzOn:Bool = true;
+	public var bzGame:Float = 0.015;
+	public var bzHud:Float = 0.03;
+	public var bzEvery:Int = 4;
+	public var bzSpeed:Float = 1;
+
+	public var triggers:TriggerSystem = new TriggerSystem();
+	public var gfSpeed:Int = 1;
+	/** Song time (ms) for triggers; set by the owner every frame. **/
+	public var songTime:Float = 0;
+
+	/** Called when the camera switches character (PlayState: Tutorial zooms, Mom's vocals). **/
+	public var onFocus:Bool->Void;
+
+	/**
+		The chart editor's preview draws the game camera small: every zoom the scene uses is
+		multiplied by this on the real camera (1 in the game).
+	**/
+	public var viewScale:Float = 1;
+
+	var camZoom(get, set):Float;
+
+	inline function get_camZoom():Float
+		return cam.zoom / viewScale;
+
+	inline function set_camZoom(v:Float):Float
+	{
+		cam.zoom = v * viewScale;
+		return v;
+	}
+
+	/** Lean toward the note being sung (Options). The preview passes its own value. **/
+	public var cameraOnNote:Bool = true;
+	public var zoomsAllowed:Bool = true;
+	public var flashingLights:Bool = true;
+
+	/**
+		Build the stage and characters for a song. `events` = the chart's events (to know if it
+		uses Character Camera triggers). `inStory` keeps the original Tutorial camera opening.
+	**/
+	public function new(song:SwagSong, cam:FlxCamera, ?hudCam:FlxCamera, ?events:Array<ChartEvent>, inStory:Bool = false)
+	{
+		super();
+		this.song = song;
+		this.cam = cam;
+		this.hudCam = hudCam;
+		camSettings = CameraSettings.fromJson(song.camera);
+		if (events != null)
+			for (e in events)
+				if (e.name == CHAR_CAMERA)
+					useCharTriggers = true;
+
+		// ---- Stage: stages/<name>.json (Psych Engine format), chosen by the chart or the song ----
+		curStage = (song.stage != null && song.stage != '') ? song.stage : stages.StageData.vanillaSongStage(song.song);
+		var stageFile = stages.StageData.getFile(curStage);
+		defaultCamZoom = stageZoom = stageFile.defaultZoom;
+		isPixelStage = stageFile.isPixelStage == true;
+		if (stageFile.camera_boyfriend != null)
+			bfCamOffset = stageFile.camera_boyfriend;
+		if (stageFile.camera_opponent != null)
+			dadCamOffset = stageFile.camera_opponent;
+
+		// Girlfriend: the chart's choice, otherwise the stage's usual one
+		var gfVersion:String = song.gfVersion;
+		if (gfVersion == null || gfVersion == '' || gfVersion == 'gf')
+		{
+			gfVersion = 'gf';
+			switch (curStage)
+			{
+				case 'limo':
+					gfVersion = 'gf-car';
+				case 'mall' | 'mallEvil':
+					gfVersion = 'gf-christmas';
+				case 'school' | 'schoolEvil':
+					gfVersion = 'gf-pixel';
+			}
+		}
+
+		gf = new Character(0, 0, gfVersion);
+		startCharacterPos(gf, stageFile.girlfriend[0], stageFile.girlfriend[1]);
+		gf.scrollFactor.set(0.95, 0.95);
+		if (stageFile.hide_girlfriend == true)
+			gf.visible = false;
+
+		dad = new Character(0, 0, song.player2);
+		startCharacterPos(dad, stageFile.opponent[0], stageFile.opponent[1]);
+		if (dad.curCharacter.startsWith('gf'))
+		{
+			// Girlfriend as the opponent (Tutorial): she takes her own spot
+			startCharacterPos(dad, stageFile.girlfriend[0], stageFile.girlfriend[1]);
+			gf.visible = false;
+		}
+
+		startCamPos = new FlxPoint(gf.getGraphicMidpoint().x + gf.cameraPosition[0], gf.getGraphicMidpoint().y + gf.cameraPosition[1]);
+		if (dad.curCharacter.startsWith('gf') && inStory)
+			startCamPos.x += 600;
+
+		boyfriend = new Boyfriend(0, 0, song.player1);
+		startCharacterPos(boyfriend, stageFile.boyfriend[0], stageFile.boyfriend[1]);
+
+		// Build the stage in file order; characters go where the file puts their layers
+		var placed:Map<String, Bool> = new Map();
+		function placeChar(which:String)
+		{
+			if (placed.exists(which))
+				return;
+			placed.set(which, true);
+			if (curStage == 'schoolEvil' && Lambda.count(placed) == 1)
+				add(new FlxTrail(dad, null, 4, 24, 0.3, 0.069)); // Spirit's trail sits behind the characters
+			add(which == 'gf' ? gf : (which == 'dad' ? dad : boyfriend));
+		}
+		stageObjects = stages.StageData.buildObjects(stageFile.objects, function(o) add(o), placeChar);
+		for (c in ['gf', 'dad', 'boyfriend'])
+			placeChar(c);
+
+		camFollow = new FlxObject(0, 0, 1, 1);
+		camFollow.setPosition(startCamPos.x, startCamPos.y);
+		add(camFollow);
+		camMover = new FlxObject(0, 0, 1, 1);
+		add(camMover);
+	}
+
+	/** Point the camera at its start position and start following. **/
+	public function startCamera(?follow:FlxObject):Void
+	{
+		if (follow != null)
+			camFollow = follow;
+		cam.follow(camFollow, LOCKON, 0.04);
+		camZoom = defaultCamZoom;
+		cam.focusOn(camFollow.getPosition());
+		setupTriggers();
+	}
+
+	function startCharacterPos(char:Character, x:Float, y:Float):Void
+	{
+		char.setPosition(x + char.positionArray[0], y + char.positionArray[1]);
+	}
+
+	// =====================================================================
+	// Camera
+	// =====================================================================
+
+	/** Older charts: the section's Must hit picks who the camera looks at. **/
+	public function sectionFocus(mustHit:Bool):Void
+	{
+		if (useCharTriggers || camForced)
+			return;
+		var want = mustHit ? 0 : 1;
+		if (camTarget != want)
+			focus(!mustHit, camSettings != null ? (mustHit ? camSettings.bf : camSettings.dad) : null, false);
+	}
+
+	/**
+		Move the camera to a character. `cs` = the settings to use (a Character Camera trigger's own,
+		or null for the original behaviour). `instant` = jump there (preview scrubbing, mid-song starts).
+	**/
+	public function focus(opponent:Bool, ?cs:CameraSide, instant:Bool = false):Void
+	{
+		camTarget = opponent ? 1 : 0;
+		activeCam = cs != null ? cs : new CameraSide();
+		if (opponent)
+		{
+			camFollow.setPosition(dad.getMidpoint().x + 150, dad.getMidpoint().y - 100);
+			camFollow.x += dad.cameraPosition[0] + dadCamOffset[0];
+			camFollow.y += dad.cameraPosition[1] + dadCamOffset[1];
+		}
+		else
+		{
+			camFollow.setPosition(boyfriend.getMidpoint().x - 100, boyfriend.getMidpoint().y - 100);
+			camFollow.x -= boyfriend.cameraPosition[0] - bfCamOffset[0];
+			camFollow.y += boyfriend.cameraPosition[1] + bfCamOffset[1];
+		}
+		applyCamera(activeCam, instant);
+		if (onFocus != null && !instant)
+			onFocus(opponent);
+	}
+
+	/** Re-aim at the current character with its current settings (after a character moves, etc.). **/
+	public inline function refocus():Void
+		if (camTarget >= 0)
+			focus(camTarget == 1, activeCam, false);
+
+	function applyCamera(cs:CameraSide, instant:Bool):Void
+	{
+		camFollow.x += cs.x;
+		camFollow.y += cs.y;
+		camBase.set(camFollow.x, camFollow.y);
+		camBaseSet = true;
+
+		var wantZoom = cs.zoom >= 0 ? cs.zoom : stageZoom;
+		zoomOverride = cs.zoom >= 0 || defaultCamZoom != stageZoom;
+		defaultCamZoom = wantZoom;
+
+		if (instant)
+		{
+			stopCameraMove();
+			cam.focusOn(camFollow.getPosition());
+			camZoom = wantZoom;
+			return;
+		}
+		if (!cs.customMove())
+		{
+			// Original behaviour: the camera glides after camFollow on its own
+			if (camMoving)
+				stopCameraMove();
+			return;
+		}
+		var dur = cs.moveTime();
+		if (dur <= 0)
+		{
+			stopCameraMove();
+			cam.focusOn(camFollow.getPosition());
+			camZoom = wantZoom;
+			return;
+		}
+		startMove(dur, CameraSide.easeFn(cs.ease), wantZoom);
+	}
+
+	function startMove(secs:Float, ease:Float->Float, toZoom:Float):Void
+	{
+		camMoveFrom.set(cam.scroll.x + cam.width / 2, cam.scroll.y + cam.height / 2);
+		camMover.setPosition(camMoveFrom.x, camMoveFrom.y);
+		camMoveT = 0;
+		camMoveDur = secs;
+		camMoveEase = ease;
+		zoomFrom = camZoom;
+		zoomTo = toZoom;
+		camMoving = true;
+		cam.follow(camMover, LOCKON, 1);
+	}
+
+	public function stopCameraMove():Void
+	{
+		camMoving = false;
+		cam.follow(camFollow, LOCKON, 0.04);
+	}
+
+	/** Every frame: custom moves, leaning toward notes, zoom easing back after beat zooms. **/
+	public function updateCamera(elapsed:Float):Void
+	{
+		if (camBaseSet && !camForced)
+		{
+			var lx = 0.0, ly = 0.0;
+			if (cameraOnNote && camTarget >= 0)
+			{
+				var ch:Character = camTarget == 0 ? boyfriend : dad;
+				if (ch.animation.curAnim != null)
+				{
+					var n = ch.animation.curAnim.name;
+					if (n.startsWith('sing') && !n.endsWith('miss'))
+					{
+						var amt = 25;
+						if (n.startsWith('singLEFT'))
+							lx = -amt;
+						else if (n.startsWith('singRIGHT'))
+							lx = amt;
+						else if (n.startsWith('singUP'))
+							ly = -amt;
+						else if (n.startsWith('singDOWN'))
+							ly = amt;
+					}
+				}
+			}
+			camFollow.setPosition(camBase.x + lx, camBase.y + ly);
+		}
+
+		if (camMoving)
+		{
+			camMoveT += elapsed;
+			var p = Math.min(1, camMoveT / camMoveDur);
+			var e = camMoveEase(p);
+			camMover.setPosition(camMoveFrom.x + (camFollow.x - camMoveFrom.x) * e, camMoveFrom.y + (camFollow.y - camMoveFrom.y) * e);
+			camZoom = zoomFrom + (zoomTo - zoomFrom) * e;
+			if (p >= 1)
+				stopCameraMove();
+		}
+		else if (camZooming)
+		{
+			// After a beat zoom, ease back (speed from the Beat Zoom event; 1 = original)
+			var k = Math.pow(0.95, bzSpeed * elapsed * 60);
+			camZoom = FlxMath.lerp(defaultCamZoom, camZoom, k);
+			if (hudCam != null)
+				hudCam.zoom = FlxMath.lerp(1, hudCam.zoom, k);
+		}
+		else if (zoomOverride)
+			camZoom = FlxMath.lerp(defaultCamZoom, camZoom, Math.pow(0.95, elapsed * 60));
+	}
+
+	/** Beat zoom bump (the original every-4-beats zoom, changeable with Beat Zoom events). **/
+	public function beatZoom(beat:Int):Void
+	{
+		if (!bzOn || !camZooming || !zoomsAllowed || camMoving || camZoom >= 1.35)
+			return;
+		if (bzEvery < 1 || beat % bzEvery != 0)
+			return;
+		camZoom += bzGame;
+		if (hudCam != null)
+			hudCam.zoom += bzHud;
+	}
+
+	/** Characters' beat: GF bops, the opponent dances in the player's sections, BF idles. **/
+	public function beatDance(beat:Int, sectionMustHit:Bool):Void
+	{
+		if (sectionMustHit)
+			dad.dance();
+		if (beat % gfSpeed == 0)
+			gf.dance();
+		if (boyfriend.animation.curAnim != null && !boyfriend.animation.curAnim.name.startsWith("sing"))
+			boyfriend.playAnim('idle');
+	}
+
+	// =====================================================================
+	// Triggers and visual events
+	// =====================================================================
+
+	function setupTriggers():Void
+	{
+		triggers.addSprite("bf", boyfriend);
+		triggers.addSprite("boyfriend", boyfriend);
+		triggers.addSprite("dad", dad);
+		triggers.addSprite("opponent", dad);
+		triggers.addSprite("gf", gf);
+		triggers.addSprite("girlfriend", gf);
+		if (hudCam != null)
+			triggers.addCamera("hud", hudCam);
+		for (name in stageObjects.keys())
+		{
+			var o = stageObjects.get(name);
+			triggers.addSprite("stage", o);
+			if (!name.startsWith("_object"))
+				triggers.addSprite(name, o);
+			for (g in o.groups)
+				triggers.addSprite(g, o);
+		}
+		triggers.onCamera = cameraTrigger;
+	}
+
+	/**
+		"Camera Trigger" event. Actions (Value 1): zoom, move, shake, flash, reset.
+		Value 2: zoom=1.2 / x=100 y=200 / shake=0.02 / color=FFFFFF, plus time= and ease=.
+	**/
+	function cameraTrigger(action:String, p:Map<String, String>, secs:Float, ease:Float->Float):Void
+	{
+		inline function n(k:String, d:Float):Float
+		{
+			var f = p.exists(k) ? Std.parseFloat(p.get(k)) : Math.NaN;
+			return Math.isNaN(f) ? d : f;
+		}
+		switch (action)
+		{
+			case "zoom":
+				var z = n("zoom", defaultCamZoom);
+				defaultCamZoom = z;
+				zoomOverride = true;
+				if (zoomTween != null)
+					zoomTween.cancel();
+				if (secs <= 0)
+					camZoom = z;
+				else
+					zoomTween = FlxTween.num(camZoom, z, secs, {ease: ease}, function(v) camZoom = v);
+			case "move":
+				camForced = true;
+				camFollow.setPosition(n("x", camFollow.x), n("y", camFollow.y));
+				if (secs <= 0)
+				{
+					stopCameraMove();
+					cam.focusOn(camFollow.getPosition());
+				}
+				else
+					startMove(secs, ease, camZoom);
+			case "shake":
+				cam.shake(n("shake", 0.02), secs > 0 ? secs : 0.3);
+			case "flash":
+				if (flashingLights)
+					cam.flash(FlxColor.fromString("#" + (p.exists("color") ? p.get("color") : "FFFFFF")), secs > 0 ? secs : 0.5);
+			case "reset":
+				camForced = false;
+				zoomOverride = false;
+				defaultCamZoom = stageZoom;
+				refocus();
+		}
+	}
+
+	public function eventTarget(v:String, ?fallback:Character):Character
+	{
+		switch (v.trim().toLowerCase())
+		{
+			case "bf" | "boyfriend" | "0":
+				return boyfriend;
+			case "gf" | "girlfriend" | "2":
+				return gf;
+			case "dad" | "opponent" | "1":
+				return dad;
+		}
+		return fallback != null ? fallback : dad;
+	}
+
+	/** Is this one of the scene's events (the rest are gameplay or Psych-only events)? **/
+	public static function handles(name:String):Bool
+		return TriggerSystem.isTrigger(name) || [
+			"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Camera Settings", CHAR_CAMERA, BEAT_ZOOM
+		].indexOf(name) >= 0;
+
+	/**
+		Run a visual event. `instant` = we are catching up to a point in the song (mid-song start,
+		preview scrubbing): lasting changes are applied at once, one-off effects are skipped.
+	**/
+	public function runEvent(name:String, v1:String, v2:String, time:Float, instant:Bool = false):Void
+	{
+		var f1 = Std.parseFloat(v1), f2 = Std.parseFloat(v2);
+		switch (name)
+		{
+			case "Hey!":
+				if (instant)
+					return;
+				var who = v1.trim().toLowerCase();
+				if (who != "gf" && who != "girlfriend" && who != "1")
+					boyfriend.playAnim('hey', true);
+				if (who != "bf" && who != "boyfriend" && who != "0")
+					gf.playAnim('cheer', true);
+			case "Set GF Speed":
+				var sp = Std.parseInt(v1);
+				gfSpeed = (sp == null || sp < 1) ? 1 : sp;
+			case "Add Camera Zoom":
+				if (instant)
+					return;
+				if (camZoom < 1.35 && zoomsAllowed)
+				{
+					camZoom += Math.isNaN(f1) ? 0.015 : f1;
+					if (hudCam != null)
+						hudCam.zoom += Math.isNaN(f2) ? 0.03 : f2;
+				}
+			case "Play Animation":
+				if (instant)
+					return;
+				var ch = eventTarget(v2, dad);
+				if (ch.animation.getByName(v1) != null)
+					ch.playAnim(v1, true);
+			case "Camera Settings":
+				// Older Claude Engine charts (song-wide camera settings, changed from here on)
+				var cs = camSettings.side(v1);
+				cs.applyText(v2);
+				var isBf = cs == camSettings.bf;
+				if (!useCharTriggers && camTarget == (isBf ? 0 : 1))
+					focus(!isBf, cs, instant);
+			case "Character Camera":
+				// One trigger: look at this character with this trigger's own settings
+				var cs = new CameraSide();
+				cs.applyText(v2);
+				var opp = !isBf(v1);
+				camForced = false;
+				focus(opp, cs, instant);
+			case "Beat Zoom":
+				applyBeatZoom(v1, v2);
+			case "Camera Follow Pos":
+				if (Math.isNaN(f1) && Math.isNaN(f2))
+					camForced = false;
+				else
+				{
+					camForced = true;
+					if (camMoving)
+						stopCameraMove();
+					camFollow.setPosition(Math.isNaN(f1) ? 0 : f1, Math.isNaN(f2) ? 0 : f2);
+					if (instant)
+						cam.focusOn(camFollow.getPosition());
+				}
+			case "Screen Shake":
+				if (instant)
+					return;
+				for (pair in [{v: v1, c: cam}, {v: v2, c: hudCam}])
+				{
+					if (pair.c == null)
+						continue;
+					var parts = pair.v.split(",");
+					var dur = Std.parseFloat(parts[0]);
+					var amt = parts.length > 1 ? Std.parseFloat(parts[1]) : Math.NaN;
+					if (!Math.isNaN(dur) && !Math.isNaN(amt) && dur > 0 && amt != 0)
+						pair.c.shake(amt, dur);
+				}
+			default:
+				if (TriggerSystem.isTrigger(name))
+				{
+					if (instant && name == "Pulse Group")
+						return;
+					triggers.run(name, v1, v2, time, instant);
+				}
+		}
+	}
+
+	public static function isBf(who:String):Bool
+	{
+		var w = who == null ? "" : who.trim().toLowerCase();
+		return w == "bf" || w == "boyfriend" || w == "player" || w == "0";
+	}
+
+	/**
+		"Beat Zoom" event. Value 1: on / off. Value 2 (all optional): game=0.015 hud=0.03 every=4 speed=1
+		- game / hud: how far each camera zooms in (0 = that camera doesn't zoom)
+		- every: every how many beats; speed: how fast it eases back (1 = original, 2 = twice as fast)
+		"default" (in either value) = back to the original game's beat zoom.
+	**/
+	public function applyBeatZoom(v1:String, v2:String):Void
+	{
+		var a = v1 == null ? "" : v1.trim().toLowerCase();
+		var p = TriggerSystem.params(v2);
+		if (a == "default" || p.exists("default"))
+		{
+			bzOn = true;
+			bzGame = 0.015;
+			bzHud = 0.03;
+			bzEvery = 4;
+			bzSpeed = 1;
+			return;
+		}
+		if (a == "off" || a == "false" || a == "0")
+			bzOn = false;
+		else if (a == "on" || a == "true" || a == "1" || a == "")
+		{
+			bzOn = true;
+			camZooming = true;
+		}
+		inline function n(k:String, d:Float):Float
+		{
+			var f = p.exists(k) ? Std.parseFloat(p.get(k)) : Math.NaN;
+			return Math.isNaN(f) ? d : f;
+		}
+		bzGame = n("game", bzGame);
+		bzHud = n("hud", bzHud);
+		bzEvery = Std.int(Math.max(1, n("every", bzEvery)));
+		bzSpeed = Math.max(0.05, n("speed", bzSpeed));
+	}
+
+	/**
+		Jump to a point of the song (preview scrubbing): put everything back as it was at the start,
+		then apply every lasting event before `time` instantly, and aim the camera with no transition.
+	**/
+	public function seek(time:Float, events:Array<ChartEvent>, sectionMustHitAt:Float->Bool):Void
+	{
+		triggers.resetAll();
+		camForced = false;
+		zoomOverride = false;
+		defaultCamZoom = stageZoom;
+		camTarget = -1;
+		camSettings = CameraSettings.fromJson(song.camera);
+		bzOn = true;
+		bzGame = 0.015;
+		bzHud = 0.03;
+		bzEvery = 4;
+		bzSpeed = 1;
+		gfSpeed = 1;
+		if (zoomTween != null)
+			zoomTween.cancel();
+		stopCameraMove();
+		var sorted = events.copy();
+		sorted.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+		for (e in sorted)
+		{
+			if (e.time > time)
+				continue;
+			// Moved groups are where they were at this event's time (the camera aims at characters as they were then)
+			triggers.update(e.time);
+			if (e.name == "Camera Trigger")
+			{
+				// zoom / move / reset land at their end state; a shake or flash is over by now
+				var a = e.value1 == null ? "" : e.value1.trim().toLowerCase();
+				if (a != "shake" && a != "flash")
+					triggers.run(e.name, e.value1, e.value2, e.time, true);
+			}
+			else if (TriggerSystem.isTrigger(e.name))
+				triggers.run(e.name, e.value1, e.value2, e.time, false); // triggers.update() puts it where it should be by now
+			else if (handles(e.name))
+				runEvent(e.name, e.value1, e.value2, e.time, true);
+		}
+		// Put moved groups (characters too) where they are by now, THEN aim the camera at them
+		triggers.update(time);
+		if (!camForced)
+		{
+			if (!useCharTriggers)
+			{
+				var mh = sectionMustHitAt(time);
+				focus(!mh, camSettings != null ? (mh ? camSettings.bf : camSettings.dad) : null, true);
+			}
+			else if (camTarget < 0)
+				focus(false, null, true);
+			else
+			{
+				// The trigger already set where to look; just be there
+				stopCameraMove();
+				cam.focusOn(camFollow.getPosition());
+			}
+		}
+		camZoom = defaultCamZoom;
+	}
+}

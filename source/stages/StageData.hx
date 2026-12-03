@@ -22,6 +22,10 @@ typedef StageFile =
 	@:optional var camera_opponent:Array<Float>;
 	@:optional var camera_girlfriend:Array<Float>;
 	@:optional var camera_speed:Null<Float>;
+	/** Claude Engine: camera zoom when looking at each character (missing or 0 = the stage's defaultZoom). **/
+	@:optional var camera_boyfriend_zoom:Null<Float>;
+	@:optional var camera_opponent_zoom:Null<Float>;
+	@:optional var camera_girlfriend_zoom:Null<Float>;
 	@:optional var objects:Array<Dynamic>;
 }
 
@@ -29,6 +33,12 @@ class StageData
 {
 	/** Stages that were asked for but not found this session (for the compatibility report). **/
 	public static var missing:Array<String> = [];
+
+	/**
+		Stage editor "Test this Stage": the unsaved stage, used instead of the file with that name
+		until the test ends (null = normal).
+	**/
+	public static var testOverride:{name:String, file:StageFile} = null;
 
 	public static function dummy():StageFile
 	{
@@ -74,6 +84,13 @@ class StageData
 	/** Load stages/<name>.json (mods first). Missing or broken files fall back to the default stage. **/
 	public static function getFile(name:String):StageFile
 	{
+		if (testOverride != null && testOverride.name == name)
+		{
+			var f:StageFile = cast Json.parse(Json.stringify(testOverride.file));
+			if (f.objects == null)
+				f.objects = [];
+			return f;
+		}
 		var raw = Paths.getText('stages/' + name + '.json');
 		if (raw != null)
 		{
@@ -98,9 +115,11 @@ class StageData
 
 	/**
 		Create the stage's objects in order. `placeCharacter` is called where the file puts
-		the gf / dad / boyfriend layers. Returns the objects by name.
+		the gf / dad / boyfriend layers. Returns the objects by name. `charGroups` (optional) gets the
+		trigger groups of each character slot ("gf" / "dad" / "boyfriend").
 	**/
-	public static function buildObjects(objects:Array<Dynamic>, add:FlxBasic->Void, placeCharacter:String->Void):Map<String, StageSprite>
+	public static function buildObjects(objects:Array<Dynamic>, add:FlxBasic->Void, placeCharacter:String->Void,
+			?charGroups:Map<String, Array<String>>):Map<String, StageSprite>
 	{
 		var made:Map<String, StageSprite> = new Map();
 		for (data in objects)
@@ -108,18 +127,19 @@ class StageData
 			var type:String = data.type;
 			switch (type)
 			{
-				case 'gf' | 'gfGroup':
-					placeCharacter('gf');
-				case 'dad' | 'dadGroup':
-					placeCharacter('dad');
-				case 'boyfriend' | 'boyfriendGroup':
-					placeCharacter('boyfriend');
+				case 'gf' | 'gfGroup' | 'dad' | 'dadGroup' | 'boyfriend' | 'boyfriendGroup':
+					var slot = type.startsWith('gf') ? 'gf' : (type.startsWith('dad') ? 'dad' : 'boyfriend');
+					if (charGroups != null)
+						charGroups.set(slot, groupsOf(data));
+					placeCharacter(slot);
 				case 'sprite' | 'animatedSprite' | 'square':
 					var spr = makeSprite(data);
 					if (spr == null)
 						continue;
 					add(spr);
-					var g:Dynamic = Reflect.field(data, "groups");
+					if (data == null)
+			return [];
+		var g:Dynamic = Reflect.field(data, "groups");
 					if (g != null && Std.is(g, Array))
 						spr.groups = [for (x in (g : Array<Dynamic>)) Std.string(x)];
 					var name:String = data.name;
@@ -132,6 +152,25 @@ class StageData
 			}
 		}
 		return made;
+	}
+
+	/** An object's trigger groups (stage file field "groups": [1, 2] or ["sky"]). **/
+	public static function groupsOf(data:Dynamic):Array<String>
+	{
+		if (data == null)
+			return [];
+		var g:Dynamic = Reflect.field(data, "groups");
+		if (g == null || !Std.isOfType(g, Array))
+			return [];
+		return [for (x in (g : Array<Dynamic>)) if (Std.string(x).trim() != "") Std.string(x).trim()];
+	}
+
+	/** Camera zoom for a character (0 boyfriend, 1 opponent, 2 girlfriend): its own, or the stage's. **/
+	public static function charZoom(f:StageFile, target:Int):Float
+	{
+		var key = target == 0 ? "camera_boyfriend_zoom" : (target == 1 ? "camera_opponent_zoom" : "camera_girlfriend_zoom");
+		var z = num(Reflect.field(f, key), 0);
+		return (Math.isNaN(z) || z <= 0) ? num(f.defaultZoom, 0.9) : z;
 	}
 
 	/** Make one picture / animated / square object (null if its picture is missing). Used by the game and the stage editor. **/

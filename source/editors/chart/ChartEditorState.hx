@@ -963,7 +963,7 @@ class ChartEditorState extends MusicBeatState
 	{
 		var n = cameraTriggers().length;
 		if (selectedEvent != null && selectedEvent.name == CC)
-			camStatus.text = "Selected: camera → " + (SongScene.isBf(selectedEvent.value1) ? "Boyfriend" : "Opponent") + " at " + ChartChecker.fmt(selectedEvent.time)
+			camStatus.text = "Selected: camera → " + camWho(selectedEvent.value1) + " at " + ChartChecker.fmt(selectedEvent.time)
 				+ "\n(" + n + " camera triggers in this chart)";
 		else
 			camStatus.text = "None selected: use the buttons above or click one in the events lane. (" + n + " in this chart)";
@@ -2729,6 +2729,9 @@ class ChartEditorState extends MusicBeatState
 		character of a trigger that sits on a turn change in step with that section's Must hit.
 		Triggers placed anywhere else are left alone.
 	**/
+	static function camWho(v:String):String
+		return SongScene.isGf(v) ? "Girlfriend" : (SongScene.isBf(v) ? "Boyfriend" : "Opponent");
+
 	function syncCameraTriggers(e:ChartEdit, ?old:Map<String, CameraSide>):Int
 	{
 		var added = 0;
@@ -2741,7 +2744,7 @@ class ChartEditorState extends MusicBeatState
 				e.addEvent(new ChartEvent(p.time, CC, who, old != null ? initialSettings(old, p.bf, p.time) : ""));
 				added++;
 			}
-			else if (SongScene.isBf(ex.value1) != p.bf)
+			else if (!SongScene.isGf(ex.value1) && SongScene.isBf(ex.value1) != p.bf) // Girlfriend triggers are yours: left alone
 			{
 				e.modifyEvent(ex);
 				ex.value1 = who;
@@ -4141,7 +4144,7 @@ class ChartEditorState extends MusicBeatState
 			var sel = e == selectedEvent;
 			var c:FlxColor = ChartDefs.SUPPORTED_IN_GAME.indexOf(e.name) >= 0 ? UI.ACCENT_2 : 0xFFB08AD6;
 			if (e.name == CC)
-				c = SongScene.isBf(e.value1) ? 0xFF31A2FD : 0xFFC46BFF;
+				c = SongScene.isGf(e.value1) ? 0xFFFF5C8A : (SongScene.isBf(e.value1) ? 0xFF31A2FD : 0xFFC46BFF);
 			else if (e.name == SongScene.BEAT_ZOOM)
 				c = 0xFFFFC94D;
 			for (r in 0...7)
@@ -4152,7 +4155,7 @@ class ChartEditorState extends MusicBeatState
 			var t = takeText();
 			var txt = e.name;
 			if (e.name == CC)
-				txt = "Camera → " + (SongScene.isBf(e.value1) ? "Boyfriend" : "Opponent") + (e.value2.trim() != "" ? "  (custom: " + e.value2 + ")" : "  (default)");
+				txt = "Camera → " + camWho(e.value1) + (e.value2.trim() != "" ? "  (custom: " + e.value2 + ")" : "  (default)");
 			else if (e.value1 != "" || e.value2 != "")
 				txt += "  (" + [for (v in [e.value1, e.value2]) if (v.trim() != "") v].join(", ") + ")";
 			if (txt.length > 40)

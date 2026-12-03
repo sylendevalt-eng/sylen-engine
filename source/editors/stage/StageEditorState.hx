@@ -11,6 +11,7 @@ import flixel.math.FlxPoint;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import haxe.Json;
+import scene.SongScene;
 import stages.StageData;
 import stages.StageSprite;
 
@@ -97,17 +98,45 @@ class StageEditorState extends MusicBeatState
 	var animFirst:UICheckbox;
 	var animInfo:FlxText;
 	// Stage tab
-	var zoomStep:UIStepper;
 	var dirField:UITextField;
 	var pixelCheck:UICheckbox;
 	var hideGfCheck:UICheckbox;
-	var camSpeedStep:UIStepper;
 	var bfField:UITextField;
 	var gfField:UITextField;
 	var dadField:UITextField;
 
+	// Camera tab
+	var zoomStep:UIStepper;
+	var camSpeedStep:UIStepper;
+	var camOffX:Array<UIStepper> = [];
+	var camOffY:Array<UIStepper> = [];
+	var camZoomStep:Array<UIStepper> = [];
+	var groupsField:UITextField;
+
+	// Parallax preview (off = every layer stays where it is placed, on = layers move like in the game)
+	var parallaxOn:Bool = false;
+	var parallaxButton:UIButton;
+
+	// Camera markers (0 Boyfriend, 1 opponent, 2 Girlfriend): drawn in the world camera, draggable
+	static var MARKER_NAMES = ["Boyfriend", "Opponent", "Girlfriend"];
+	static var MARKER_COLORS = [0xFF31A2FD, 0xFFC46BFF, 0xFFFF5C8A];
+	static var MARKER_KEYS = ["camera_boyfriend", "camera_opponent", "camera_girlfriend"];
+	var markerParts:Array<Array<FlxSprite>> = [];
+	var markerLabels:Array<FlxText> = [];
+	var showMarkers:Bool = true;
+	/** Which camera spot the yellow game box shows (2 = Girlfriend = where songs start). **/
+	var frameTarget:Int = 2;
+	var dragMarker:Int = -1;
+
+	// Trigger groups: outlines on the members of the group being shown
+	var groupShown:String = null;
+	var groupBoxes:Array<Array<FlxSprite>> = [];
+
+	/** The editor as it was before "Test this Stage" (restored when the test ends). **/
+	static var session:Dynamic = null;
+
 	// mouse
-	var dragMode:Int = 0; // 1 move, 2 resize, 3 pan
+	var dragMode:Int = 0; // 1 move, 2 resize, 3 pan, 4 camera marker
 	var dragStart:FlxPoint = FlxPoint.get();
 	var dragObjStart:FlxPoint = FlxPoint.get();
 	var dragScaleStart:FlxPoint = FlxPoint.get();
@@ -120,6 +149,8 @@ class StageEditorState extends MusicBeatState
 	{
 		super();
 		stageName = name == null || name == "" ? "stage" : name;
+		if (name != null && name != "")
+			session = null; // opening a stage by name: start fresh
 	}
 
 	override function create()
@@ -164,6 +195,27 @@ class StageEditorState extends MusicBeatState
 		handle = new FlxSprite().makeGraphic(12, 12, FlxColor.WHITE);
 		handle.color = UI.ACCENT;
 		overlay.add(handle);
+		for (t in 0...3)
+		{
+			var parts = [];
+			for (k in 0...4)
+			{
+				var s = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+				s.color = k == 3 ? 0xFF000000 : MARKER_COLORS[t];
+				parts.push(s);
+			}
+			// draw order: black backing square, then the cross, then the centre
+			overlay.add(parts[3]);
+			overlay.add(parts[0]);
+			overlay.add(parts[1]);
+			overlay.add(parts[2]);
+			markerParts.push(parts);
+			var l = new FlxText(0, 0, 0, MARKER_NAMES[t] + " camera", 14);
+			l.setBorderStyle(OUTLINE, 0xFF000000, 2);
+			l.color = MARKER_COLORS[t];
+			markerLabels.push(l);
+			overlay.add(l);
+		}
 
 		buildChrome();
 		buildPanels();
@@ -171,7 +223,11 @@ class StageEditorState extends MusicBeatState
 		add(toast);
 		add(new UITooltip());
 
-		openStage(stageName);
+		if (session != null && stageName == "stage")
+			restoreSession();
+		else
+			openStage(stageName);
+		session = null;
 		super.create();
 	}
 
@@ -198,13 +254,19 @@ class StageEditorState extends MusicBeatState
 			add(new UIButton(bx, 2, w, 22, m.name, function() new UIMenuPopup(bx, 26, make()).open()));
 			mx += w + 2;
 		}
+		mx += 16;
+		parallaxButton = new UIButton(mx, 2, 116, 22, "Parallax: off", toggleParallax,
+			"Off: layers stay where they are placed (easier to line up). On: layers move at their parallax speeds like in the game (P).", 11);
+		add(parallaxButton);
+		mx += 120;
+		add(new UIButton(mx, 2, 128, 22, "▶ Test this Stage", testStage, "Play a song on this stage, unsaved changes included", 11));
 		titleText = UI.text(300, 5, FlxG.width - 310, "", 12, UI.TEXT_QUIET);
 		titleText.alignment = RIGHT;
 		add(titleText);
 		add(UI.box(8, PY, 302, 650, UI.PANEL, UI.BORDER));
 		add(UI.box(PX - 1, PY - 1, PW + 2, PH + 2, 0x00000000, UI.BORDER));
 		add(UI.text(12, 690, FlxG.width - 24,
-			"Click: select · Drag: move · Corner square: resize (Alt = free) · Right-drag: pan · Wheel: zoom · Arrows: nudge (Shift ×10) · Del: delete · Ctrl+S: save",
+			"Click: select · Drag: move · Corner: resize (Alt = free) · Right-drag: pan · Wheel: zoom · Arrows: nudge · 1/2/3: camera views · P: parallax · Ctrl+S: save",
 			12, UI.TEXT));
 		statusText = UI.text(12, 704, FlxG.width - 24, "", 11, UI.TEXT_QUIET);
 		add(statusText);
@@ -219,11 +281,11 @@ class StageEditorState extends MusicBeatState
 
 	function buildPanels():Void
 	{
-		var names = ["Objects", "Look", "Anims", "Stage"];
+		var names = ["Objects", "Look", "Anims", "Camera", "Stage"];
 		for (i in 0...names.length)
 		{
 			var idx = i;
-			var b = new UIButton(14 + i * 73, PY + 6, 71, 24, names[i], function() selectTab(idx), null, 11);
+			var b = new UIButton(14 + i * 58, PY + 6, 56, 24, names[i], function() selectTab(idx), null, 11);
 			tabButtons.push(b);
 			add(b);
 			var g = new FlxSpriteGroup();
@@ -233,7 +295,8 @@ class StageEditorState extends MusicBeatState
 		buildObjectsTab(tabGroups[0]);
 		buildLookTab(tabGroups[1]);
 		buildAnimsTab(tabGroups[2]);
-		buildStageTab(tabGroups[3]);
+		buildCameraTab(tabGroups[3]);
+		buildStageTab(tabGroups[4]);
 		selectTab(0);
 	}
 
@@ -304,6 +367,15 @@ class StageEditorState extends MusicBeatState
 		scrollY = new UIStepper(x + 188, y - 2, 94, 1, 0.05, 0, 5, 2, function(v) editObj("Parallax", function(o) setArr(o, "scroll", 1, v, 1)));
 		g.add(scrollX);
 		g.add(scrollY);
+		y += 34;
+		g.add(UI.rect(x, y - 8, 280, 1, UI.BORDER));
+		label(g, x, y, "Groups");
+		groupsField = new UITextField(x + 90, y - 2, 162, "", function(v) setGroups([for (p in v.split(",")) if (p.trim() != "") p.trim()]),
+			"Groups this object is in, separated by commas (e.g. sky, front). A trigger aimed at a group moves / changes all its objects.");
+		g.add(groupsField);
+		g.add(new UIButton(x + 256, y - 2, 26, 22, "…", groupsMenu, "Join / leave groups, make, rename or show a group"));
+		y += 26;
+		label(g, x, y, "Characters can be in groups too. Triggers use group names like object names.", true, 284);
 	}
 
 	function buildLookTab(g:FlxSpriteGroup):Void
@@ -409,16 +481,6 @@ class StageEditorState extends MusicBeatState
 	function buildStageTab(g:FlxSpriteGroup):Void
 	{
 		var x = 18, y = PY + 40;
-		label(g, x, y, "Camera zoom");
-		zoomStep = new UIStepper(x + 120, y - 2, 162, 0.9, 0.05, 0.05, 5, 2, function(v) editStage("Zoom", function() file.defaultZoom = v),
-			"The stage's normal camera zoom (bigger = closer). The yellow box shows the game screen at this zoom.");
-		g.add(zoomStep);
-		y += 28;
-		label(g, x, y, "Camera speed");
-		camSpeedStep = new UIStepper(x + 120, y - 2, 162, 1, 0.1, 0.1, 10, 2, function(v) editStage("Camera speed", function() file.camera_speed = v),
-			"How fast the camera follows (Psych setting)");
-		g.add(camSpeedStep);
-		y += 28;
 		label(g, x, y, "Folder");
 		dirField = new UITextField(x + 120, y - 2, 162, "", function(v) editStage("Folder", function() file.directory = v.trim()),
 			"Psych's shared folder for this stage's files (blank = none)");
@@ -440,6 +502,47 @@ class StageEditorState extends MusicBeatState
 		dadField = charField(g, x, y, "Opponent", function(v) previewChars.dad = v);
 		y += 34;
 		label(g, x, y, "Drag the characters in the view to set where they stand. Their spots are saved in the stage.", true, 284);
+	}
+
+	function buildCameraTab(g:FlxSpriteGroup):Void
+	{
+		var x = 18, y = PY + 40;
+		label(g, x, y, "Stage zoom");
+		zoomStep = new UIStepper(x + 120, y - 2, 162, 0.9, 0.05, 0.05, 5, 2, function(v) editStage("Zoom", function() file.defaultZoom = v),
+			"The stage's normal camera zoom (bigger = closer). Used for every character whose own zoom is 0.");
+		g.add(zoomStep);
+		y += 28;
+		label(g, x, y, "Camera speed");
+		camSpeedStep = new UIStepper(x + 120, y - 2, 162, 1, 0.1, 0.1, 10, 2, function(v) editStage("Camera speed", function() file.camera_speed = v),
+			"How fast the camera follows (Psych setting)");
+		g.add(camSpeedStep);
+		y += 34;
+		for (t in 0...3)
+		{
+			var tt = t;
+			g.add(UI.rect(x, y - 8, 280, 1, UI.BORDER));
+			var head = label(g, x, y, MARKER_NAMES[t] + " camera", false, 180);
+			head.color = MARKER_COLORS[t];
+			g.add(new UIButton(x + 196, y - 3, 86, 22, "Look", function() centerView(tt), "Show what the game shows when the camera is on " + MARKER_NAMES[t]
+				+ " (key " + (t == 1 ? 1 : (t == 2 ? 2 : 3)) + ")", 11));
+			y += 26;
+			label(g, x, y, "Offset X / Y");
+			var sx = new UIStepper(x + 100, y - 2, 89, 0, 10, -9999, 9999, 0, function(v) setCamOffset(tt, v, null),
+				"Moves this camera spot (also by dragging its cross in the view)");
+			var sy = new UIStepper(x + 193, y - 2, 89, 0, 10, -9999, 9999, 0, function(v) setCamOffset(tt, null, v));
+			g.add(sx);
+			g.add(sy);
+			camOffX.push(sx);
+			camOffY.push(sy);
+			y += 28;
+			label(g, x, y, "Zoom");
+			var z = new UIStepper(x + 100, y - 2, 182, 0, 0.05, 0, 5, 2, function(v) setCamZoom(tt, v),
+				"Camera zoom when looking at " + MARKER_NAMES[t] + ". 0 = the stage zoom. Character Camera triggers use this unless they set their own zoom.");
+			g.add(z);
+			camZoomStep.push(z);
+			y += 36;
+		}
+		label(g, x, y - 6, "Character Camera triggers start from these spots and zooms; a trigger's own offset is added on top and its own zoom replaces this one.", true, 284);
 	}
 
 	function charField(g:FlxSpriteGroup, x:Float, y:Float, name:String, set:String->Void):UITextField
@@ -500,6 +603,8 @@ class StageEditorState extends MusicBeatState
 		if (file.defaultZoom == null)
 			file.defaultZoom = 0.9;
 		stageName = name;
+		groupShown = null;
+		frameTarget = 2;
 		savedText = raw == null ? "" : Json.stringify(file);
 		undoStack = [];
 		redoStack = [];
@@ -647,14 +752,56 @@ class StageEditorState extends MusicBeatState
 			var p:Array<Float> = Reflect.field(file, posKey(charSlot(o)));
 			c.setPosition(p[0] + c.positionArray[0], p[1] + c.positionArray[1]);
 			c.alpha = (charSlot(o) == "gf" && file.hide_girlfriend == true) ? 0.35 : 1; // hidden Girlfriend still shown faintly to place her
-			return;
 		}
-		if (missingImage[i])
-		{
+		else if (missingImage[i])
 			s.setPosition(StageData.num(o.x, 0), StageData.num(o.y, 0));
+		else
+			StageData.applyProps(s, o);
+		adjustView(i);
+	}
+
+	/** The parallax an object has in the game (Girlfriend 0.95 like the game, objects their own). **/
+	function trueScroll(i:Int):FlxPoint
+	{
+		var o = objects()[i];
+		if (isChar(o))
+			return charSlot(o) == "gf" ? FlxPoint.get(0.95, 0.95) : FlxPoint.get(1, 1);
+		var sc:Array<Float> = o.scroll;
+		return sc == null ? FlxPoint.get(1, 1) : FlxPoint.get(StageData.num(sc[0], 1), StageData.num(sc[1], 1));
+	}
+
+	/**
+		Parallax preview. Off: every layer moves 1:1 with the view, so it stays where it is placed.
+		On: layers get their real parallax. The editor's view is smaller than the game screen, which would
+		shift far layers a little; they are moved by that amount so that, centred on the same spot, the
+		view shows exactly what the game shows.
+	**/
+	function adjustView(i:Int):Void
+	{
+		var s = sprites[i];
+		if (s == null)
 			return;
+		var sf = trueScroll(i);
+		if (parallaxOn)
+		{
+			s.scrollFactor.set(sf.x, sf.y);
+			s.x += (PW / 2 - FlxG.width / 2) * (1 - sf.x);
+			s.y += (PH / 2 - FlxG.height / 2) * (1 - sf.y);
 		}
-		StageData.applyProps(s, o);
+		else
+			s.scrollFactor.set(1, 1);
+		sf.put();
+	}
+
+	function toggleParallax():Void
+	{
+		parallaxOn = !parallaxOn;
+		parallaxButton.label.text = parallaxOn ? "Parallax: ON" : "Parallax: off";
+		parallaxButton.toggled = parallaxOn;
+		for (i in 0...sprites.length)
+			applyObject(i);
+		toast.show(parallaxOn ? "Parallax on: layers move like in the game. Press 1 / 2 / 3 to look from a camera spot." : "Parallax off: layers stay where they are placed",
+			null, 2.5);
 	}
 
 	function stagePath():String
@@ -862,6 +1009,7 @@ class StageEditorState extends MusicBeatState
 		world.insert(idx < 0 ? world.length : idx, s);
 		sprites[i] = s;
 		spriteKeys[i] = buildKey(objects()[i]);
+		applyObject(i);
 	}
 
 	function newObjectData(type:String):Dynamic
@@ -1062,36 +1210,356 @@ class StageEditorState extends MusicBeatState
 	// View: camera, selection outline, game frame
 	// =====================================================================
 
-	/** Look at the stage like the game does at the start: Girlfriend's camera spot at the stage zoom. **/
-	function centerView():Void
+	/**
+		Look from a camera spot like the game does (t: 0 Boyfriend, 1 opponent, 2 Girlfriend = where
+		songs start), at that spot's zoom. With parallax on, the view then matches the game.
+	**/
+	function centerView(t:Int = 2):Void
 	{
-		var mid = gfCameraPoint();
-		camWorld.zoom = StageData.num(file.defaultZoom, 0.9) * (PW / FlxG.width);
+		frameTarget = t;
+		var mid = cameraPoint(t);
+		camWorld.zoom = StageData.charZoom(file, t) * (PW / FlxG.width);
 		camWorld.focusOn(mid);
+		mid.put();
 	}
 
-	function gfCameraPoint():FlxPoint
+	/** The world point the game camera looks at for a character (same code as the game). **/
+	function cameraPoint(t:Int):FlxPoint
 	{
+		var slot = t == 0 ? "boyfriend" : (t == 1 ? "dad" : "gf");
 		for (i in 0...objects().length)
-			if (isChar(objects()[i]) && charSlot(objects()[i]) == "gf")
+			if (isChar(objects()[i]) && charSlot(objects()[i]) == slot && sprites[i] != null)
 			{
 				var c:Character = cast sprites[i];
-				var m = c.getGraphicMidpoint();
-				return FlxPoint.get(m.x + c.cameraPosition[0], m.y + c.cameraPosition[1]);
+				// the camera works with where the character really stands (not the parallax preview shift)
+				var px = c.x, py = c.y;
+				var p:Array<Float> = Reflect.field(file, posKey(slot));
+				c.x = p[0] + c.positionArray[0];
+				c.y = p[1] + c.positionArray[1];
+				var pt = SongScene.cameraPoint(t, c, Reflect.field(file, MARKER_KEYS[t]));
+				c.x = px;
+				c.y = py;
+				return pt;
 			}
 		return FlxPoint.get(640, 360);
 	}
 
-	/** Yellow box: what the game screen (1280x720) shows at the stage's zoom, around Girlfriend's camera spot. **/
+	/** Yellow box: what the game screen (1280x720) shows when the camera is on the chosen spot, at its zoom. **/
 	function updateGameFrame():Void
 	{
 		if (sprites.length == 0)
 			return;
-		var z = StageData.num(file.defaultZoom, 0.9);
+		var z = StageData.charZoom(file, frameTarget);
 		var w = FlxG.width / z, h = FlxG.height / z;
-		var c = gfCameraPoint();
+		var c = cameraPoint(frameTarget);
 		var t = 2 / camWorld.zoom;
 		box(gameFrame, c.x - w / 2, c.y - h / 2, w, h, t);
+		c.put();
+	}
+
+	/** Camera markers: a cross for each character's camera spot. **/
+	function updateMarkers():Void
+	{
+		var z = camWorld.zoom;
+		for (t in 0...3)
+		{
+			var parts = markerParts[t];
+			var vis = showMarkers && sprites.length > 0;
+			for (s in parts)
+				s.visible = vis;
+			markerLabels[t].visible = vis;
+			if (!vis)
+				continue;
+			var c = cameraPoint(t);
+			var len = 22 / z, th = (t == frameTarget ? 4 : 2) / z, dot = 8 / z;
+			place(parts[3], c.x - dot, c.y - dot, dot * 2, dot * 2);
+			place(parts[0], c.x - len, c.y - th / 2, len * 2, th);
+			place(parts[1], c.x - th / 2, c.y - len, th, len * 2);
+			place(parts[2], c.x - dot / 2, c.y - dot / 2, dot, dot);
+			var l = markerLabels[t];
+			l.scale.set(1 / z, 1 / z);
+			l.updateHitbox();
+			var zz = StageData.charZoom(file, t);
+			var own = StageData.num(Reflect.field(file, MARKER_KEYS[t] + "_zoom"), 0) > 0;
+			l.text = MARKER_NAMES[t] + " camera" + (own ? "  (zoom " + Math.round(zz * 100) / 100 + ")" : "");
+			l.setPosition(c.x + len + 4 / z, c.y - l.height / 2);
+			c.put();
+		}
+	}
+
+	/** Index of the camera marker under the mouse, or -1. **/
+	function markerAt(p:FlxPoint):Int
+	{
+		if (!showMarkers)
+			return -1;
+		var r = 14 / camWorld.zoom;
+		for (t in [frameTarget, 0, 1, 2])
+		{
+			var c = cameraPoint(t);
+			var hit = Math.abs(p.x - c.x) <= r && Math.abs(p.y - c.y) <= r;
+			c.put();
+			if (hit)
+				return t;
+		}
+		return -1;
+	}
+
+	function camOffset(t:Int):Array<Float>
+	{
+		var a:Array<Float> = Reflect.field(file, MARKER_KEYS[t]);
+		if (a == null || a.length < 2)
+		{
+			a = [0, 0];
+			Reflect.setField(file, MARKER_KEYS[t], a);
+		}
+		return a;
+	}
+
+	function setCamOffset(t:Int, x:Null<Float>, y:Null<Float>):Void
+	{
+		var before = snapshot();
+		var a = camOffset(t);
+		if (x != null)
+			a[0] = x;
+		if (y != null)
+			a[1] = y;
+		pushUndo(before);
+		refreshPanels();
+	}
+
+	function setCamZoom(t:Int, v:Float):Void
+	{
+		editStage("Camera zoom", function()
+		{
+			if (v <= 0)
+				Reflect.deleteField(file, MARKER_KEYS[t] + "_zoom");
+			else
+				Reflect.setField(file, MARKER_KEYS[t] + "_zoom", v);
+		});
+	}
+
+	// ---- Trigger groups ----
+
+	/** Every group name used in the stage (sorted). **/
+	function allGroups():Array<String>
+	{
+		var out:Array<String> = [];
+		for (o in objects())
+			for (g in StageData.groupsOf(o))
+				if (out.indexOf(g) < 0)
+					out.push(g);
+		out.sort(function(a, b) return Reflect.compare(a.toLowerCase(), b.toLowerCase()));
+		return out;
+	}
+
+	function setGroups(list:Array<String>):Void
+	{
+		var o = selObj();
+		if (o == null)
+		{
+			toast.show("Select an object first");
+			refreshPanels();
+			return;
+		}
+		var clean:Array<String> = [];
+		for (g in list)
+			if (clean.indexOf(g) < 0)
+				clean.push(g);
+		var before = snapshot();
+		if (clean.length == 0)
+			Reflect.deleteField(o, "groups");
+		else
+			o.groups = clean;
+		pushUndo(before);
+		refreshPanels();
+	}
+
+	function groupsMenu():Void
+	{
+		var o = selObj();
+		var items:Array<UIMenuItem> = [];
+		var groups = allGroups();
+		if (o != null)
+		{
+			var mine = StageData.groupsOf(o);
+			for (g in groups)
+			{
+				var gg = g;
+				items.push({
+					label: "In group \"" + g + "\"",
+					checked: function() return StageData.groupsOf(selObj()).indexOf(gg) >= 0,
+					action: function()
+					{
+						var cur = StageData.groupsOf(selObj());
+						if (cur.indexOf(gg) >= 0)
+							cur.remove(gg);
+						else
+							cur.push(gg);
+						setGroups(cur);
+					}
+				});
+			}
+			items.push({
+				label: "New group…",
+				action: function() UIDialog.prompt("New group", "Name for the group (the selected object joins it). Triggers use this name.", "group" + (groups.length + 1),
+					function(t)
+					{
+						t = t.trim().replace(",", "");
+						if (t == "")
+							return;
+						var cur = StageData.groupsOf(selObj());
+						if (cur.indexOf(t) < 0)
+							cur.push(t);
+						setGroups(cur);
+					})
+			});
+			items.push({label: "", separator: true});
+		}
+		items.push({label: "Rename a group…", enabled: function() return groups.length > 0, action: function() pickGroup(renameGroup)});
+		items.push({label: "Show a group's members…", enabled: function() return groups.length > 0, action: function() pickGroup(function(g)
+		{
+			groupShown = g;
+			var n = Lambda.count(objects(), function(x) return StageData.groupsOf(x).indexOf(g) >= 0);
+			toast.show("Group \"" + g + "\": " + n + " object" + (n == 1 ? "" : "s") + " (green boxes)", null, 2.5);
+		})});
+		if (groupShown != null)
+			items.push({label: "Stop showing \"" + groupShown + "\"", action: function() groupShown = null});
+		new UIMenuPopup(Std.int(Math.min(FlxG.mouse.screenX, FlxG.width - 300)), Std.int(FlxG.mouse.screenY + 10), items).open();
+	}
+
+	function pickGroup(then:String->Void):Void
+		new UIListPopup(FlxG.mouse.screenX - 150, FlxG.mouse.screenY, 260, allGroups(), groupShown == null ? "" : groupShown, then).open();
+
+	function renameGroup(old:String):Void
+	{
+		UIDialog.prompt("Rename group", "New name for \"" + old + "\". Triggers in your charts that use the old name need the new one.", old, function(t)
+		{
+			t = t.trim().replace(",", "");
+			if (t == "" || t == old)
+				return;
+			var before = snapshot();
+			for (o in objects())
+			{
+				var g = StageData.groupsOf(o);
+				var k = g.indexOf(old);
+				if (k < 0)
+					continue;
+				if (g.indexOf(t) >= 0)
+					g.splice(k, 1);
+				else
+					g[k] = t;
+				o.groups = g;
+			}
+			if (groupShown == old)
+				groupShown = t;
+			pushUndo(before);
+			refreshPanels();
+			toast.show("Renamed \"" + old + "\" to \"" + t + "\"", UI.GOOD, 2.5);
+		});
+	}
+
+	/** Green boxes around the members of the group being shown. **/
+	function updateGroupBoxes():Void
+	{
+		var n = 0;
+		if (groupShown != null)
+			for (i in 0...objects().length)
+				if (sprites[i] != null && StageData.groupsOf(objects()[i]).indexOf(groupShown) >= 0)
+				{
+					if (n >= groupBoxes.length)
+					{
+						var b = [];
+						for (k in 0...4)
+						{
+							var sp = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+							sp.color = 0xFF4CE07A;
+							b.push(sp);
+							overlay.add(sp);
+						}
+						groupBoxes.push(b);
+					}
+					var r = visualRect(sprites[i]);
+					box(groupBoxes[n], r.x, r.y, r.w, r.h, 3 / camWorld.zoom);
+					for (sp in groupBoxes[n])
+						sp.visible = true;
+					n++;
+				}
+		for (k in n...groupBoxes.length)
+			for (sp in groupBoxes[k])
+				sp.visible = false;
+	}
+
+	// ---- Test this Stage ----
+
+	function testStage():Void
+	{
+		var songs = editors.chart.ChartEditorState.listGameSongs();
+		new UIListPopup(PX + 300, PY + 40, 300, songs, "bopeebo", function(song)
+		{
+			try
+			{
+				PlayState.SONG = Song.loadFromJson(song, song);
+			}
+			catch (e:Dynamic)
+			{
+				UIDialog.message("Could not load the song", Std.string(e));
+				return;
+			}
+			PlayState.SONG.stage = stageName;
+			StageData.testOverride = {name: stageName, file: cast Json.parse(Json.stringify(file))};
+			saveSession();
+			PlayState.isStoryMode = false;
+			PlayState.storyDifficulty = 1;
+			PlayState.stageEditorReturn = true;
+			FlxG.mouse.visible = false;
+			if (Main.fpsCounter != null)
+				Main.fpsCounter.visible = options.Settings.showFPS;
+			FlxG.switchState(new PlayState());
+		}).open();
+	}
+
+	function saveSession():Void
+	{
+		session = {
+			stageName: stageName,
+			path: path,
+			file: Json.stringify(file),
+			savedText: savedText,
+			undo: undoStack.copy(),
+			redo: redoStack.copy(),
+			sel: sel,
+			sx: camWorld.scroll.x,
+			sy: camWorld.scroll.y,
+			zoom: camWorld.zoom,
+			parallax: parallaxOn,
+			chars: Json.stringify(previewChars),
+			tab: curTab,
+			frame: frameTarget,
+			group: groupShown
+		};
+	}
+
+	function restoreSession():Void
+	{
+		var ss = session;
+		stageName = ss.stageName;
+		path = ss.path;
+		file = Json.parse(ss.file);
+		savedText = ss.savedText;
+		undoStack = ss.undo;
+		redoStack = ss.redo;
+		sel = ss.sel;
+		previewChars = Json.parse(ss.chars);
+		frameTarget = ss.frame;
+		groupShown = ss.group;
+		if (ss.parallax == true)
+			toggleParallax();
+		rebuildWorld();
+		camWorld.zoom = ss.zoom;
+		camWorld.scroll.set(ss.sx, ss.sy);
+		selectTab(ss.tab);
+		refreshPanels();
+		toast.show("Back from the test. Your changes are still here" + (isDirty() ? " (not saved yet)." : "."), null, 3);
 	}
 
 	static function box(s:Array<FlxSprite>, x:Float, y:Float, w:Float, h:Float, t:Float):Void
@@ -1213,6 +1681,7 @@ class StageEditorState extends MusicBeatState
 				case "square": "Coloured rectangle (Size = width / height in pixels)";
 				default: Std.string(o.type);
 			};
+		groupsField.text = o == null ? "" : StageData.groupsOf(o).join(", ");
 		if (o != null)
 		{
 			nameField.text = o.name == null ? "" : o.name;
@@ -1271,9 +1740,18 @@ class StageEditorState extends MusicBeatState
 			animFirst.checked = o.firstAnimation == an.anim;
 		}
 
-		// Stage
+		// Camera
 		zoomStep.setValue(StageData.num(file.defaultZoom, 0.9));
 		camSpeedStep.setValue(StageData.num(file.camera_speed, 1));
+		for (t in 0...3)
+		{
+			var a:Array<Float> = Reflect.field(file, MARKER_KEYS[t]);
+			camOffX[t].setValue(a == null ? 0 : StageData.num(a[0], 0));
+			camOffY[t].setValue(a == null ? 0 : StageData.num(a[1], 0));
+			camZoomStep[t].setValue(StageData.num(Reflect.field(file, MARKER_KEYS[t] + "_zoom"), 0));
+		}
+
+		// Stage
 		dirField.text = file.directory == null ? "" : file.directory;
 		pixelCheck.checked = file.isPixelStage == true;
 		hideGfCheck.checked = file.hide_girlfriend == true;
@@ -1303,6 +1781,8 @@ class StageEditorState extends MusicBeatState
 			{label: "Save", shortcut: "Ctrl+S", action: save},
 			{label: "Save as…", action: saveAs},
 			{label: "", separator: true},
+			{label: "Test this Stage…", action: testStage},
+			{label: "", separator: true},
 			{label: "Back to the editors", shortcut: "Esc", action: exitEditor}
 		];
 	}
@@ -1321,12 +1801,18 @@ class StageEditorState extends MusicBeatState
 	function viewMenu():Array<UIMenuItem>
 	{
 		return [
-			{label: "Game view (stage zoom)", shortcut: "Home", action: centerView},
+			{label: "Game view at the start (Girlfriend camera)", shortcut: "Home", action: function() centerView(2)},
+			{label: "Opponent camera view", shortcut: "1", action: function() centerView(1)},
+			{label: "Girlfriend camera view", shortcut: "2", action: function() centerView(2)},
+			{label: "Boyfriend camera view", shortcut: "3", action: function() centerView(0)},
+			{label: "", separator: true},
+			{label: "Parallax preview", shortcut: "P", action: toggleParallax, checked: function() return parallaxOn},
 			{
 				label: "Show game screen box",
 				action: function() for (s in gameFrame) s.visible = !s.visible,
 				checked: function() return gameFrame[0].visible
-			}
+			},
+			{label: "Show camera markers", action: function() showMarkers = !showMarkers, checked: function() return showMarkers}
 		];
 	}
 
@@ -1339,7 +1825,23 @@ class StageEditorState extends MusicBeatState
 					"A stage is stages/<name>.json (Psych Engine 1.0 format). A song uses it when its chart's stage is <name>.\n\n"
 					+ "Layers are drawn top of the list first (furthest back). The ★ rows are where the characters are drawn.\n"
 					+ "Parallax: how much an object moves with the camera (1 = normal, 0.5 = far away, 0 = stuck to the screen).\n"
-					+ "The yellow box shows what the game screen shows at the stage's zoom.")
+					+ "The yellow box shows what the game screen shows from the chosen camera spot.")
+			},
+			{
+				label: "Camera markers and parallax",
+				action: function() UIDialog.message("Camera markers",
+					"The coloured crosses are where the game camera looks for each character (blue Boyfriend, purple opponent, pink Girlfriend; songs start on Girlfriend's). "
+					+ "Drag a cross, or use the Camera tab, to move it. Each spot can have its own zoom (0 = the stage zoom).\n\n"
+					+ "Character Camera triggers in your charts start from these spots and zooms.\n\n"
+					+ "Parallax preview (P): off keeps every layer where it is placed. On moves layers like the game. "
+					+ "Press 1 / 2 / 3 (opponent / Girlfriend / Boyfriend) to see exactly what the game shows from that camera.")
+			},
+			{
+				label: "Trigger groups",
+				action: function() UIDialog.message("Trigger groups",
+					"A group is a name shared by several objects (characters too). A trigger aimed at the group's name affects all of them at once.\n\n"
+					+ "Type groups in the Trigger groups box (separated by commas) or use the … button to join, make, rename or show groups. "
+					+ "An object can be in several groups.")
 			}
 		];
 	}
@@ -1359,6 +1861,8 @@ class StageEditorState extends MusicBeatState
 		handleMouse();
 		updateOutline();
 		updateGameFrame();
+		updateMarkers();
+		updateGroupBoxes();
 		titleText.text = stageName + " · " + (path == null ? "new (not saved yet)" : stagePath()) + " · " + (isDirty() ? "unsaved" : "saved");
 		var wm = worldMouse();
 		statusText.text = "Mouse " + Math.round(wm.x) + ", " + Math.round(wm.y) + "   ·   Zoom " + Math.round(camWorld.zoom / (PW / FlxG.width) * 100) + "% of game";
@@ -1392,7 +1896,15 @@ class StageEditorState extends MusicBeatState
 		if (k.justPressed.DELETE)
 			deleteObject();
 		if (k.justPressed.HOME)
-			centerView();
+			centerView(2);
+		if (k.justPressed.ONE)
+			centerView(1);
+		if (k.justPressed.TWO)
+			centerView(2);
+		if (k.justPressed.THREE)
+			centerView(0);
+		if (k.justPressed.P)
+			toggleParallax();
 		if (k.justPressed.ESCAPE)
 			exitEditor();
 	}
@@ -1469,7 +1981,18 @@ class StageEditorState extends MusicBeatState
 		}
 
 		// Select, move, resize
-		if (inView && FlxG.mouse.justPressed && !UI.mouseOverUI)
+		if (inView && FlxG.mouse.justPressed && !UI.mouseOverUI && markerAt(wm) >= 0)
+		{
+			dragMarker = markerAt(wm);
+			dragMode = 4;
+			dragBefore = snapshot();
+			dragStart.set(wm.x, wm.y);
+			var a = camOffset(dragMarker);
+			dragObjStart.set(a[0], a[1]);
+			if (curTab != 3)
+				selectTab(3);
+		}
+		else if (inView && FlxG.mouse.justPressed && !UI.mouseOverUI)
 		{
 			var onHandle = handle.visible && wm.x >= handle.x && wm.x < handle.x + handle.width && wm.y >= handle.y && wm.y < handle.y + handle.height;
 			if (onHandle)
@@ -1501,6 +2024,24 @@ class StageEditorState extends MusicBeatState
 					else
 						dragObjStart.set(StageData.num(o.x, 0), StageData.num(o.y, 0));
 				}
+				refreshPanels();
+			}
+		}
+		if (dragMode == 4)
+		{
+			if (FlxG.mouse.pressed)
+			{
+				var a = camOffset(dragMarker);
+				a[0] = Math.round(dragObjStart.x + wm.x - dragStart.x);
+				a[1] = Math.round(dragObjStart.y + wm.y - dragStart.y);
+			}
+			else
+			{
+				if (dragBefore != null)
+					pushUndo(dragBefore);
+				dragBefore = null;
+				dragMode = 0;
+				dragMarker = -1;
 				refreshPanels();
 			}
 		}

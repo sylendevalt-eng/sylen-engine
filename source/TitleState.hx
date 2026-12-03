@@ -386,6 +386,10 @@ class TitleState extends MusicBeatState
 	{
 		super.beatHit();
 
+		// The music can reach a beat before the title's pictures exist (slow first load): nothing to animate yet
+		if (logoBl == null || gfDance == null)
+			return;
+
 		logoBl.animation.play('bump');
 		danceLeft = !danceLeft;
 

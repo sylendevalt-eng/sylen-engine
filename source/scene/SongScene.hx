@@ -49,6 +49,11 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var stageObjects:Map<String, stages.StageSprite> = new Map();
 	public var bfCamOffset:Array<Float> = [0, 0];
 	public var dadCamOffset:Array<Float> = [0, 0];
+	public var gfCamOffset:Array<Float> = [0, 0];
+	/** Camera zoom when looking at Boyfriend / the opponent / Girlfriend (stage file; default = stage zoom). **/
+	public var charZooms:Array<Float> = [1.05, 1.05, 1.05];
+	/** Trigger groups of the characters ("gf" / "dad" / "boyfriend"), from the stage file. **/
+	public var charGroups:Map<String, Array<String>> = new Map();
 	/** Where the camera starts (between the characters, like the original game). **/
 	public var startCamPos:FlxPoint;
 
@@ -59,7 +64,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var stageZoom:Float = 1.05;
 	public var camZooming:Bool = false;
 	public var camForced:Bool = false;
-	/** -1 none yet, 0 Boyfriend, 1 opponent **/
+	/** -1 none yet, 0 Boyfriend, 1 opponent, 2 Girlfriend **/
 	public var camTarget:Int = -1;
 	/** Song-wide settings of older charts (Claude Engine 2026-11-28 build). Not used with Character Camera triggers. **/
 	public var camSettings:CameraSettings;
@@ -142,6 +147,9 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			bfCamOffset = stageFile.camera_boyfriend;
 		if (stageFile.camera_opponent != null)
 			dadCamOffset = stageFile.camera_opponent;
+		if (stageFile.camera_girlfriend != null)
+			gfCamOffset = stageFile.camera_girlfriend;
+		charZooms = [for (t in 0...3) stages.StageData.charZoom(stageFile, t)];
 
 		// Girlfriend: the chart's choice, otherwise the stage's usual one
 		var gfVersion:String = song.gfVersion;
@@ -174,7 +182,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			gf.visible = false;
 		}
 
-		startCamPos = new FlxPoint(gf.getGraphicMidpoint().x + gf.cameraPosition[0], gf.getGraphicMidpoint().y + gf.cameraPosition[1]);
+		startCamPos = cameraPoint(2, gf, gfCamOffset);
 		if (dad.curCharacter.startsWith('gf') && inStory)
 			startCamPos.x += 600;
 
@@ -192,7 +200,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				add(new FlxTrail(dad, null, 4, 24, 0.3, 0.069)); // Spirit's trail sits behind the characters
 			add(which == 'gf' ? gf : (which == 'dad' ? dad : boyfriend));
 		}
-		stageObjects = stages.StageData.buildObjects(stageFile.objects, function(o) add(o), placeChar);
+		stageObjects = stages.StageData.buildObjects(stageFile.objects, function(o) add(o), placeChar, charGroups);
 		for (c in ['gf', 'dad', 'boyfriend'])
 			placeChar(c);
 
@@ -237,31 +245,55 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		Move the camera to a character. `cs` = the settings to use (a Character Camera trigger's own,
 		or null for the original behaviour). `instant` = jump there (preview scrubbing, mid-song starts).
 	**/
-	public function focus(opponent:Bool, ?cs:CameraSide, instant:Bool = false):Void
+	public inline function focus(opponent:Bool, ?cs:CameraSide, instant:Bool = false):Void
+		focusOn(opponent ? 1 : 0, cs, instant);
+
+	/** Move the camera to 0 Boyfriend, 1 the opponent or 2 Girlfriend (see focus). **/
+	public function focusOn(target:Int, ?cs:CameraSide, instant:Bool = false):Void
 	{
-		camTarget = opponent ? 1 : 0;
+		camTarget = target;
 		activeCam = cs != null ? cs : new CameraSide();
-		if (opponent)
-		{
-			camFollow.setPosition(dad.getMidpoint().x + 150, dad.getMidpoint().y - 100);
-			camFollow.x += dad.cameraPosition[0] + dadCamOffset[0];
-			camFollow.y += dad.cameraPosition[1] + dadCamOffset[1];
-		}
-		else
-		{
-			camFollow.setPosition(boyfriend.getMidpoint().x - 100, boyfriend.getMidpoint().y - 100);
-			camFollow.x -= boyfriend.cameraPosition[0] - bfCamOffset[0];
-			camFollow.y += boyfriend.cameraPosition[1] + bfCamOffset[1];
-		}
+		var p = cameraPoint(target, target == 0 ? boyfriend : (target == 1 ? dad : gf),
+			target == 0 ? bfCamOffset : (target == 1 ? dadCamOffset : gfCamOffset));
+		camFollow.setPosition(p.x, p.y);
+		p.put();
 		applyCamera(activeCam, instant);
-		if (onFocus != null && !instant)
-			onFocus(opponent);
+		if (onFocus != null && !instant && target < 2)
+			onFocus(target == 1);
+	}
+
+	/**
+		Where the camera looks for a character (before a trigger's own offset): the original game's
+		spots plus the stage's camera offsets. Shared with the stage editor's camera markers.
+		target: 0 Boyfriend, 1 opponent, 2 Girlfriend.
+	**/
+	public static function cameraPoint(target:Int, ch:Character, off:Array<Float>):FlxPoint
+	{
+		var ox = off != null && off.length > 0 ? off[0] : 0.0, oy = off != null && off.length > 1 ? off[1] : 0.0;
+		switch (target)
+		{
+			case 0:
+				var m = ch.getMidpoint();
+				var p = FlxPoint.get(m.x - 100 - ch.cameraPosition[0] + ox, m.y - 100 + ch.cameraPosition[1] + oy);
+				m.put();
+				return p;
+			case 1:
+				var m = ch.getMidpoint();
+				var p = FlxPoint.get(m.x + 150 + ch.cameraPosition[0] + ox, m.y - 100 + ch.cameraPosition[1] + oy);
+				m.put();
+				return p;
+			default:
+				var m = ch.getGraphicMidpoint();
+				var p = FlxPoint.get(m.x + ch.cameraPosition[0] + ox, m.y + ch.cameraPosition[1] + oy);
+				m.put();
+				return p;
+		}
 	}
 
 	/** Re-aim at the current character with its current settings (after a character moves, etc.). **/
 	public inline function refocus():Void
 		if (camTarget >= 0)
-			focus(camTarget == 1, activeCam, false);
+			focusOn(camTarget, activeCam, false);
 
 	function applyCamera(cs:CameraSide, instant:Bool):Void
 	{
@@ -270,8 +302,9 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		camBase.set(camFollow.x, camFollow.y);
 		camBaseSet = true;
 
-		var wantZoom = cs.zoom >= 0 ? cs.zoom : stageZoom;
-		zoomOverride = cs.zoom >= 0 || defaultCamZoom != stageZoom;
+		// A trigger's own zoom, otherwise the stage's zoom for this character (= the stage zoom unless set)
+		var wantZoom = cs.zoom >= 0 ? cs.zoom : (camTarget >= 0 && camTarget < 3 ? charZooms[camTarget] : stageZoom);
+		zoomOverride = wantZoom != stageZoom || defaultCamZoom != stageZoom;
 		defaultCamZoom = wantZoom;
 
 		if (instant)
@@ -326,7 +359,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			var lx = 0.0, ly = 0.0;
 			if (cameraOnNote && camTarget >= 0)
 			{
-				var ch:Character = camTarget == 0 ? boyfriend : dad;
+				var ch:Character = camTarget == 0 ? boyfriend : (camTarget == 1 ? dad : gf);
 				if (ch.animation.curAnim != null)
 				{
 					var n = ch.animation.curAnim.name;
@@ -415,6 +448,9 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			for (g in o.groups)
 				triggers.addSprite(g, o);
 		}
+		for (slot in charGroups.keys())
+			for (g in charGroups.get(slot))
+				triggers.addSprite(g, slot == "gf" ? gf : (slot == "dad" ? dad : boyfriend));
 		triggers.onCamera = cameraTrigger;
 	}
 
@@ -530,9 +566,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				// One trigger: look at this character with this trigger's own settings
 				var cs = new CameraSide();
 				cs.applyText(v2);
-				var opp = !isBf(v1);
 				camForced = false;
-				focus(opp, cs, instant);
+				focusOn(isGf(v1) ? 2 : (isBf(v1) ? 0 : 1), cs, instant);
 			case "Beat Zoom":
 				applyBeatZoom(v1, v2);
 			case "Camera Follow Pos":
@@ -574,6 +609,12 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	{
 		var w = who == null ? "" : who.trim().toLowerCase();
 		return w == "bf" || w == "boyfriend" || w == "player" || w == "0";
+	}
+
+	public static function isGf(who:String):Bool
+	{
+		var w = who == null ? "" : who.trim().toLowerCase();
+		return w == "gf" || w == "girlfriend" || w == "2";
 	}
 
 	/**

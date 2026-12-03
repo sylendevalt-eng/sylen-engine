@@ -126,3 +126,25 @@ json.dump(d, open(os.path.join(out_dir, "dlgshort.json"), "w"))
 json.dump({"dialogue": [
     line("senpai-pixel", "talk", "Not bad for a beginner."),
     line("bf-pixel", "talk", "Beep.")], "box": "pixel", "music": ""}, open(os.path.join(out_dir, "dialogueEnd.json"), "w"), indent="\t")
+
+# Stage editor part 2 test ("stagetest", Phase 3.2): stage "grouptest" (the default stage with
+# Boyfriend + the back wall in group "duo", a Girlfriend camera offset and zoom, Boyfriend zoom 1.2),
+# a Girlfriend Character Camera trigger, and a Move Group on "duo".
+os.makedirs(os.path.join(bin_dir, "mods/stages"), exist_ok=True)
+st = json.load(open(os.path.join(bin_dir, "assets/stages/stage.json")))
+for o in st["objects"]:
+    if o.get("type") in ("boyfriendGroup", "boyfriend") or o.get("name") == "stageback":
+        o["groups"] = ["duo"]
+st["camera_girlfriend"] = [0, -50]
+st["camera_girlfriend_zoom"] = 1.4
+st["camera_boyfriend_zoom"] = 1.2
+json.dump(st, open(os.path.join(bin_dir, "mods/stages/grouptest.json"), "w"), indent=1)
+out_dir = os.path.join(bin_dir, "mods/data/stagetest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+d["song"]["stage"] = "grouptest"
+ev = [[0, "Character Camera", "Dad", ""], [2000, "Character Camera", "GF", "time=0.5 ease=smooth"], [4000, "Character Camera", "BF", ""],
+      [5000, "Move Group", "duo", "x=-300 time=1"]]
+d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
+json.dump(d, open(os.path.join(out_dir, "stagetest.json"), "w"))

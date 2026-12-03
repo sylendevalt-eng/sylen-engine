@@ -66,7 +66,7 @@ class EventForms
 	static var CHARS = ["Dad", "BF", "GF"];
 
 	public static var FORMS:Map<String, Array<EventField>> = [
-		"Character Camera" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad"], tip: "Who the camera looks at."}].concat(camFields()),
+		"Character Camera" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad", "Girlfriend=GF"], tip: "Who the camera looks at. Girlfriend triggers are only added by you (the automatic ones follow who sings)."}].concat(camFields()),
 		"Camera Settings" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad"]}].concat(camFields()),
 		"Beat Zoom" => [
 			{label: "Beat zoom", slot: "v1", kind: "choice", options: ["On=on", "Off=off", "Original (reset)=default"], tip: "Turn the zoom-on-the-beat on or off from here on. Original = back to the base game's beat zoom."},

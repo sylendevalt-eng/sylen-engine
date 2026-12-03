@@ -136,6 +136,10 @@ class PlayState extends MusicBeatState
 	public static var charEditorReturn:String = null;
 	var charTest:String = null;
 
+	/** Set by the stage editor before "Test this Stage": go back to the stage editor afterwards. **/
+	public static var stageEditorReturn:Bool = false;
+	var stageTest:Bool = false;
+
 	/** True while playing a test started from the chart editor. **/
 	var editorTest:Bool = false;
 	var testStart:Float = 0;
@@ -193,7 +197,7 @@ class PlayState extends MusicBeatState
 	/** F5: reload the chart, characters, stage and pictures from disk, then carry on from here. **/
 	public function hotReload():Void
 	{
-		if (editorTest || charTest != null || Song.lastName == null)
+		if (editorTest || charTest != null || stageTest || Song.lastName == null)
 			return; // editor tests reload from the editor
 		var at = Math.max(0, Conductor.songPosition - 1000);
 		try
@@ -302,6 +306,8 @@ class PlayState extends MusicBeatState
 		editorTest = t != null;
 		charTest = charEditorReturn;
 		charEditorReturn = null;
+		stageTest = stageEditorReturn;
+		stageEditorReturn = false;
 		testStart = editorTest && t.quick ? t.startTime : 0;
 		resuming = hotReloadAt >= 0;
 		if (resuming)
@@ -572,7 +578,7 @@ class PlayState extends MusicBeatState
 
 	/** Song dialogue plays in story mode, and in Freeplay when the option is on (never in editor tests). **/
 	function dialogueAllowed():Bool
-		return (isStoryMode || options.Settings.freeplayDialogue) && !editorTest && charTest == null;
+		return (isStoryMode || options.Settings.freeplayDialogue) && !editorTest && charTest == null && !stageTest;
 
 	/** The folder the chart came from (data/<folder>/): where its dialogue files are. **/
 	static function songFolder():String
@@ -1191,6 +1197,18 @@ class PlayState extends MusicBeatState
 		FlxG.switchState(new editors.character.CharacterEditorState(charTest));
 	}
 
+	function backToStageEditor():Void
+	{
+		if (FlxG.sound.music != null)
+			FlxG.sound.music.stop();
+		if (vocals != null)
+			vocals.stop();
+		for (ex in extraVocals)
+			ex.stop();
+		stages.StageData.testOverride = null;
+		FlxG.switchState(new editors.stage.StageEditorState());
+	}
+
 	function returnToEditor():Void
 	{
 		if (FlxG.sound.music != null)
@@ -1310,6 +1328,11 @@ class PlayState extends MusicBeatState
 		if (charTest != null && FlxG.keys.justPressed.ESCAPE)
 		{
 			backToCharacterEditor();
+			return;
+		}
+		if (stageTest && (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.SEVEN))
+		{
+			backToStageEditor();
 			return;
 		}
 
@@ -1508,7 +1531,7 @@ class PlayState extends MusicBeatState
 			trace("User is cheating!");
 		}
 
-		if ((editorTest || charTest != null) && health <= 0)
+		if ((editorTest || charTest != null || stageTest) && health <= 0)
 			health = 0.001; // playtests never end in a game over
 
 		if (health <= 0)
@@ -1717,6 +1740,11 @@ class PlayState extends MusicBeatState
 		if (charTest != null)
 		{
 			backToCharacterEditor();
+			return;
+		}
+		if (stageTest)
+		{
+			backToStageEditor();
 			return;
 		}
 		if (endDialogueShowing)

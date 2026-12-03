@@ -1,7 +1,7 @@
 # Camera settings and triggers
 
 ## Character Camera triggers (chart editor → Camera tab)
-A **Character Camera** trigger says who the camera looks at (Boyfriend or the opponent) and how it gets there.
+A **Character Camera** trigger says who the camera looks at (Boyfriend, the opponent or Girlfriend) and how it gets there.
 Each trigger keeps its **own** settings, so two Boyfriend triggers can move differently.
 
 - **Added for you**: when a chart opens, every turn change (the first section, and every section whose
@@ -10,17 +10,18 @@ Each trigger keeps its **own** settings, so two Boyfriend triggers can move diff
 - **Default settings = the original game**, so older charts play exactly as before.
 - Once a chart has these triggers, they decide the camera; the sections' Must hit no longer moves it.
 - Edit a trigger in the **Camera tab** (◀ Previous / At playhead / Next ▶ to pick one) or the **Event tab**
-  (same menu). In the events lane they show as *Camera → Boyfriend* (blue) or *Camera → Opponent* (purple).
+  (same menu). In the events lane they show as *Camera → Boyfriend* (blue), *Camera → Opponent* (purple) or
+  *Camera → Girlfriend* (pink). Girlfriend triggers are only ever added by you; the automatic ones never replace them.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Character | from the turn | Boyfriend or Opponent. |
+| Character | from the turn | Boyfriend, Opponent or Girlfriend. |
 | Move time (s) | off = original | How long the move takes. Off = the original gradual follow. |
 | Curve | Original | Linear (steady), Smooth (slow start and end), Snappy (fast, then settles), Instant (jumps). |
-| Zoom | off = stage zoom | Zoom while this trigger is in charge. |
+| Zoom | off = the stage's zoom for that character | Zoom while this trigger is in charge. Off = the zoom set for that character in the stage editor's Camera tab (the stage zoom unless one was set). |
 | Offset X / Y | 0 | Moves the camera (negative X = left, negative Y = up). |
 
-Saved as an event: Value 1 = `BF` or `Dad`, Value 2 = e.g. `time=0.5 ease=smooth zoom=0.9 x=20 y=-10`
+Saved as an event: Value 1 = `BF`, `Dad` or `GF`, Value 2 = e.g. `time=0.5 ease=smooth zoom=0.9 x=20 y=-10`
 (blank = all default). Psych Engine keeps the event and ignores it.
 
 **Older Claude Engine charts** (song-wide Camera tab settings in `.claude.json`, and *Camera Settings* events):
@@ -76,8 +77,8 @@ ignores them). Value 1 = **who**, Value 2 = the settings. `time=` is in seconds 
 **Who** (several separated by commas, e.g. `1, 2, bf`):
 - built-in: `bf`, `dad`, `gf`, `stage` (all stage objects), `strums`, `playerStrums`, `opponentStrums`, `hud`
 - any stage object's `name` from the stage file
-- group numbers or names given in the stage file: add `"groups": [1, 2]` to a stage object
-  (the stage editor, Stage 3, will set these without editing the file)
+- group numbers or names given in the stage file (`"groups": [1, 2]` on a stage object or a character's ★ layer);
+  set them in the stage editor's Objects tab → Groups
 
 Timing follows the song clock. An editor test that starts mid-song first applies every earlier trigger
 (and camera event) instantly, so the scene looks as it would at that point.

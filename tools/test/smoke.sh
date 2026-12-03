@@ -60,7 +60,21 @@ echo "13. editor list (7 in main menu) and stage editor: select, drag, resize, l
 run smoke_hub "sleep 1" "key Return" "sleep 1" "key Return" "sleep 4" "key 7" "sleep 2" "key Down" "key Down" "key Return" "sleep 5" "key Escape" "sleep 2" "key Escape" "sleep 2"
 cp "$BINDIR/assets/stages/spooky.json" "$BINDIR/mods/stages/smoke-spooky.json"
 STG=smoke-spooky run smoke_stage "move 800 400" "wheel 3" "click 1000 200" "drag 1000 200 950 250" "key ctrl+z" "key ctrl+y" "key Right" "key shift+Down" \
-  "click 60 102" "click 196 52" "click 270 156" "click 123 52" "click 51 52" "click 116 342" "sleep 0.5" "key Escape" "click 200 342" "key Delete" "key ctrl+z" \
-  "click 270 52" "click 290 82" "sleep 0.5" "key ctrl+s" "sleep 0.5" "shot stage" "key Escape" "sleep 2"
+  "click 60 102" "click 158 52" "click 270 156" "click 100 52" "click 51 52" "click 116 342" "sleep 0.5" "key Escape" "click 200 342" "key Delete" "key ctrl+z" \
+  "click 216 52" "click 290 82" "sleep 0.5" "key ctrl+s" "sleep 0.5" "shot stage" "key Escape" "sleep 2"
+echo "14. stage editor part 2: camera tab + markers, parallax, camera views, groups, Test this Stage and back; group + Girlfriend camera triggers in a song"
+STG=philly run smoke_stage2 "click 216 52" "key p" "key 3" "sleep 0.5" "drag 794 354 834 354" "click 205 199" "key ctrl+a" "type 1.3" "key Return" "key 1" "key 2" \
+  "click 43 54" "click 150 119" "click 180 561" "type sky, back" "key Return" "click 287 561" "sleep 0.5" "key Escape" "key ctrl+z" "key ctrl+y" \
+  "click 446 13" "sleep 1" "click 700 85" "sleep 14" "shot test" "key Escape" "sleep 8" "shot back" "key Escape" "sleep 1" "click 640 400" "sleep 1"
+PLAY=stagetest BOT=1 CAM=1 SET="cameraOnNote=false,camZooms=false" run smoke_stagetest "sleep 15" "shot groups"
+python3 - "${OUT:-/tmp/ce-shots}/smoke_stagetest.log" <<'PY' || FAIL=1
+import sys
+cam = [l.split() for l in open(sys.argv[1]) if l.startswith("[cam]")]
+gf = [c for c in cam if "target=2" in c and "zoom=1.4" in c and "follow=752,404" in c]
+bf = [c for c in cam if "target=0" in c and "zoom=1.2" in c]
+ok = len(gf) > 5 and len(bf) > 5
+print("   Girlfriend camera (zoom 1.4, offset): %d frames, Boyfriend zoom 1.2: %d frames -> %s" % (len(gf), len(bf), "OK" if ok else "FAILED"))
+sys.exit(0 if ok else 1)
+PY
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL
