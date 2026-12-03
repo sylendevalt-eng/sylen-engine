@@ -769,14 +769,14 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		var p = TriggerSystem.params(v2);
 		if (a == "default" || p.exists("default"))
 		{
+			// The original game's bumping (starts with the opponent's first note), then any changes given
 			bzOn = true;
 			bzGame = 0.015;
 			bzHud = 0.03;
 			bzEvery = 4;
 			bzSpeed = 1;
-			return;
 		}
-		if (a == "off" || a == "false" || a == "0")
+		else if (a == "off" || a == "false" || a == "0")
 			bzOn = false;
 		else if (a == "on" || a == "true" || a == "1" || a == "")
 		{

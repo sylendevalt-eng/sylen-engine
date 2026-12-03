@@ -28,6 +28,8 @@ typedef SwagSong =
 	@:optional var arrowSkin:String;
 	/** Psych: the song's splash picture. **/
 	@:optional var splashSkin:String;
+	/** Claude Engine: false = no 3-2-1-Go at the start (a short silent wait instead). **/
+	@:optional var countdown:Bool;
 }
 
 class Song

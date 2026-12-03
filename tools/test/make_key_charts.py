@@ -176,3 +176,12 @@ ev = [[2000, "Stage Effect", "stage", "type=pulse amount=0.5 time=1"], [4000, "S
       [6000, "Stage Effect", "stageback", "type=glitch amount=0 time=1"]]
 d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
 json.dump(d, open(os.path.join(out_dir, "fxtest.json"), "w"))
+
+# Countdown test ("cdtest", Phase 3.7): Bopeebo with no countdown at the start and a Countdown event at 4 s.
+out_dir = os.path.join(bin_dir, "mods/data/cdtest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+d["song"]["countdown"] = False
+d["song"]["events"] = [[4000, [["Countdown", "", ""]]]]
+json.dump(d, open(os.path.join(out_dir, "cdtest.json"), "w"))

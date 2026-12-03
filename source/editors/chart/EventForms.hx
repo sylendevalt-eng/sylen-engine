@@ -91,6 +91,9 @@ class EventForms
 			{label: "Lasts (s)", slot: "v2:for", kind: "num", def: 0, step: 0.5, min: 0, max: 600, decimals: 2, tip: "0 = stays until changed. Otherwise it fades back off after this many seconds."},
 			{label: "Fade out (s)", slot: "v2:out", kind: "num", def: 1, step: 0.1, min: 0, max: 60, decimals: 2, tip: "How long fading back off takes (with Lasts)."}
 		],
+		"Countdown" => [
+			{label: "No sound", slot: "v2!nosound", kind: "check", tip: "Ticked: only the Ready / Set / Go pictures, no voice."}
+		],
 		"Beat Zoom" => [
 			{label: "Beat zoom", slot: "v1", kind: "choice", options: ["On=on", "Off=off", "Original (reset)=default"], tip: "Turn the zoom-on-the-beat on or off from here on. Original = back to the base game's beat zoom."},
 			{label: "Game zoom", slot: "v2:game", kind: "opt", def: 0.015, step: 0.005, min: 0, max: 1, decimals: 3, tip: "How far the game camera zooms in on each beat (0 = this camera doesn't zoom).", when: "v1=on"},

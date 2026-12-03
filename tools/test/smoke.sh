@@ -119,5 +119,9 @@ PLAY=bopeebo BOT=1 SET="noteSkin=pixel,preset=Deuteranopia" run smoke_skin4 "sle
 NOTES=colors run smoke_colors "click 230 160" "drag 200 260 300 260" "sleep 1" "click 280 58" "sleep 1" "click 26 370" "click 70 400" "sleep 1" "shot colors" "key Escape" "sleep 2"
 NOTES=skin:circles run smoke_skineditor "click 357 114" "sleep 0.5" "click 355 146" "sleep 0.5" "key Escape" "click 225 82" "sleep 1" "shot skineditor" "key Escape" "sleep 1" "click 640 400" "sleep 1"
 NOTES=options run smoke_noteopts "key Down" "key Down" "key Down" "key Return" "sleep 1" "key Right" "key Down" "key Right" "key Left" "key Down" "key Down" "key Right" "key Down" "key Return" "sleep 3" "key Escape" "sleep 2"
+echo "19. MIDI importer (options, preview, import, playtest), Copy last section, Countdown event / no start countdown"
+SONG=bopeebo MIDI="$T/data/test.mid" run smoke_midi "sleep 2" "click 368 189" "click 377 223" "click 133 250" "click 235 305" "click 174 506" "click 1097 545" "sleep 1" "click 1201 545" "wheel 3" "shot importer" "click 1201 698" "sleep 2" "shot imported" "key ctrl+z" "key ctrl+y" "key F12" "sleep 5" "shot playtest" "key Escape" "sleep 3"
+SONG=bopeebo run smoke_copylast "move 700 300" "key Next" "key Next" "key Next" "key Next" "click 101 52" "click 241 379" "click 85 408" "click 61 451" "click 172 406" "click 86 378" "move 700 300" "shot copied" "key ctrl+z" "key ctrl+y" "sleep 0.5"
+PLAY=cdtest BOT=1 run smoke_countdown "sleep 4" "shot cd" "sleep 3"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

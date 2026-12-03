@@ -790,6 +790,11 @@ class PlayState extends MusicBeatState
 		Conductor.songPosition = Math.min(testStart, audioStart + clockOffset);
 		Conductor.songPosition -= Conductor.crochet * 5;
 
+		// Countdown at the start (chart "countdown": false = none, just a short silent wait)
+		var withCountdown = Reflect.field(SONG, "countdown") != false;
+		if (!withCountdown)
+			Conductor.songPosition += Conductor.crochet * 3; // 2 beats of quiet instead of 5
+
 		var swagCounter:Int = 0;
 
 		startTimer = new FlxTimer().start(Conductor.crochet / 1000, function(tmr:FlxTimer)
@@ -797,94 +802,51 @@ class PlayState extends MusicBeatState
 			dad.dance();
 			gf.dance();
 			boyfriend.playAnim('idle');
-
-			var introAssets:Map<String, Array<String>> = new Map<String, Array<String>>();
-			introAssets.set('default', ['ready.png', "set.png", "go.png"]);
-			introAssets.set('school', [
-				'weeb/pixelUI/ready-pixel.png',
-				'weeb/pixelUI/set-pixel.png',
-				'weeb/pixelUI/date-pixel.png'
-			]);
-			introAssets.set('schoolEvil', [
-				'weeb/pixelUI/ready-pixel.png',
-				'weeb/pixelUI/set-pixel.png',
-				'weeb/pixelUI/date-pixel.png'
-			]);
-
-			var introAlts:Array<String> = introAssets.get('default');
-			var altSuffix:String = "";
-
-			if (isPixelStage)
-			{
-				introAlts = introAssets.get('school');
-				altSuffix = '-pixel';
-			}
-
-			switch (swagCounter)
-
-			{
-				case 0:
-					FlxG.sound.play(Paths.sound('intro3' + altSuffix), 0.6);
-				case 1:
-					var ready:FlxSprite = new FlxSprite().loadGraphic(Paths.image('' + introAlts[0]));
-					ready.scrollFactor.set();
-					ready.updateHitbox();
-
-					if (isPixelStage)
-						ready.setGraphicSize(Std.int(ready.width * daPixelZoom));
-
-					ready.screenCenter();
-					add(ready);
-					FlxTween.tween(ready, {y: ready.y += 100, alpha: 0}, Conductor.crochet / 1000, {
-						ease: FlxEase.cubeInOut,
-						onComplete: function(twn:FlxTween)
-						{
-							ready.destroy();
-						}
-					});
-					FlxG.sound.play(Paths.sound('intro2' + altSuffix), 0.6);
-				case 2:
-					var set:FlxSprite = new FlxSprite().loadGraphic(Paths.image('' + introAlts[1]));
-					set.scrollFactor.set();
-
-					if (isPixelStage)
-						set.setGraphicSize(Std.int(set.width * daPixelZoom));
-
-					set.screenCenter();
-					add(set);
-					FlxTween.tween(set, {y: set.y += 100, alpha: 0}, Conductor.crochet / 1000, {
-						ease: FlxEase.cubeInOut,
-						onComplete: function(twn:FlxTween)
-						{
-							set.destroy();
-						}
-					});
-					FlxG.sound.play(Paths.sound('intro1' + altSuffix), 0.6);
-				case 3:
-					var go:FlxSprite = new FlxSprite().loadGraphic(Paths.image('' + introAlts[2]));
-					go.scrollFactor.set();
-
-					if (isPixelStage)
-						go.setGraphicSize(Std.int(go.width * daPixelZoom));
-
-					go.updateHitbox();
-
-					go.screenCenter();
-					add(go);
-					FlxTween.tween(go, {y: go.y += 100, alpha: 0}, Conductor.crochet / 1000, {
-						ease: FlxEase.cubeInOut,
-						onComplete: function(twn:FlxTween)
-						{
-							go.destroy();
-						}
-					});
-					FlxG.sound.play(Paths.sound('introGo' + altSuffix), 0.6);
-				case 4:
-			}
-
+			if (withCountdown)
+				countdownStep(swagCounter, true);
 			swagCounter += 1;
-			// generateSong('fresh');
-		}, 5);
+		}, withCountdown ? 5 : 2);
+	}
+
+	/**
+		One step of the 3-2-1-Go countdown (0 = "3", 1 = Ready, 2 = Set, 3 = Go), with the stage's pictures
+		(pixel ones on pixel stages). Used at the start and by the Countdown event.
+	**/
+	function countdownStep(step:Int, sound:Bool):Void
+	{
+		if (traceCam)
+			Sys.println('[countdown] step=$step t=' + Std.int(Conductor.songPosition));
+		var introAlts = isPixelStage ? [
+			'weeb/pixelUI/ready-pixel.png',
+			'weeb/pixelUI/set-pixel.png',
+			'weeb/pixelUI/date-pixel.png'
+		] : ['ready.png', "set.png", "go.png"];
+		var altSuffix:String = isPixelStage ? '-pixel' : "";
+		if (step >= 1 && step <= 3)
+		{
+			var spr:FlxSprite = new FlxSprite().loadGraphic(Paths.image('' + introAlts[step - 1]));
+			spr.scrollFactor.set();
+			spr.updateHitbox();
+			if (isPixelStage)
+				spr.setGraphicSize(Std.int(spr.width * daPixelZoom));
+			spr.updateHitbox();
+			spr.screenCenter();
+			add(spr);
+			FlxTween.tween(spr, {y: spr.y + 100, alpha: 0}, Conductor.crochet / 1000, {
+				ease: FlxEase.cubeInOut,
+				onComplete: function(twn:FlxTween) spr.destroy()
+			});
+		}
+		if (sound && step >= 0 && step <= 3)
+			FlxG.sound.play(Paths.sound(['intro3', 'intro2', 'intro1', 'introGo'][step] + altSuffix), 0.6);
+	}
+
+	/** Countdown event: plays the countdown from now, one step per beat, over the song (which keeps going). **/
+	function playCountdown(sound:Bool):Void
+	{
+		var step = 0;
+		countdownStep(step++, sound);
+		new FlxTimer().start(Conductor.crochet / 1000, function(t:FlxTimer) countdownStep(step++, sound), 3);
 	}
 
 	var previousFrameTime:Int = 0;
@@ -1403,6 +1365,9 @@ class PlayState extends MusicBeatState
 					SONG.speed = target;
 				else
 					FlxTween.num(SONG.speed, target, f2, {ease: FlxEase.linear}, function(v) SONG.speed = v);
+			case "Countdown":
+				// v2 "nosound" = pictures only
+				playCountdown(v2 == null || v2.indexOf("nosound") < 0);
 			case "Play Sound":
 				if (Paths.exists('sounds/' + v1.trim() + Paths.SOUND_EXT))
 					FlxG.sound.play(Paths.sound(v1.trim()), Math.isNaN(f2) ? 1 : f2);

@@ -48,3 +48,5 @@ Most used: Space play/pause · F12 test from here · Enter full test · Ctrl+Z /
 
 ## Timing tools
 Tap tempo, Find (line up the first beat) and the audio offset are explained in `timing-and-audio.md`.
+
+MIDI import, Copy last section and the countdown options: see [midi-import.md](midi-import.md).

@@ -6,6 +6,8 @@ import scene.SongScene;
 import chart.ChartData;
 import chart.ChartIO;
 import chart.PlaytestResults;
+import chart.MidiFile;
+import chart.MidiImport;
 import editors.chart.ChartChecker;
 import editors.chart.ChartHistory;
 import editors.chart.EditorSettings;
@@ -198,6 +200,10 @@ class ChartEditorState extends MusicBeatState
 	var overlay:FlxSprite;
 	var overview:FlxSprite;
 	var noteFrames:FlxAtlasFrames;
+	var countdownCheck:UICheckbox;
+	var copyBackStep:UIStepper;
+	var copySideDrop:UIDropdown;
+	var copyEventsCheck:UICheckbox;
 	var notePool:Array<FlxSprite> = [];
 	var notesUsed:Int = 0;
 	var noteLayer:FlxTypedGroup<FlxSprite>;
@@ -221,7 +227,7 @@ class ChartEditorState extends MusicBeatState
 	var playButton:UIButton;
 	var speedText:FlxText;
 	var snapDrop:UIDropdown;
-	var toast:UIToast;
+	public var toast:UIToast;
 	var tooltip:UITooltip;
 	var hsPlayerBtn:UIButton;
 	var hsOppBtn:UIButton;
@@ -883,6 +889,14 @@ class ChartEditorState extends MusicBeatState
 		y += 30;
 		voicesCheck = new UICheckbox(x, y, "Song has vocals", true, function(v) setMeta("Vocals on/off", function(m) m.needsVoices = v), "Off = only the instrumental plays (like Tutorial)");
 		g.add(voicesCheck);
+		countdownCheck = new UICheckbox(x + 146, y, "Countdown at start", true, function(v) setMeta("Countdown on/off", function(m)
+		{
+			if (v)
+				m.extraFields.remove("countdown");
+			else
+				m.extraFields.set("countdown", false);
+		}), "Off = no 3-2-1-Go when the song starts, just a short silent wait. (The Countdown event can still play one later.)");
+		g.add(countdownCheck);
 		y += 28;
 		audioInfo = label(g, x, y, "", true, 284);
 		y += 48;
@@ -1020,17 +1034,28 @@ class ChartEditorState extends MusicBeatState
 		g.add(new UIButton(x, y, 136, 24, "Copy section", copySection, "Copy this section's notes"));
 		g.add(new UIButton(x + 146, y, 136, 24, "Paste section", pasteSection, "Paste copied section notes into this section"));
 		y += 30;
-		g.add(new UIButton(x, y, 136, 24, "Copy previous", function() copyFromSection(curSection() - 1), "Replace this section with the notes of the one before"));
-		g.add(new UIButton(x + 146, y, 136, 24, "Clear section", clearSection, "Delete all notes in this section"));
+		g.add(new UIButton(x, y, 136, 24, "Clear section", clearSection, "Delete all notes in this section"));
+		g.add(new UIButton(x + 146, y, 136, 24, "Select section", function()
+		{
+			selectSectionThen(null);
+		}, "Select every note in this section"));
+		y += 30;
+		g.add(new UIButton(x, y, 136, 24, "Copy last", function() copyFromSection(curSection() - Std.int(copyBackStep.value)),
+			"Replace this section's notes with the ones from that many sections back (1 = the one before)"));
+		copyBackStep = new UIStepper(x + 146, y + 1, 88, 1, 1, 1, 999, 0, null, "How many sections back to copy from (1 = the section just before)");
+		g.add(copyBackStep);
+		label(g, x + 240, y + 4, "back");
+		y += 30;
+		copySideDrop = new UIDropdown(x, y, 136, ["Both sides", "Opponent only", "Player only"], "Both sides", null,
+			"Which side's notes Copy last copies (and replaces)");
+		g.add(copySideDrop);
+		copyEventsCheck = new UICheckbox(x + 146, y + 2, "Include events", false, null, "Copy last also copies that section's events (and replaces this section's events)");
+		g.add(copyEventsCheck);
 		y += 30;
 		g.add(new UIButton(x, y, 136, 24, "Swap sides", function() selectSectionThen(swapSides), "Player notes become opponent notes and the other way round"));
 		g.add(new UIButton(x + 146, y, 136, 24, "Duet", function() selectSectionThen(duet), "Copy each side's notes to the other side"));
 		y += 30;
 		g.add(new UIButton(x, y, 136, 24, "Mirror", function() selectSectionThen(mirror), "Flip left ↔ right within each side"));
-		g.add(new UIButton(x + 146, y, 136, 24, "Select section", function()
-		{
-			selectSectionThen(null);
-		}, "Select every note in this section"));
 	}
 
 	function buildNoteTab(g:FlxSpriteGroup):Void
@@ -1255,6 +1280,7 @@ class ChartEditorState extends MusicBeatState
 	override function update(elapsed:Float)
 	{
 		UI.beginFrame();
+		midiHook();
 		// A text box that was focused at the start of the frame owns this frame's keys
 		// (so Enter that confirms a value doesn't also start a playtest).
 		var wasTyping = UI.typing;
@@ -2665,20 +2691,47 @@ class ChartEditorState extends MusicBeatState
 		refreshAll();
 	}
 
+	/**
+		Copy last section: replace this section's notes with those of section `src` (some sections back).
+		Side and events follow the Section tab's choices; notes keep their beats inside the section.
+	**/
 	function copyFromSection(src:Int):Void
 	{
 		if (src < 0)
+		{
+			toast.show("There is no section that far back", UI.DANGER);
 			return;
+		}
 		var i = curSection();
+		if (src == i)
+			return;
+		var side = copySideDrop == null ? "Both sides" : copySideDrop.selected;
+		var withEvents = copyEventsCheck != null && copyEventsCheck.checked;
+		inline function sideOk(n:ChartNote):Bool
+			return side == "Both sides" || (side == "Player only" ? n.strum == 0 : n.strum == 1);
 		var a = chart.sectionStartTime(src), b = chart.sectionStartTime(src + 1);
 		var ta = chart.sectionStartTime(i), tb = chart.sectionStartTime(i + 1);
-		var e = history.begin("Copy previous section");
+		var e = history.begin(i - src == 1 ? "Copy previous section" : "Copy section from " + (i - src) + " back");
 		for (n in chart.notes.copy())
-			if (n.time >= ta - 0.5 && n.time < tb - 0.5)
+			if (n.time >= ta - 0.5 && n.time < tb - 0.5 && sideOk(n))
 				e.removeNote(n);
 		var srcBeat = chart.sectionStartBeat(src), dstBeat = chart.sectionStartBeat(i);
+		if (withEvents)
+		{
+			for (ev in chart.events.copy())
+				if (ev.time >= ta - 0.5 && ev.time < tb - 0.5)
+					e.removeEvent(ev);
+			for (ev in chart.events.copy())
+				if (ev.time >= a - 0.5 && ev.time < b - 0.5)
+				{
+					var c = ev.clone();
+					c.selected = false;
+					c.time = chart.beatToTime(chart.timeToBeat(ev.time) - srcBeat + dstBeat);
+					e.addEvent(c);
+				}
+		}
 		for (n in chart.notes.copy())
-			if (n.time >= a - 0.5 && n.time < b - 0.5)
+			if (n.time >= a - 0.5 && n.time < b - 0.5 && sideOk(n))
 			{
 				var c = n.clone();
 				var nb = chart.timeToBeat(n.time) - srcBeat + dstBeat;
@@ -2782,6 +2835,13 @@ class ChartEditorState extends MusicBeatState
 		var e = history.begin(hadOld ? "Camera settings → triggers" : "Add Character Camera triggers");
 		var old:Map<String, CameraSide> = hadOld ? ["bf" => chart.meta.camera.bf.clone(), "dad" => chart.meta.camera.dad.clone()] : null;
 		var added = syncCameraTriggers(e, old);
+		// The beat bumps as a trigger you can edit (the original game's values; nothing changes until you do)
+		var addedZoom = false;
+		if (!Lambda.exists(chart.events, function(ev) return ev.name == "Beat Zoom"))
+		{
+			e.addEvent(new ChartEvent(0, "Beat Zoom", "default", "game=0.015 hud=0.03 every=4 speed=1"));
+			addedZoom = true;
+		}
 		if (hadOld)
 		{
 			// A "Camera Settings" event that changed the camera of the character who had it at that
@@ -2809,8 +2869,10 @@ class ChartEditorState extends MusicBeatState
 		history.commit(e);
 		if (hadOld)
 			toast.show("Old camera settings moved into Character Camera triggers (" + added + " added). Save to keep them.", null, 4);
-		else if (added > 0)
-			toast.show(added + " Character Camera triggers added (one per turn). Save to keep them.", null, 3);
+		else if (added > 0 || addedZoom)
+			toast.show((added > 0 ? added + " Character Camera trigger" + (added == 1 ? "" : "s") : "")
+				+ (added > 0 && addedZoom ? " and a " : (addedZoom ? "A " : ""))
+				+ (addedZoom ? "Beat Zoom trigger (the beat bumps)" : "") + " added. Save to keep them.", null, 3);
 	}
 
 	function editEvent(label:String, f:ChartEvent->Void):Void
@@ -3387,6 +3449,7 @@ class ChartEditorState extends MusicBeatState
 			{label: "Restore a backup…", action: restoreBackupPrompt},
 			{label: "Chart check…", shortcut: EditorSettings.label("check"), action: showChartCheck},
 			{label: "Export mod as ZIP…", action: exportModPrompt},
+			{label: "Import MIDI…", action: importMidiPrompt},
 			{label: "", separator: true}
 		];
 		for (r in EditorSettings.recentFiles.slice(0, 4))
@@ -3402,6 +3465,282 @@ class ChartEditorState extends MusicBeatState
 		items.push({label: "", separator: true});
 		items.push({label: "Exit editor", shortcut: EditorSettings.label("exit"), action: exitEditor});
 		return items;
+	}
+
+	// =====================================================================
+	// MIDI import (Phase 3.7)
+	// =====================================================================
+
+	/** Test hook: CLAUDE_MIDI=<file.mid> opens the importer when the editor opens. **/
+	static var midiHookDone:Bool = false;
+
+	function midiHook():Void
+	{
+		#if sys
+		if (midiHookDone)
+			return;
+		midiHookDone = true;
+		var p = Sys.getEnv("CLAUDE_MIDI");
+		if (p != null && p != "")
+			openMidiImporter(p);
+		#end
+	}
+
+	public function currentKeys():Int
+		return chart.meta.keys;
+
+	public function playAudioAt(ms:Float):Void
+		if (audio.hasInst())
+			audio.play(ms);
+
+	public function pauseAudio():Void
+		audio.pause();
+
+	static var presetsLoaded:Bool = false;
+
+	static function loadMidiPresets():Void
+	{
+		if (presetsLoaded)
+			return;
+		presetsLoaded = true;
+		var sv = new flixel.util.FlxSave();
+		sv.bind("midi_presets", "ClaudeEngine");
+		var d:Dynamic = sv.data.presets;
+		if (d != null)
+			for (k in Reflect.fields(d))
+				MidiImportPopup.presets.set(k, Reflect.field(d, k));
+	}
+
+	public static function saveMidiPresets():Void
+	{
+		var sv = new flixel.util.FlxSave();
+		sv.bind("midi_presets", "ClaudeEngine");
+		var o:Dynamic = {};
+		for (k in MidiImportPopup.presets.keys())
+			Reflect.setField(o, k, MidiImportPopup.presets.get(k));
+		sv.data.presets = o;
+		sv.flush();
+	}
+
+	function importMidiPrompt():Void
+	{
+		#if desktop
+		var fd = new lime.ui.FileDialog();
+		fd.onSelect.add(function(path:String) openMidiImporter(path.replace("\\", "/")));
+		fd.browse(lime.ui.FileDialogType.OPEN, "mid", null, "Choose a MIDI file (.mid)");
+		#end
+	}
+
+	public function openMidiImporter(path:String):Void
+	{
+		loadMidiPresets();
+		var m:MidiFile;
+		try
+		{
+			m = MidiFile.fromFile(path);
+		}
+		catch (err:Dynamic)
+		{
+			UIDialog.message("Could not read the MIDI", Std.string(err));
+			return;
+		}
+		var noteCount = 0;
+		for (t in m.tracks)
+			noteCount += t.notes.length;
+		if (noteCount == 0)
+		{
+			UIDialog.message("No notes", "This MIDI file has no notes.");
+			return;
+		}
+		audio.pause();
+		new MidiImportPopup(m, path.substr(path.lastIndexOf("/") + 1), this, chart.meta.keys, chart.sections.length, applyMidi).open();
+	}
+
+	/** Put the importer's notes into the chart (one undo step), then camera triggers and easier difficulties. **/
+	function applyMidi(r:MidiImportPopup.MidiImportResult):Void
+	{
+		var e = history.begin("Import MIDI");
+		var added = fillFromMidi(chart, e, r, r.notes);
+		if (r.camera)
+		{
+			// camera triggers for who sings, and the beat bumps trigger, in the same undo step
+			syncCameraTriggers(e, null);
+			if (!Lambda.exists(chart.events, function(ev) return ev.name == "Beat Zoom"))
+				e.addEvent(new ChartEvent(0, "Beat Zoom", "default", "game=0.015 hud=0.03 every=4 speed=1"));
+		}
+		history.commit(e);
+		var made:Array<String> = [];
+		if (r.easier)
+			made = makeEasierCharts(r);
+		refreshAll();
+		toast.show("Imported " + added + " notes from the MIDI" + (made.length > 0 ? " · also made " + made.join(" and ") : "") + ". Save to keep them.", UI.GOOD, 4);
+	}
+
+	function fillFromMidi(c:Chart, e:ChartEdit, r:MidiImportPopup.MidiImportResult, list:Array<ImportedNote>):Int
+	{
+		var m = r.midi;
+		inline function sideOk(strum:Int):Bool
+			return r.sides == "both" || (r.sides == "player" ? strum == 0 : strum == 1);
+		var added = 0;
+		if (r.into == "fresh")
+		{
+			for (n in c.notes.copy())
+				e.removeNote(n);
+			for (ev in c.events.copy())
+				e.removeEvent(ev);
+			e.modifyMeta();
+			e.modifySections();
+			c.meta.bpm = m.bpmAt(0);
+			c.meta.keys = r.settings.keys;
+			c.meta.offset = r.offset;
+			// Sections from the MIDI's bars and tempo changes
+			var last = m.beatOf(m.lengthTicks());
+			for (n in list)
+				last = Math.max(last, n.beat + n.lengthBeats);
+			var secs:Array<ChartSection> = [];
+			var beat = 0.0, bpm = m.bpmAt(0);
+			while (beat < last + 0.001 || secs.length == 0)
+			{
+				var num = 4, den = 4;
+				for (sg in m.signatures)
+					if (m.beatOf(sg.tick) <= beat + 0.001)
+					{
+						num = sg.num;
+						den = sg.den;
+					}
+				var sec = new ChartSection(num * 4 / den, true);
+				var nowBpm = bpm;
+				for (i in 0...m.tempos.length)
+					if (m.beatOf(m.tempos[i].tick) <= beat + 0.001)
+						nowBpm = m.bpmAt(i);
+				if (Math.abs(nowBpm - bpm) > 0.001)
+				{
+					sec.changeBPM = true;
+					sec.bpm = nowBpm;
+					bpm = nowBpm;
+				}
+				secs.push(sec);
+				beat += sec.beats;
+			}
+			c.sections = secs;
+			c.rebuildTiming();
+			for (n in list)
+				if (sideOk(n.strum))
+				{
+					var t = c.beatToTime(n.beat);
+					var len = n.lengthBeats > 0 ? c.beatToTime(n.beat + n.lengthBeats) - t : 0;
+					e.addNote(new ChartNote(t, n.strum, n.lane, len));
+					added++;
+				}
+			// Who sings each section decides its camera (Must hit)
+			for (i in 0...c.sections.length)
+			{
+				var a = c.sectionStartTime(i), b = c.sectionStartTime(i + 1);
+				var pl = 0, op = 0;
+				for (n in c.notes)
+					if (n.time >= a - 0.5 && n.time < b - 0.5)
+						if (n.strum == 0)
+							pl++;
+						else
+							op++;
+				c.sections[i].mustHit = pl + op == 0 ? (i > 0 ? c.sections[i - 1].mustHit : true) : pl >= op;
+			}
+		}
+		else
+		{
+			var to = Std.int(Math.min(r.toSection, c.sections.length));
+			var a = c.sectionStartTime(Std.int(Math.max(0, r.fromSection)));
+			var b = to >= c.sections.length ? Math.POSITIVE_INFINITY : c.sectionStartTime(to);
+			if (r.into == "replace")
+				for (n in c.notes.copy())
+					if (n.time >= a - 0.5 && n.time < b - 0.5 && sideOk(n.strum))
+						e.removeNote(n);
+			var lastEnd = 0.0;
+			for (n in list)
+				if (sideOk(n.strum) && n.lane < c.meta.keys)
+				{
+					var t = m.msOf(n.beat * m.division) + r.offset;
+					if (t < a - 0.5 || t >= b - 0.5)
+						continue;
+					var len = n.lengthBeats > 0 ? m.msOf((n.beat + n.lengthBeats) * m.division) + r.offset - t : 0;
+					e.addNote(new ChartNote(t, n.strum, n.lane, len));
+					lastEnd = Math.max(lastEnd, t + len);
+					added++;
+				}
+			if (lastEnd > c.sectionsEndTime())
+			{
+				e.modifySections();
+				c.ensureSectionsUntil(lastEnd + 1);
+			}
+		}
+		c.sortNotes();
+		return added;
+	}
+
+	/** Normal (~70% of the notes) and Easy (~45%, no holds under a beat) from the same MIDI. **/
+	function makeEasierCharts(r:MidiImportPopup.MidiImportResult):Array<String>
+	{
+		var cur = s.curDiff.toLowerCase();
+		var targets = cur == "easy" ? [] : (cur == "normal" ? ["easy"] : ["normal", "easy"]);
+		var made:Array<String> = [];
+		for (d in targets)
+		{
+			var keep = d == "normal" ? 0.7 : 0.45;
+			var list = MidiImport.thin(r.notes, keep, d == "normal" ? 0.25 : 0.5, d == "normal" ? r.settings.minHold : 1);
+			var c = s.charts.get(d);
+			if (c == null || r.into == "fresh")
+			{
+				// a copy of this chart (same tempo, triggers…) with the easier notes
+				var nc = chart.clone();
+				nc.sourcePath = s.chartDir != null ? s.chartDir + "/" + chartFileName(s.songId, d) : null;
+				var tmp = new ChartEdit(nc, "Import MIDI");
+				for (n in nc.notes.copy())
+					tmp.removeNote(n);
+				var rr = Reflect.copy(r);
+				rr.into = "add";
+				rr.fromSection = 0;
+				rr.toSection = 99999;
+				for (n in list)
+					if (rr.sides == "both" || (rr.sides == "player" ? n.strum == 0 : n.strum == 1))
+					{
+						var t = nc.beatToTime(n.beat) + 0;
+						var len = n.lengthBeats > 0 ? nc.beatToTime(n.beat + n.lengthBeats) - t : 0;
+						if (r.into != "fresh")
+						{
+							t = r.midi.msOf(n.beat * r.midi.division) + r.offset;
+							len = n.lengthBeats > 0 ? r.midi.msOf((n.beat + n.lengthBeats) * r.midi.division) + r.offset - t : 0;
+						}
+						nc.notes.push(new ChartNote(t, n.strum, n.lane, len));
+					}
+				nc.sortNotes();
+				if (c != null && r.into != "fresh")
+				{
+					// keep the existing difficulty's other notes: only replace what the import covers
+					var h = s.histories.get(d);
+					var e2 = h.begin("Import MIDI (easier)");
+					fillFromMidi(c, e2, r, list);
+					h.commit(e2);
+				}
+				else
+				{
+					var existed = s.charts.exists(d);
+					s.charts.set(d, nc);
+					s.histories.set(d, new ChartHistory(nc));
+					s.savedVersions.set(d, -1);
+					if (!existed)
+						s.diffs.push(d);
+				}
+			}
+			else
+			{
+				var h = s.histories.get(d);
+				var e2 = h.begin("Import MIDI (easier)");
+				fillFromMidi(c, e2, r, list);
+				h.commit(e2);
+			}
+			made.push(d.charAt(0).toUpperCase() + d.substr(1));
+		}
+		return made;
 	}
 
 	/** Pick a mod folder and pack it (with everything its songs use) into exports/<mod>.zip. **/
@@ -3719,6 +4058,7 @@ class ChartEditorState extends MusicBeatState
 		stageField.text = m.stage;
 		refreshAssetLabels();
 		voicesCheck.checked = m.needsVoices;
+		countdownCheck.checked = m.extraFields.get("countdown") != false;
 		var info = "Instrumental: " + shortPath(s.instPath);
 		if (s.vocalFiles.length == 0)
 			info += "\nVocals: none found";

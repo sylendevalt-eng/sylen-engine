@@ -92,6 +92,12 @@ class ChartDefs
 			v2: "type=glitch amount=0.1 speed=2 frequency=6 time=1 for=0 out=1"
 		},
 		{
+			name: "Countdown",
+			info: "Plays the 3-2-1-Go countdown from here (one step per beat) over the song, with the stage's pictures. The song keeps playing.",
+			v1: "(not used)",
+			v2: "nosound = pictures only"
+		},
+		{
 			name: "Move Group",
 			info: "Trigger: move a group by X/Y pixels over time. Moves add up. Who: group numbers or names (bf, dad, gf, stage, strums, playerStrums, opponentStrums, hud, a stage object's name), comma-separated.",
 			v1: "Who: e.g. 1, 2 or bf",
@@ -230,6 +236,6 @@ class ChartDefs
 	}
 
 	/** Event names that Claude Engine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
-	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Position Swap", "Stage Effect", "Move Group", "Rotate Group",
+	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Position Swap", "Stage Effect", "Countdown", "Move Group", "Rotate Group",
 		"Scale Group", "Fade Group", "Colour Group", "Show/Hide Group", "Pulse Group", "Follow Group", "Camera Trigger"];
 }

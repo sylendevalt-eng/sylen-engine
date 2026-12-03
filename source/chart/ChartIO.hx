@@ -520,6 +520,7 @@ class ChartIO
 			// Psych note skin fields (kept in extraFields, written back unchanged when saving)
 			arrowSkin: chart.meta.extraFields.exists("arrowSkin") ? Std.string(chart.meta.extraFields.get("arrowSkin")) : null,
 			splashSkin: chart.meta.extraFields.exists("splashSkin") ? Std.string(chart.meta.extraFields.get("splashSkin")) : null,
+			countdown: chart.meta.extraFields.get("countdown") != false,
 			validScore: true
 		};
 	}

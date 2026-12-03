@@ -171,6 +171,12 @@ class UIPopup extends FlxSpriteGroup
 {
 	public var closeOnOutsideClick:Bool = true;
 	public var onClose:Void->Void;
+	/**
+		A big popup (like the MIDI importer) stays open under the lists and dialogs opened from it;
+		they hand control back to it when they close.
+	**/
+	public var keepUnderChildren:Bool = false;
+	var parentPopup:UIPopup = null;
 
 	var px:Float;
 	var py:Float;
@@ -196,7 +202,12 @@ class UIPopup extends FlxSpriteGroup
 	public function open():Void
 	{
 		if (UI.popup != null && UI.popup != this)
-			UI.popup.close();
+		{
+			if (UI.popup.keepUnderChildren)
+				parentPopup = UI.popup;
+			else
+				UI.popup.close();
+		}
 		UI.popup = this;
 		visible = active = true;
 		FlxG.state.add(this);
@@ -215,7 +226,7 @@ class UIPopup extends FlxSpriteGroup
 			return;
 		closed = true;
 		if (UI.popup == this)
-			UI.popup = null;
+			UI.popup = parentPopup != null && !parentPopup.closed ? parentPopup : null;
 		visible = false;
 		active = false;
 		for (m in members)
@@ -584,11 +595,19 @@ class UIDropdown extends FlxSpriteGroup
 	public var options:Array<String>;
 	public var selected(default, null):String;
 	/** The popup this control is in (null = the main screen). **/
-	public var popupOwner:Dynamic = null;
+	public var popupOwner(default, set):Dynamic = null;
 	public var onChange:String->Void;
 	public var tooltip:String;
 
 	var button:UIButton;
+
+	function set_popupOwner(p:Dynamic):Dynamic
+	{
+		popupOwner = p;
+		if (button != null)
+			button.setPopupOwner(p);
+		return p;
+	}
 	var w:Int;
 
 	public function new(x:Float, y:Float, w:Int, options:Array<String>, selected:String, ?onChange:String->Void, ?tooltip:String)

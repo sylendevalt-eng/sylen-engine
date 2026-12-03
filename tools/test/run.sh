@@ -3,7 +3,7 @@
 # usage: run.sh <prefix> step...      (screenshots go to $OUT, default /tmp/ce-shots)
 #   steps: "sleep N" | "click X Y" | "rclick X Y" | "move X Y" | "wheel N" (N down, -N up) | "drag X1 Y1 X2 Y2" | "cdrag X1 Y1 X2 Y2"
 #          "key K" (K can be ctrl+z, shift+Up…) | "down K" / "up K" (hold, release) | "type TEXT" | "shot NAME"
-# env: PLAY=<song>[:<chart>] starts a song (STORY=1: as a one-song story week), NOTES=colors|skin[:name]|import opens the note editors (NOTEIMPORT=<dir>:<name> builds a skin), SONG=<song> opens the chart editor, CHAR=<name> opens the character editor, DLG=<song>[:end] opens the dialogue editor, STG=<stage>|hub opens the stage editor / editor list,
+# env: PLAY=<song>[:<chart>] starts a song (STORY=1: as a one-song story week), NOTES=colors|skin[:name]|import opens the note editors, MIDI=<file.mid> (with SONG=) opens the MIDI importer (NOTEIMPORT=<dir>:<name> builds a skin), SONG=<song> opens the chart editor, CHAR=<name> opens the character editor, DLG=<song>[:end] opens the dialogue editor, STG=<stage>|hub opens the stage editor / editor list,
 #      SET="downscroll=true,..." overrides settings, TRACE=1 logs audio sync once a second, CAM=1 logs the game camera 20×/s, BOT=1 plays the player's notes automatically, GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
 #      WAIT=<sec> startup wait (default 6), POSES=<dir> opens the pose importer.
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -12,7 +12,7 @@ PRE=$1; shift; mkdir -p $OUT
 export SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null DISPLAY=:${DISP:-99}
 Xvfb $DISPLAY -screen 0 1280x720x24 >/dev/null 2>&1 & XP=$!
 sleep 1; cd $BIN
-ENVS="CLAUDE_TRACE_MEM=$MEM CLAUDE_SETTINGS=$SET CLAUDE_TRACE_AUDIO=$TRACE CLAUDE_TRACE_CAM=$CAM CLAUDE_BOTPLAY=$BOT CLAUDE_PLAY=$PLAY CLAUDE_STORY=$STORY CLAUDE_NOTES=$NOTES CLAUDE_NOTEIMPORT=$NOTEIMPORT CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_DIALOGUE=$DLG CLAUDE_STAGEEDIT=$STG CLAUDE_POSES=$POSES"
+ENVS="CLAUDE_TRACE_MEM=$MEM CLAUDE_SETTINGS=$SET CLAUDE_TRACE_AUDIO=$TRACE CLAUDE_TRACE_CAM=$CAM CLAUDE_BOTPLAY=$BOT CLAUDE_PLAY=$PLAY CLAUDE_STORY=$STORY CLAUDE_NOTES=$NOTES CLAUDE_MIDI=$MIDI CLAUDE_NOTEIMPORT=$NOTEIMPORT CLAUDE_EDITOR=$SONG CLAUDE_CHAREDITOR=$CHAR CLAUDE_DIALOGUE=$DLG CLAUDE_STAGEEDIT=$STG CLAUDE_POSES=$POSES"
 if [ -n "$GDB" ]; then env $ENVS gdb -batch -ex run -ex bt ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!
 else env $ENVS ./$EXE > $OUT/$PRE.log 2>&1 & GP=$!; fi
 sleep ${WAIT:-6}
