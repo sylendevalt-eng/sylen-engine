@@ -200,6 +200,14 @@ class OptionsState extends MusicBeatState
 						choices: [{label: "MODERN", value: true}, {label: "LEGACY", value: false}],
 						get: function() return Settings.modernHealthBar,
 						set: function(v) Settings.modernHealthBar = v
+					},
+					{
+						name: "Judgement counter",
+						desc: "Shows how many Sick, Good, Bad and Shit hits and misses you have, on the left side during songs.",
+						kind: CHOICE,
+						choices: [{label: "OFF", value: false}, {label: "ON", value: true}],
+						get: function() return Settings.judgementCounter,
+						set: function(v) Settings.judgementCounter = v
 					}
 				]
 			},

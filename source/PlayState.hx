@@ -174,6 +174,24 @@ class PlayState extends MusicBeatState
 	var shits:Int = 0;
 	var notesPlayed:Int = 0;
 	var notesHitValue:Float = 0;
+	var maxCombo:Int = 0;
+	/** Every judged note for the results screen: [song time, offset ms (+ = early, NaN = miss), rating 0-3]. **/
+	var hitLog:Array<Array<Float>> = [];
+	var judgeTxt:FlxText;
+	var modeTxt:FlxText;
+
+	// ---- Pause menu options (Phase 3.5): stay on until turned off, through restarts and the next songs
+	public static var practiceMode:Bool = false;
+	public static var botplayOn:Bool = false;
+	// Used at any point in this song: the score is shown but not saved
+	var usedPractice:Bool = false;
+	var usedBotplay:Bool = false;
+	var usedJump:Bool = false;
+	/** Score and stats carried over a pause-menu jump (the song restarts at the new time). **/
+	static var jumpCarry:Dynamic = null;
+
+	/** Week totals for the results screen after the last song of a week. **/
+	public static var campaignStats:Dynamic = null;
 	var timeBarBG:FlxSprite;
 	var timeBar:FlxBar;
 	var timeTxt:FlxText;
@@ -318,6 +336,25 @@ class PlayState extends MusicBeatState
 		if (resuming)
 			testStart = hotReloadAt;
 		hotReloadAt = -1;
+		if (jumpCarry != null)
+		{
+			// Jumped from the pause menu: keep the score and stats so far
+			var c = jumpCarry;
+			jumpCarry = null;
+			songScore = c.score;
+			misses = c.misses;
+			sicks = c.sicks;
+			goods = c.goods;
+			bads = c.bads;
+			shits = c.shits;
+			notesPlayed = c.notesPlayed;
+			notesHitValue = c.notesHitValue;
+			maxCombo = c.maxCombo;
+			hitLog = c.hitLog;
+			usedPractice = c.usedPractice;
+			usedBotplay = c.usedBotplay;
+			usedJump = true;
+		}
 		DevTools.hits = [];
 		songEvents = [];
 		if (Song.lastChart != null)
@@ -481,6 +518,19 @@ class PlayState extends MusicBeatState
 		scoreTxt.scrollFactor.set();
 		add(scoreTxt);
 
+		judgeTxt = new FlxText(16, 0, 240, "", 20);
+		judgeTxt.setFormat("assets/fonts/vcr.ttf", 20, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
+		judgeTxt.borderSize = 1.25;
+		judgeTxt.scrollFactor.set();
+		judgeTxt.visible = options.Settings.judgementCounter;
+		add(judgeTxt);
+
+		modeTxt = new FlxText(0, healthBarBG.y - 52, FlxG.width, "", 22);
+		modeTxt.setFormat("assets/fonts/vcr.ttf", 22, 0xFFFFE070, CENTER, OUTLINE, FlxColor.BLACK);
+		modeTxt.borderSize = 1.5;
+		modeTxt.scrollFactor.set();
+		add(modeTxt);
+
 		// Time bar with the song name and time left (top, or bottom in downscroll)
 		var tbY = options.Settings.downscroll ? FlxG.height - 34 : 14;
 		timeBarBG = new FlxSprite(0, tbY).makeGraphic(408, 22, FlxColor.BLACK);
@@ -519,6 +569,8 @@ class PlayState extends MusicBeatState
 		iconP1.cameras = [camHUD];
 		iconP2.cameras = [camHUD];
 		scoreTxt.cameras = [camHUD];
+		judgeTxt.cameras = [camHUD];
+		modeTxt.cameras = [camHUD];
 		timeBarBG.cameras = [camHUD];
 		timeBar.cameras = [camHUD];
 		timeTxt.cameras = [camHUD];
@@ -842,13 +894,12 @@ class PlayState extends MusicBeatState
 		previousFrameTime = FlxG.game.ticks;
 		lastReportedPlayheadPosition = 0;
 
-		if (!paused)
-		{
-			if (editorTest)
-				FlxG.sound.playMusic(editors.chart.EditorAudio.loadSound(editors.chart.ChartEditorState.test.instPath), 1, false);
-			else
-				FlxG.sound.playMusic(Paths.inst(SONG.song), 1, false);
-		}
+		// Always load the song's music, even if the game got paused at this exact moment (it is then paused
+		// right away); otherwise the previous screen's music could be left behind.
+		if (editorTest)
+			FlxG.sound.playMusic(editors.chart.EditorAudio.loadSound(editors.chart.ChartEditorState.test.instPath), 1, false);
+		else
+			FlxG.sound.playMusic(Paths.inst(SONG.song), 1, false);
 		FlxG.sound.music.onComplete = endSong;
 		for (o in [timeBarBG, timeBar, timeTxt])
 			FlxTween.tween(o, {alpha: 1}, 0.5, {ease: FlxEase.circOut});
@@ -857,9 +908,18 @@ class PlayState extends MusicBeatState
 		Conductor.songPosition = FlxG.sound.music.time + clockOffset;
 		for (t in voiceTracks)
 		{
+			if (t.snd == null)
+				continue;
 			if (audioStart > 0)
 				t.snd.time = audioStart;
 			t.snd.play();
+		}
+		if (paused)
+		{
+			FlxG.sound.music.pause();
+			for (t in voiceTracks)
+				if (t.snd != null)
+					t.snd.pause();
 		}
 	}
 
@@ -1245,6 +1305,29 @@ class PlayState extends MusicBeatState
 		iconP2.x += (mid2 - iconP2.x * 2 - iconP2.width) * a;
 	}
 
+	/** Pause menu "Jump to time": the song starts again at that time with everything in place; the score so far is kept but won't be saved. **/
+	public function jumpTo(ms:Float):Void
+	{
+		jumpCarry = {
+			score: songScore, misses: misses, sicks: sicks, goods: goods, bads: bads, shits: shits,
+			notesPlayed: notesPlayed, notesHitValue: notesHitValue, maxCombo: maxCombo, hitLog: hitLog,
+			usedPractice: usedPractice || practiceMode, usedBotplay: usedBotplay || botplayOn
+		};
+		if (FlxG.sound.music != null)
+			FlxG.sound.music.stop();
+		for (t in voiceTracks)
+			t.snd.stop();
+		hotReloadAt = Math.max(0, ms);
+		FlxG.resetState();
+	}
+
+	/** Song length in ms (for the jump slider). **/
+	public function songLength():Float
+		return FlxG.sound.music != null ? FlxG.sound.music.length : 0;
+
+	public inline function songTimeNow():Float
+		return Conductor.songPosition;
+
 	function backToStageEditor():Void
 	{
 		if (FlxG.sound.music != null)
@@ -1359,6 +1442,16 @@ class PlayState extends MusicBeatState
 		syncVoices();
 
 		scoreTxt.text = hudText();
+		if (practiceMode)
+			usedPractice = true;
+		if (botplayOn)
+			usedBotplay = true;
+		modeTxt.text = (botplayOn ? "BOTPLAY" : "") + (botplayOn && practiceMode ? "  ·  " : "") + (practiceMode ? "PRACTICE MODE" : "");
+		if (judgeTxt.visible)
+		{
+			judgeTxt.text = "Sick: " + sicks + "\nGood: " + goods + "\nBad: " + bads + "\nShit: " + shits + "\nMisses: " + misses;
+			judgeTxt.y = (FlxG.height - judgeTxt.height) / 2;
+		}
 		if (FlxG.sound.music != null && !startingSong && FlxG.sound.music.length > 0)
 		{
 			var len = FlxG.sound.music.length;
@@ -1390,7 +1483,7 @@ class PlayState extends MusicBeatState
 			persistentDraw = true;
 			paused = true;
 
-			openSubState(new PauseSubState(boyfriend.getScreenPosition().x, boyfriend.getScreenPosition().y));
+			openSubState(new PauseSubState(this));
 		}
 
 		if (FlxG.keys.justPressed.SEVEN)
@@ -1581,8 +1674,8 @@ class PlayState extends MusicBeatState
 			trace("User is cheating!");
 		}
 
-		if ((editorTest || charTest != null || stageTest) && health <= 0)
-			health = 0.001; // playtests never end in a game over
+		if ((editorTest || charTest != null || stageTest || practiceMode) && health <= 0)
+			health = 0.001; // playtests and Practice Mode never end in a game over
 
 		if (health <= 0)
 		{
@@ -1749,6 +1842,7 @@ class PlayState extends MusicBeatState
 								misses++;
 								notesPlayed++;
 								combo = 0;
+								hitLog.push([daNote.strumTime, Math.NaN, -1]);
 							}
 							setVoice(true, false); // only the player's vocals go quiet
 							if (editorTest && daNote.mustPress && !daNote.isSustainNote)
@@ -1768,7 +1862,7 @@ class PlayState extends MusicBeatState
 
 		if (!inCutscene)
 		{
-			if (botPlay)
+			if (botPlay || botplayOn)
 				botHits();
 			else
 				keyShit();
@@ -1827,7 +1921,97 @@ class PlayState extends MusicBeatState
 			}
 		}
 		endDialogueDone = true;
-		if (SONG.validScore)
+		if (resultsShown)
+			return;
+		resultsShown = true;
+		var data = resultsData();
+		if (isStoryMode)
+		{
+			// Week totals so far (shown on the last song's results)
+			if (campaignStats == null)
+				campaignStats = {score: 0, misses: 0, sicks: 0, goods: 0, bads: 0, shits: 0, notesPlayed: 0, notesHitValue: 0.0, songs: 0, unsaved: false};
+			var w:Dynamic = campaignStats;
+			w.score += songScore;
+			w.misses += misses;
+			w.sicks += sicks;
+			w.goods += goods;
+			w.bads += bads;
+			w.shits += shits;
+			w.notesPlayed += notesPlayed;
+			w.notesHitValue += notesHitValue;
+			w.songs += 1;
+			if (data.unsaved.length > 0)
+				w.unsaved = true;
+			if (storyPlaylist.length <= 1)
+				data.week = w;
+		}
+		persistentUpdate = false;
+		persistentDraw = true;
+		paused = true;
+		openSubState(new ResultsSubState(data, finishSong, function():Void
+		{
+			// Play again: same song, same settings (a week keeps its totals without this attempt)
+			if (isStoryMode && campaignStats != null)
+			{
+				var w:Dynamic = campaignStats;
+				w.score -= songScore;
+				w.misses -= misses;
+				w.sicks -= sicks;
+				w.goods -= goods;
+				w.bads -= bads;
+				w.shits -= shits;
+				w.notesPlayed -= notesPlayed;
+				w.notesHitValue -= notesHitValue;
+				w.songs -= 1;
+			}
+			FlxG.resetState();
+		}));
+	}
+
+	var resultsShown:Bool = false;
+
+	/** Why this song's score is not saved (empty = it is saved). **/
+	function unsavedReasons():Array<String>
+	{
+		var r:Array<String> = [];
+		if (usedPractice)
+			r.push("Practice Mode");
+		if (usedBotplay || botPlay)
+			r.push("Botplay");
+		if (usedJump)
+			r.push("jumped to a time");
+		return r;
+	}
+
+	function resultsData():Dynamic
+	{
+		var pct = notesPlayed == 0 ? 0.0 : notesHitValue / notesPlayed;
+		return {
+			song: SONG.song,
+			difficulty: difficultyName != null ? difficultyName : ["Easy", "Normal", "Hard"][Std.int(Math.max(0, Math.min(2, storyDifficulty)))],
+			score: songScore,
+			accuracy: pct,
+			misses: misses,
+			sicks: sicks,
+			goods: goods,
+			bads: bads,
+			shits: shits,
+			maxCombo: maxCombo,
+			notesPlayed: notesPlayed,
+			hits: hitLog,
+			length: FlxG.sound.music != null ? FlxG.sound.music.length : 0,
+			safeZone: Conductor.safeZoneOffset,
+			unsaved: unsavedReasons(),
+			story: isStoryMode,
+			week: null
+		};
+	}
+
+	/** After the results screen: save the score (unless not allowed) and go on (next song / menu). **/
+	function finishSong():Void
+	{
+		var saveOk = unsavedReasons().length == 0;
+		if (SONG.validScore && saveOk)
 		{
 			#if !switch
 			Highscore.saveScore(SONG.song, songScore, storyDifficulty);
@@ -1852,11 +2036,12 @@ class PlayState extends MusicBeatState
 				// if ()
 				StoryMenuState.weekUnlocked[Std.int(Math.min(storyWeek + 1, StoryMenuState.weekUnlocked.length - 1))] = true;
 
-				if (SONG.validScore)
+				if (SONG.validScore && (campaignStats == null || campaignStats.unsaved != true))
 				{
 					NGio.unlockMedal(60961);
 					Highscore.saveWeekScore(storyWeek, campaignScore, storyDifficulty);
 				}
+				campaignStats = null;
 
 				FlxG.save.data.weekUnlocked = StoryMenuState.weekUnlocked;
 				FlxG.save.flush();
@@ -1950,6 +2135,7 @@ class PlayState extends MusicBeatState
 		}
 
 		songScore += score;
+		hitLog.push([strumtime, strumtime - Conductor.songPosition, ["sick", "good", "bad", "shit"].indexOf(daRating)]);
 		switch (daRating)
 		{
 			case 'sick':
@@ -2197,6 +2383,7 @@ class PlayState extends MusicBeatState
 			health -= 0.04;
 			misses++;
 			notesPlayed++;
+			hitLog.push([Conductor.songPosition, Math.NaN, -1]);
 			if (combo > 5)
 			{
 				gf.playAnim('sad');
@@ -2267,6 +2454,8 @@ class PlayState extends MusicBeatState
 			{
 				popUpScore(note.strumTime, note.noteData);
 				combo += 1;
+				if (combo > maxCombo)
+					maxCombo = combo;
 			}
 
 			if (note.noteData >= 0)

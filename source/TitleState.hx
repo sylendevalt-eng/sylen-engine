@@ -126,9 +126,16 @@ class TitleState extends MusicBeatState
 		var playSong = Sys.getEnv("CLAUDE_PLAY");
 		if (playSong != null && playSong != "")
 		{
+			// CLAUDE_STORY=1: play it as a one-song story week instead (results + week total)
 			var parts = playSong.split(":");
 			PlayState.SONG = Song.loadFromJson(parts.length > 1 ? parts[1] : parts[0], parts[0]);
-			PlayState.isStoryMode = false;
+			PlayState.isStoryMode = Sys.getEnv("CLAUDE_STORY") == "1";
+			if (PlayState.isStoryMode)
+			{
+				PlayState.storyPlaylist = [parts[0]];
+				PlayState.campaignScore = 0;
+				PlayState.campaignStats = null;
+			}
 			PlayState.storyDifficulty = 1;
 			FlxG.switchState(new PlayState());
 			return;

@@ -95,5 +95,11 @@ echo "16. background effects (D&B glitch wave / pulse / distort): stage file + S
 PLAY=fxtest BOT=1 run smoke_fx "sleep 9" "shot fx"
 PLAY=fxtest BOT=1 SET="lowEnd=true" run smoke_fxlow "sleep 9" "shot fxlow"
 STG=fxstage run smoke_fxedit "click 43 54" "click 150 101" "click 100 54" "click 27 352" "click 27 408" "sleep 1" "shot fxedit" "key ctrl+z" "key ctrl+z" "key ctrl+y" "click 43 54" "click 150 191" "click 100 54" "click 27 296" "sleep 1" "key Escape" "sleep 1" "click 640 400" "sleep 1"
+echo "17. results screen (song + week total), pause menu: jump to time, practice mode, botplay, change difficulty; judgement counter"
+PLAY=dlgshort BOT=1 SET="judgementCounter=true" run smoke_results "sleep 12" "shot results" "key r" "sleep 10" "shot again" "key Return" "sleep 3"
+PLAY=dlgshort STORY=1 BOT=1 run smoke_week "sleep 13" "key Return" "sleep 1" "key Return" "sleep 1" "key Return" "sleep 3" "shot song" "key Return" "sleep 1" "shot week" "key Return" "sleep 3"
+PLAY=bopeebo BOT=1 run smoke_pause "sleep 4" "key Return" "sleep 1" "key Down" "key Down" "key Down" "key Return" "key shift+Right" "key shift+Right" "key Left" "key Return" "sleep 5" \
+  "key Return" "sleep 1" "key Down" "key Down" "key Down" "key Down" "key Return" "key Down" "key Return" "key Escape" "sleep 1" "key Return" "sleep 3" "shot practice" \
+  "key Return" "sleep 1" "key Down" "key Down" "key Return" "key Down" "key Down" "key Return" "sleep 6" "shot hard"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL
