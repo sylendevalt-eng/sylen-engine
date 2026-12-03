@@ -16,6 +16,8 @@ enum OptionKind
 	NUMBER;
 	/** One of `choices`: Left/Right cycle through them. **/
 	CHOICE;
+	/** Enter opens `open` (a screen). **/
+	ACTION;
 }
 
 typedef OptionDef =
@@ -183,6 +185,57 @@ class OptionsState extends MusicBeatState
 				]
 			},
 			{
+				name: "Notes",
+				options: [
+					{
+						name: "Note skin",
+						desc: "How the arrows look. Default, Pixel, Circles, Bars, or any skin in images/noteskins.",
+						kind: CHOICE,
+						choices: [for (n in notes.NoteArt.NoteSkins.list()) {label: n.toUpperCase(), value: n}],
+						get: function() return Settings.noteSkin,
+						set: function(v)
+						{
+							Settings.noteSkin = v;
+							notes.NoteArt.NoteArt.clearCache();
+						}
+					},
+					{
+						name: "Always use my skin",
+						desc: "On: your skin is used even when a song or mod sets its own. Off: songs with their own skin use it.",
+						kind: TOGGLE,
+						get: function() return Settings.alwaysMySkin,
+						set: function(v) Settings.alwaysMySkin = v
+					},
+					{
+						name: "Recolour all skins",
+						desc: "Off: your note colours only change the default and pixel skins; other skins keep their own colours. On: every skin gets your colours.",
+						kind: TOGGLE,
+						get: function() return Settings.recolorAllSkins,
+						set: function(v)
+						{
+							Settings.recolorAllSkins = v;
+							notes.NoteArt.NoteArt.clearCache();
+						}
+					},
+					{
+						name: "Colour preset",
+						desc: "Note colours made for colour blindness (Protanopia, Deuteranopia, Tritanopia), High contrast or Monochrome. Default = the original colours. Replaces your own colours.",
+						kind: CHOICE,
+						choices: [for (p in notes.NoteArt.NoteColors.PRESETS) {label: p.name.toUpperCase(), value: p.name}],
+						get: function() return Settings.colorPreset,
+						set: function(v) notes.NoteArt.NoteColors.applyPreset(v)
+					},
+					{
+						name: "Note colours",
+						desc: "Open the note colour editor: every lane of every key count, with a live preview.",
+						kind: ACTION,
+						get: null,
+						set: function(v) {},
+						open: function() FlxG.switchState(new editors.notes.NoteColorsState("options"))
+					}
+				]
+			},
+			{
 				name: "HUD",
 				options: [
 					{
@@ -313,7 +366,7 @@ class OptionsState extends MusicBeatState
 
 	function valueText(o:OptionDef):String
 	{
-		var v:Dynamic = o.get();
+		var v:Dynamic = o.get == null ? null : o.get();
 		return switch (o.kind)
 		{
 			case TOGGLE: v ? "< ON >" : "< OFF >";
@@ -326,6 +379,7 @@ class OptionsState extends MusicBeatState
 					if (c.value == v)
 						label = c.label;
 				"< " + label + " >";
+			case ACTION: "[ Enter ]";
 		}
 	}
 
@@ -373,6 +427,8 @@ class OptionsState extends MusicBeatState
 				var v:Float = o.get();
 				v = Math.round((v + d * o.step * (FlxG.keys.pressed.SHIFT ? 10 : 1)) * 100) / 100;
 				o.set(Math.max(o.min, Math.min(o.max, v)));
+			case ACTION:
+				return;
 			case CHOICE:
 				var i = 0;
 				for (k in 0...o.choices.length)
@@ -417,7 +473,7 @@ class OptionsState extends MusicBeatState
 				changeValue(1);
 			if (controls.ACCEPT)
 			{
-				if (o.kind == MS && o.open != null)
+				if ((o.kind == MS || o.kind == ACTION) && o.open != null)
 				{
 					FlxG.sound.play('assets/sounds/confirmMenu' + TitleState.soundExt);
 					o.open();

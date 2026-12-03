@@ -78,7 +78,12 @@ class TitleState extends MusicBeatState
 				if (kv.length == 2)
 				{
 					var v:Dynamic = kv[1] == "true" ? true : (kv[1] == "false" ? false : Std.parseFloat(kv[1]));
-					Reflect.setField(options.Settings, kv[0], v);
+					if (kv[1] != "true" && kv[1] != "false" && Math.isNaN(v))
+						v = kv[1]; // text, e.g. noteSkin=circles
+					if (kv[0] == "preset")
+						notes.NoteArt.NoteColors.applyPreset(kv[1]); // preset=Protanopia (note colours)
+					else
+						Reflect.setField(options.Settings, kv[0], v);
 				}
 			}
 		#end
@@ -138,6 +143,25 @@ class TitleState extends MusicBeatState
 			}
 			PlayState.storyDifficulty = 1;
 			FlxG.switchState(new PlayState());
+			return;
+		}
+		// CLAUDE_NOTES=colors | skin[:name] | import  opens the note colour editor / Note Skin Editor / Note Editor
+		var noteHook = Sys.getEnv("CLAUDE_NOTES");
+		if (noteHook != null && noteHook != "")
+		{
+			var parts = noteHook.split(":");
+			switch (parts[0])
+			{
+				case "colors":
+					FlxG.switchState(new editors.notes.NoteColorsState("hub"));
+				case "import":
+					FlxG.switchState(new editors.notes.NoteImportState());
+				case "options":
+					FlxG.switchState(new options.OptionsState());
+				default:
+					editors.notes.NoteSkinEditorState.openName = parts.length > 1 ? parts[1] : null;
+					FlxG.switchState(new editors.notes.NoteSkinEditorState());
+			}
 			return;
 		}
 		var editSong = Sys.getEnv("CLAUDE_EDITOR");

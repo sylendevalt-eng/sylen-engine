@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="bars.png">
+	<!-- Claude Engine built-in skin (tools/make_bars_skin.py) -->
+	<SubTexture name="arrowLEFT0000" x="0" y="0" width="154" height="157"/>
+	<SubTexture name="left press0000" x="156" y="0" width="146" height="149"/>
+	<SubTexture name="left press0001" x="304" y="0" width="146" height="149"/>
+	<SubTexture name="left press0002" x="452" y="0" width="146" height="149"/>
+	<SubTexture name="left press0003" x="600" y="0" width="146" height="149"/>
+	<SubTexture name="left confirm0000" x="748" y="0" width="228" height="231"/>
+	<SubTexture name="left confirm0001" x="978" y="0" width="228" height="231"/>
+	<SubTexture name="left confirm0002" x="1208" y="0" width="228" height="231"/>
+	<SubTexture name="left confirm0003" x="1438" y="0" width="228" height="231"/>
+	<SubTexture name="purple0000" x="1668" y="0" width="154" height="157"/>
+	<SubTexture name="purple hold piece0000" x="1824" y="0" width="50" height="44"/>
+	<SubTexture name="pruple end hold0000" x="1876" y="0" width="50" height="64"/>
+	<SubTexture name="arrowDOWN0000" x="0" y="233" width="154" height="157"/>
+	<SubTexture name="down press0000" x="156" y="233" width="146" height="149"/>
+	<SubTexture name="down press0001" x="304" y="233" width="146" height="149"/>
+	<SubTexture name="down press0002" x="452" y="233" width="146" height="149"/>
+	<SubTexture name="down press0003" x="600" y="233" width="146" height="149"/>
+	<SubTexture name="down confirm0000" x="748" y="233" width="228" height="231"/>
+	<SubTexture name="down confirm0001" x="978" y="233" width="228" height="231"/>
+	<SubTexture name="down confirm0002" x="1208" y="233" width="228" height="231"/>
+	<SubTexture name="down confirm0003" x="1438" y="233" width="228" height="231"/>
+	<SubTexture name="blue0000" x="1668" y="233" width="154" height="157"/>
+	<SubTexture name="blue hold piece0000" x="1824" y="233" width="50" height="44"/>
+	<SubTexture name="blue hold end0000" x="1876" y="233" width="50" height="64"/>
+	<SubTexture name="arrowUP0000" x="0" y="466" width="154" height="157"/>
+	<SubTexture name="up press0000" x="156" y="466" width="146" height="149"/>
+	<SubTexture name="up press0001" x="304" y="466" width="146" height="149"/>
+	<SubTexture name="up press0002" x="452" y="466" width="146" height="149"/>
+	<SubTexture name="up press0003" x="600" y="466" width="146" height="149"/>
+	<SubTexture name="up confirm0000" x="748" y="466" width="228" height="231"/>
+	<SubTexture name="up confirm0001" x="978" y="466" width="228" height="231"/>
+	<SubTexture name="up confirm0002" x="1208" y="466" width="228" height="231"/>
+	<SubTexture name="up confirm0003" x="1438" y="466" width="228" height="231"/>
+	<SubTexture name="green0000" x="1668" y="466" width="154" height="157"/>
+	<SubTexture name="green hold piece0000" x="1824" y="466" width="50" height="44"/>
+	<SubTexture name="green hold end0000" x="1876" y="466" width="50" height="64"/>
+	<SubTexture name="arrowRIGHT0000" x="0" y="699" width="154" height="157"/>
+	<SubTexture name="right press0000" x="156" y="699" width="146" height="149"/>
+	<SubTexture name="right press0001" x="304" y="699" width="146" height="149"/>
+	<SubTexture name="right press0002" x="452" y="699" width="146" height="149"/>
+	<SubTexture name="right press0003" x="600" y="699" width="146" height="149"/>
+	<SubTexture name="right confirm0000" x="748" y="699" width="228" height="231"/>
+	<SubTexture name="right confirm0001" x="978" y="699" width="228" height="231"/>
+	<SubTexture name="right confirm0002" x="1208" y="699" width="228" height="231"/>
+	<SubTexture name="right confirm0003" x="1438" y="699" width="228" height="231"/>
+	<SubTexture name="red0000" x="1668" y="699" width="154" height="157"/>
+	<SubTexture name="red hold piece0000" x="1824" y="699" width="50" height="44"/>
+	<SubTexture name="red hold end0000" x="1876" y="699" width="50" height="64"/>
+</TextureAtlas>

@@ -1,0 +1,153 @@
+package;
+
+import flixel.FlxSprite;
+
+using StringTools;
+
+/**
+	A note (or one piece of a hold) scrolling towards the strum line.
+	Horizontal position comes from its lane's strum: PlayState sets x = strum.x + offsetX every frame.
+	Art and size depend on the song's key count (see NoteLayout).
+**/
+class Note extends FlxSprite
+{
+	public var strumTime:Float = 0;
+
+	public var mustPress:Bool = false;
+	public var noteData:Int = 0;
+	public var canBeHit:Bool = false;
+	public var tooLate:Bool = false;
+	public var wasGoodHit:Bool = false;
+	public var prevNote:Note;
+
+	public var sustainLength:Float = 0;
+	public var isSustainNote:Bool = false;
+
+	public var noteScore:Float = 1;
+
+	/** Psych-style note type ("" = normal). Kept even when Claude Engine has no special behaviour for it. **/
+	public var noteType:String = "";
+
+	/** Key count of the song this note belongs to. **/
+	public var keys:Int = 4;
+
+	/** Distance from the strum's left edge (hold pieces are centred under the arrow). **/
+	public var offsetX:Float = 0;
+
+	/** Lane spacing for 4 keys (112). Use NoteLayout.spacing(keys) for other key counts. **/
+	public static var swagWidth:Float = 160 * 0.7;
+	public static var PURP_NOTE:Int = 0;
+	public static var GREEN_NOTE:Int = 2;
+	public static var BLUE_NOTE:Int = 1;
+	public static var RED_NOTE:Int = 3;
+
+	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?keys:Int = -1)
+	{
+		super();
+
+		if (prevNote == null)
+			prevNote = this;
+
+		this.keys = keys > 0 ? keys : PlayState.keyCount;
+		this.prevNote = prevNote;
+		isSustainNote = sustainNote;
+
+		// MAKE SURE ITS DEFINITELY OFF SCREEN?
+		y -= 2000;
+		this.strumTime = strumTime;
+
+		this.noteData = noteData;
+
+		var pixel = PlayState.isPixelStage;
+		var noteScale = NoteLayout.scale(this.keys);
+
+		if (pixel)
+		{
+			var k = this.keys;
+			if (k == 4)
+				loadGraphic(Paths.image('weeb/pixelUI/arrows-pixels'), true, 17, 17);
+			else
+				loadGraphic(NoteLayout.pixelArrows(k), true, 17, 17);
+			animation.add('scroll', [k + noteData]);
+			if (isSustainNote)
+			{
+				if (k == 4)
+					loadGraphic(Paths.image('weeb/pixelUI/arrowEnds'), true, 7, 6);
+				else
+					loadGraphic(NoteLayout.pixelEnds(k), true, 7, 6);
+				animation.add('holdend', [k + noteData]);
+				animation.add('hold', [noteData]);
+			}
+			setGraphicSize(Std.int(width * PlayState.daPixelZoom * noteScale / 0.7));
+			updateHitbox();
+		}
+		else
+		{
+			NoteLayout.addNoteAnims(this, this.keys, noteData);
+			setGraphicSize(Std.int(width * noteScale));
+			updateHitbox();
+			antialiasing = true;
+		}
+
+		animation.play('scroll');
+
+		if (isSustainNote && prevNote != null)
+		{
+			noteScore * 0.2;
+			alpha = 0.6;
+
+			// Centre the hold under the arrow: half the arrow's width minus half the hold's width.
+			var headWidth = width;
+			animation.play('holdend');
+			updateHitbox();
+			offsetX = headWidth / 2 - width / 2;
+
+			if (pixel)
+				offsetX += 30 * noteScale / 0.7;
+
+			if (prevNote.isSustainNote)
+			{
+				prevNote.animation.play('hold');
+				var stretch = Conductor.stepCrochet / 100 * 1.5 * PlayState.SONG.speed;
+				stretch *= 0.7 / noteScale; // keep holds the same length on smaller arrows
+				prevNote.scale.y *= stretch;
+				prevNote.updateHitbox();
+			}
+		}
+	}
+
+	override function update(elapsed:Float)
+	{
+		super.update(elapsed);
+
+		if (mustPress)
+		{
+			// The * 0.5 us so that its easier to hit them too late, instead of too early
+			if (strumTime > Conductor.songPosition - Conductor.safeZoneOffset
+				&& strumTime < Conductor.songPosition + (Conductor.safeZoneOffset * 0.5))
+			{
+				canBeHit = true;
+			}
+			else
+				canBeHit = false;
+
+			if (strumTime < Conductor.songPosition - Conductor.safeZoneOffset)
+				tooLate = true;
+		}
+		else
+		{
+			canBeHit = false;
+
+			if (strumTime <= Conductor.songPosition)
+			{
+				wasGoodHit = true;
+			}
+		}
+
+		if (tooLate)
+		{
+			if (alpha > 0.3)
+				alpha = 0.3;
+		}
+	}
+}

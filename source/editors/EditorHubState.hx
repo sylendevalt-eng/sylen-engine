@@ -70,14 +70,26 @@ class EditorHubState extends MusicBeatState
 					FlxG.switchState(new editors.dialogue.DialogueEditorState(s));
 				})
 			},
-			{name: "Note Skin Editor", desc: "Arrow sprites per direction, colours, pixel skins, preview on a strum line.", soon: "Phase 3.8"},
-			{name: "Note Editor", desc: "Custom notes from your own images, linked to note types.", soon: "Phase 3.8"},
-			{name: "Note Type Editor", desc: "Custom note types (hurt notes, special effects) for mods.", soon: "Phase 3.9"},
-			{name: "HUD Layout Editor", desc: "Drag the health bar, icons, score, time bar and strums into place.", soon: "Phase 3.10"},
-			{name: "Week Editor", desc: "Story weeks: songs, order, menu characters, background.", soon: "Phase 3.11"},
-			{name: "Freeplay Editor", desc: "Song order, icons, colours, hidden and locked songs.", soon: "Phase 3.11"},
-			{name: "Menu Editor", desc: "Title screen and main menu: logo, background, menu items.", soon: "Phase 3.12"},
-			{name: "Cutscene Editor", desc: "Timeline of animations, camera moves, sounds and dialogue.", soon: "Phase 3.12"}
+			{
+				name: "Note Colours",
+				desc: "Your note colours for every lane and key count, colourblind presets, live preview.",
+				open: function() FlxG.switchState(new editors.notes.NoteColorsState("hub"))
+			},
+			{
+				name: "Note Skin Editor",
+				desc: "Make or change a note skin: pick a sheet, assign each part per direction, scale, offsets, splash, preview.",
+				open: function() FlxG.switchState(new editors.notes.NoteSkinEditorState())
+			},
+			{
+				name: "Note Editor",
+				desc: "Build a note skin from separate PNG pictures (arrow, pressed, lit up, note, hold, hold end).",
+				open: function() editors.notes.NoteSkinEditorState.importPictures()
+			},
+			{name: "Note Type Editor", desc: "Custom note types (hurt notes, special effects) for mods.", soon: "Phase 3.8"},
+			{name: "HUD Layout Editor", desc: "HUD layout, icon bop, countdown, health icons, song credit card.", soon: "Phase 3.9"},
+			{name: "Week & Freeplay Editors", desc: "Story weeks and Freeplay: songs, order, characters, icons, colours.", soon: "Phase 3.10"},
+			{name: "Menu Editors", desc: "Main menu, title screen, credits and game over screen.", soon: "Phase 3.10"},
+			{name: "Cutscene & Modchart Editors", desc: "Timelines: cutscenes, and arrows / strum lines moving during songs.", soon: "Phase 3.11"}
 		];
 	}
 

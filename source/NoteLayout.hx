@@ -147,13 +147,13 @@ class NoteLayout
 
 	static var frameCache:Map<String, FlxAtlasFrames> = new Map();
 
-	public static function frames(keys:Int):FlxAtlasFrames
+	/** A note sheet's frames by image key (loaded once, kept). **/
+	public static function sheetFrames(sheet:String):FlxAtlasFrames
 	{
-		var sheet = sheetFor(keys);
 		var f = frameCache.get(sheet);
 		if (f == null || f.parent == null || f.parent.bitmap == null)
 		{
-			f = Paths.getSparrowAtlas(sheet);
+			f = Paths.exists('images/' + sheet + '.png') ? Paths.getSparrowAtlas(sheet) : null;
 			if (f != null)
 			{
 				f.parent.persist = true;
@@ -164,45 +164,26 @@ class NoteLayout
 		return f;
 	}
 
+	/** Note pictures for a key count, in the current note skin and your colours (see notes.NoteArt). **/
+	public static inline function frames(keys:Int):FlxAtlasFrames
+		return notes.NoteArt.frames(keys);
+
 	/** Add "static", "pressed" and "confirm" to a strum sprite for a lane. **/
 	public static function addStrumAnims(spr:FlxSprite, keys:Int, lane:Int):Void
 	{
 		spr.frames = frames(keys);
-		if (usesBaseArt(keys))
-		{
-			var d = DIR_NAMES[lane % 4];
-			spr.animation.addByPrefix('static', STATIC_ARROWS[lane % 4]);
-			spr.animation.addByPrefix('pressed', d + ' press', 24, false);
-			spr.animation.addByPrefix('confirm', d + ' confirm', 24, false);
-		}
-		else
-		{
-			var l = letter(keys, lane);
-			spr.animation.addByPrefix('static', STATIC_ARROWS[dir(keys, lane)]);
-			spr.animation.addByPrefix('pressed', l + ' press', 24, false);
-			spr.animation.addByPrefix('confirm', l + ' confirm', 24, false);
-		}
+		spr.animation.addByPrefix('static', 'L$lane static');
+		spr.animation.addByPrefix('pressed', 'L$lane press', 24, false);
+		spr.animation.addByPrefix('confirm', 'L$lane confirm', 24, false);
 	}
 
 	/** Add "scroll", "hold" and "holdend" to a note sprite for a lane. **/
 	public static function addNoteAnims(spr:FlxSprite, keys:Int, lane:Int):Void
 	{
 		spr.frames = frames(keys);
-		if (usesBaseArt(keys))
-		{
-			var c = BASE_COLORS[lane % 4];
-			spr.animation.addByPrefix('scroll', c + '0');
-			spr.animation.addByPrefix('hold', c + ' hold piece');
-			// The base sheet misspells the purple tail as "pruple".
-			spr.animation.addByPrefix('holdend', c == 'purple' ? 'pruple end hold' : c + ' hold end');
-		}
-		else
-		{
-			var l = letter(keys, lane);
-			spr.animation.addByPrefix('scroll', l + '0');
-			spr.animation.addByPrefix('hold', l + ' hold');
-			spr.animation.addByPrefix('holdend', l + ' tail');
-		}
+		spr.animation.addByPrefix('scroll', 'L$lane note');
+		spr.animation.addByPrefix('hold', 'L$lane hold');
+		spr.animation.addByPrefix('holdend', 'L$lane end');
 	}
 
 	/** Colour letter of a lane, but only when it differs from the base four (E-I), else null. **/
@@ -217,12 +198,12 @@ class NoteLayout
 	static var splashCache:Map<String, FlxAtlasFrames> = new Map();
 
 	/**
-		Note splashes recoloured for colour E-I (grey for the diamond, yellow, violet…).
+		Note splashes recoloured to a note colour (your colours, or the extra lanes' E-I colours).
 		Made from the splash of the same direction; the splash's own anim names stay the same.
 	**/
-	public static function recoloredSplash(sheet:String, letter:String, baseIndex:Int):FlxAtlasFrames
+	public static function recoloredSplash(sheet:String, to:FlxColor, baseIndex:Int):FlxAtlasFrames
 	{
-		var key = sheet + "#" + letter;
+		var key = sheet + "#" + StringTools.hex(to, 8) + "#" + baseIndex;
 		var f = splashCache.get(key);
 		if (f != null && f.parent != null && f.parent.bitmap != null)
 			return f;
@@ -231,7 +212,7 @@ class NoteLayout
 		if (src == null || xmlPath == null)
 			return null;
 		var bmp = src.clone();
-		recolor(bmp, bmp.rect, LETTER_COLORS.get(["A", "B", "C", "D"][baseIndex]), LETTER_COLORS.get(letter));
+		recolor(bmp, bmp.rect, LETTER_COLORS.get(["A", "B", "C", "D"][baseIndex]), to);
 		var g = FlxGraphic.fromBitmapData(bmp, false, key);
 		g.persist = true;
 		g.destroyOnNoUse = false;
@@ -248,51 +229,13 @@ class NoteLayout
 		"F" => 0xFFFFFF00, "G" => 0xFF8B4AFF, "H" => 0xFFC00000, "I" => 0xFF0033FF
 	];
 
-	static var pixelCache:Map<String, FlxGraphic> = new Map();
+	/** Pixel-stage arrows for any key count (see notes.NoteArt.pixelArrows). **/
+	public static inline function pixelArrows(keys:Int):FlxGraphic
+		return notes.NoteArt.pixelArrows(keys);
 
-	/**
-		Pixel-stage arrows for any key count, built from weeb/pixelUI/arrows-pixels (17x17 frames,
-		rows: static, note, pressed, confirm 1, confirm 2). Column = lane, so frame = row * keys + lane.
-		Lanes E-I are recoloured copies of the arrow with the same direction.
-		Middle (diamond) lanes use weeb/pixelUI/arrows-pixels-space.png (one 17 px column, same 5 rows)
-		if it exists, otherwise the Up arrow.
-	**/
-	public static function pixelArrows(keys:Int):FlxGraphic
-		return pixelSheet(keys, 'weeb/pixelUI/arrows-pixels', 'weeb/pixelUI/arrows-pixels-space', 17, 17, 5, 1);
-
-	/** Pixel hold pieces (7x6 frames, row 0 hold, row 1 tail). Diamond lanes: arrowEnds-space.png. **/
-	public static function pixelEnds(keys:Int):FlxGraphic
-		return pixelSheet(keys, 'weeb/pixelUI/arrowEnds', 'weeb/pixelUI/arrowEnds-space', 7, 6, 2, 0);
-
-	static function pixelSheet(keys:Int, src:String, spaceSrc:String, fw:Int, fh:Int, rows:Int, firstColoredRow:Int):FlxGraphic
-	{
-		var cacheKey = src + "-" + keys;
-		var g = pixelCache.get(cacheKey);
-		if (g != null && g.bitmap != null)
-			return g;
-		var source:BitmapData = loadBitmap(src);
-		var space:BitmapData = loadBitmap(spaceSrc);
-		var out = new BitmapData(fw * keys, fh * rows, true, 0);
-		for (lane in 0...keys)
-		{
-			var d = dir(keys, lane);
-			var useSpace = d == 4 && space != null;
-			var from = useSpace ? space : source;
-			var col = useSpace ? 0 : (d == 4 ? 2 : d);
-			for (r in 0...rows)
-				out.copyPixels(from, new Rectangle(col * fw, r * fh, fw, fh), new Point(lane * fw, r * fh));
-			// A-D already have the right colours; E-I (and a stand-in diamond) get recoloured.
-			var l = letter(keys, lane);
-			if (!useSpace && l > "D")
-				recolor(out, new Rectangle(lane * fw, firstColoredRow * fh, fw, fh * (rows - firstColoredRow)), LETTER_COLORS.get(["A", "B", "C", "D"][col]),
-					LETTER_COLORS.get(l));
-		}
-		g = FlxGraphic.fromBitmapData(out, false, cacheKey);
-		g.persist = true;
-		g.destroyOnNoUse = false;
-		pixelCache.set(cacheKey, g);
-		return g;
-	}
+	/** Pixel hold pieces (see notes.NoteArt.pixelEnds). **/
+	public static inline function pixelEnds(keys:Int):FlxGraphic
+		return notes.NoteArt.pixelEnds(keys);
 
 	public static function loadBitmap(key:String):BitmapData
 	{

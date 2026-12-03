@@ -21,13 +21,16 @@ class NoteSplash extends FlxSprite
 		loadSkin('noteSplashes');
 	}
 
-	function loadSkin(name:String, ?letter:String, baseIndex:Int = 0):Void
+	function loadSkin(name:String, ?color:Null<Int>, baseIndex:Int = 0):Void
 	{
-		var id = letter == null ? name : name + "#" + letter;
+		// Recolour only when the colour differs from the splash's own colour for that direction
+		if (color != null && color == NoteLayout.LETTER_COLORS.get(["A", "B", "C", "D"][baseIndex]))
+			color = null;
+		var id = color == null ? name : name + "#" + color + "#" + baseIndex;
 		if (skin == id)
 			return;
 		skin = id;
-		var f = letter == null ? null : NoteLayout.recoloredSplash(name, letter, baseIndex);
+		var f = color == null ? null : NoteLayout.recoloredSplash(name, color, baseIndex);
 		frames = f != null ? f : Paths.getSparrowAtlas(name);
 		for (c in 0...COLORS.length)
 			for (v in 1...3)
@@ -39,13 +42,17 @@ class NoteSplash extends FlxSprite
 		Show a splash centred on a strum arrow.
 		colorIndex picks the colour (0 purple, 1 blue, 2 green, 3 red; larger lane counts wrap around).
 	**/
-	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String, size:Float = 1, ?letter:String):Void
+	public function setup(strum:FlxSprite, colorIndex:Int, hurt:Bool = false, ?customSkin:String, size:Float = 1, ?color:Null<Int>):Void
 	{
 		var want = hurt ? 'HURTnoteSplashes' : 'noteSplashes';
+		// The character's own splash wins, then the note skin's
+		var skinSplash = notes.NoteArt.splashSkin();
+		if (!hurt && (customSkin == null || customSkin == "") && skinSplash != "")
+			customSkin = skinSplash;
 		if (!hurt && customSkin != null && customSkin != "" && Paths.exists('images/' + customSkin + '.png'))
 			want = customSkin;
-		// Extra colours (E-I) recolour the splash to match the note; hurt splashes keep their look.
-		loadSkin(want, hurt ? null : letter, colorIndex % COLORS.length);
+		// The splash takes the note's colour (yours / the extra lanes'); hurt splashes keep their look.
+		loadSkin(want, hurt ? null : color, colorIndex % COLORS.length);
 		var anim = 'note' + (colorIndex % COLORS.length) + '-' + FlxG.random.int(1, 2);
 		animation.play(anim, true);
 		if (animation.curAnim != null)

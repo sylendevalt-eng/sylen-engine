@@ -101,5 +101,23 @@ PLAY=dlgshort STORY=1 BOT=1 run smoke_week "sleep 13" "key Return" "sleep 1" "ke
 PLAY=bopeebo BOT=1 run smoke_pause "sleep 4" "key Return" "sleep 1" "key Down" "key Down" "key Down" "key Return" "key shift+Right" "key shift+Right" "key Left" "key Return" "sleep 5" \
   "key Return" "sleep 1" "key Down" "key Down" "key Down" "key Down" "key Return" "key Down" "key Return" "key Escape" "sleep 1" "key Return" "sleep 3" "shot practice" \
   "key Return" "sleep 1" "key Down" "key Down" "key Return" "key Down" "key Down" "key Return" "sleep 6" "shot hard"
+echo "18. note looks: skins (circles, bars, pixel, made-from-pictures), colour presets, extra keys, song skin, colour editor, Note Skin Editor, Note Editor, Options Notes page"
+mkdir -p /tmp/smoke-noteimg && python3 - <<'PY'
+from PIL import Image, ImageDraw
+for d, c in {"left": (255, 140, 0), "down": (0, 170, 255), "up": (120, 230, 60), "right": (230, 40, 90)}.items():
+    im = Image.new("RGBA", (150, 150), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+    dr.regular_polygon((75, 75, 68), 6, fill=(0, 0, 0)); dr.regular_polygon((75, 75, 58), 6, fill=c)
+    im.save("/tmp/smoke-noteimg/%s_note.png" % d)
+PY
+rm -rf "$BINDIR/mods/images/noteskins/smokehex"*
+NOTES=import NOTEIMPORT=/tmp/smoke-noteimg:smokehex run smoke_noteimport "sleep 4" "shot skin" "click 213 114" "click 220 146" "sleep 0.5" "key Escape" "key Escape" "sleep 1" "click 640 400" "sleep 1"
+[ -f "$BINDIR/mods/images/noteskins/smokehex.png" ] && [ -f "$BINDIR/mods/images/noteskins/smokehex.json" ] || { echo "   Note Editor did not write the skin"; FAIL=1; }
+PLAY=bopeebo BOT=1 SET="noteSkin=smokehex,preset=Protanopia" run smoke_skin1 "sleep 7" "shot g"
+PLAY=keytest-senpai:keytest-senpai-7k BOT=1 SET="noteSkin=circles,recolorAllSkins=true,preset=Tritanopia" run smoke_skin2 "sleep 7" "shot g"
+PLAY=keytest-bopeebo:keytest-bopeebo-9k BOT=1 SET="noteSkin=bars,preset=Monochrome" run smoke_skin3 "sleep 7" "shot g"
+PLAY=bopeebo BOT=1 SET="noteSkin=pixel,preset=Deuteranopia" run smoke_skin4 "sleep 7" "shot g"
+NOTES=colors run smoke_colors "click 230 160" "drag 200 260 300 260" "sleep 1" "click 280 58" "sleep 1" "click 26 370" "click 70 400" "sleep 1" "shot colors" "key Escape" "sleep 2"
+NOTES=skin:circles run smoke_skineditor "click 357 114" "sleep 0.5" "click 355 146" "sleep 0.5" "key Escape" "click 225 82" "sleep 1" "shot skineditor" "key Escape" "sleep 1" "click 640 400" "sleep 1"
+NOTES=options run smoke_noteopts "key Down" "key Down" "key Down" "key Return" "sleep 1" "key Right" "key Down" "key Right" "key Left" "key Down" "key Down" "key Right" "key Down" "key Return" "sleep 3" "key Escape" "sleep 2"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

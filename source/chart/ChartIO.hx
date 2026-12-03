@@ -517,6 +517,9 @@ class ChartIO
 			offset: chart.meta.offset,
 			keys: chart.meta.keys,
 			camera: chart.meta.camera.toJson(),
+			// Psych note skin fields (kept in extraFields, written back unchanged when saving)
+			arrowSkin: chart.meta.extraFields.exists("arrowSkin") ? Std.string(chart.meta.extraFields.get("arrowSkin")) : null,
+			splashSkin: chart.meta.extraFields.exists("splashSkin") ? Std.string(chart.meta.extraFields.get("splashSkin")) : null,
 			validScore: true
 		};
 	}

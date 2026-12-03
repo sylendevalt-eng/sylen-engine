@@ -147,7 +147,15 @@ class ChartEditorState extends MusicBeatState
 		PLR_X = INST_WAVE_X + 46;
 		PLR_WAVE_X = PLR_X + keys * LANE + 4;
 		EV_X = PLR_WAVE_X + 50;
-		// Note sprites use the art of this key count: rebuild them.
+		// Note sprites use the art of this key count (and the chart's own note skin, if it has one): rebuild them.
+		var skinName:String = null;
+		try
+		{
+			if (chart != null && chart.meta.extraFields.exists("arrowSkin"))
+				skinName = Std.string(chart.meta.extraFields.get("arrowSkin"));
+		}
+		catch (e:Dynamic) {}
+		notes.NoteArt.NoteSkins.songSkin = skinName;
 		noteFrames = NoteLayout.frames(keys);
 		for (n in notePool)
 		{
@@ -648,7 +656,7 @@ class ChartEditorState extends MusicBeatState
 		var n = new FlxSprite();
 		n.frames = noteFrames;
 		for (i in 0...gridKeys)
-			n.animation.addByPrefix(Std.string(i), gridKeys == 4 ? ['purple0', 'blue0', 'green0', 'red0'][i] : NoteLayout.letter(gridKeys, i) + '0');
+			n.animation.addByPrefix(Std.string(i), 'L$i note');
 		n.animation.play('0');
 		n.setGraphicSize(NOTE);
 		n.updateHitbox();

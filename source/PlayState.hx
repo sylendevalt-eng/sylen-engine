@@ -1,5 +1,6 @@
 package;
 
+import notes.NoteArt;
 import scene.SongScene;
 import dialogue.DialogueData.DialogueFile;
 import dialogue.DialoguePlayer;
@@ -381,6 +382,9 @@ class PlayState extends MusicBeatState
 
 		if (SONG == null)
 			SONG = Song.loadFromJson('tutorial');
+		// The song's own note skin (Psych arrowSkin / splashSkin), unless you always use yours
+		NoteSkins.songSkin = SONG.arrowSkin;
+		NoteSkins.songSplash = SONG.splashSkin;
 
 		Conductor.mapBPMChanges(SONG);
 		Conductor.changeBPM(SONG.bpm);
@@ -1057,7 +1061,7 @@ class PlayState extends MusicBeatState
 				var first = NoteLayout.strumX(keyCount, 0, 0), last = NoteLayout.strumX(keyCount, keyCount - 1, 0) + NoteLayout.spacing(keyCount);
 				sx = NoteLayout.strumX(keyCount, i, 0) + (FlxG.width / 2 - (first + last) / 2);
 			}
-			var babyArrow = new StrumNote(sx, strumLine.y, i, keyCount, isPixelStage);
+			var babyArrow = new StrumNote(sx, strumLine.y, i, keyCount, NoteSkins.usePixel());
 			if (options.Settings.middlescroll && player == 0)
 				babyArrow.visible = false;
 
@@ -2096,7 +2100,7 @@ class PlayState extends MusicBeatState
 		if (strum == null || options.Settings.lowEnd)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7, NoteLayout.extraLetter(keyCount, lane));
+		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7, NoteArt.shownColor(keyCount, lane));
 		grpNoteSplashes.add(splash);
 	}
 

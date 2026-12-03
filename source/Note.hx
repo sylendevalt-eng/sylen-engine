@@ -58,23 +58,18 @@ class Note extends FlxSprite
 
 		this.noteData = noteData;
 
-		var pixel = PlayState.isPixelStage;
-		var noteScale = NoteLayout.scale(this.keys);
+		var pixel = notes.NoteArt.NoteSkins.usePixel();
+		var skin = notes.NoteArt.NoteSkins.current();
+		var noteScale = NoteLayout.scale(this.keys) * notes.NoteArt.NoteSkins.scale(skin);
 
 		if (pixel)
 		{
 			var k = this.keys;
-			if (k == 4)
-				loadGraphic(Paths.image('weeb/pixelUI/arrows-pixels'), true, 17, 17);
-			else
-				loadGraphic(NoteLayout.pixelArrows(k), true, 17, 17);
+			loadGraphic(NoteLayout.pixelArrows(k), true, 17, 17);
 			animation.add('scroll', [k + noteData]);
 			if (isSustainNote)
 			{
-				if (k == 4)
-					loadGraphic(Paths.image('weeb/pixelUI/arrowEnds'), true, 7, 6);
-				else
-					loadGraphic(NoteLayout.pixelEnds(k), true, 7, 6);
+				loadGraphic(NoteLayout.pixelEnds(k), true, 7, 6);
 				animation.add('holdend', [k + noteData]);
 				animation.add('hold', [noteData]);
 			}
@@ -88,8 +83,14 @@ class Note extends FlxSprite
 			updateHitbox();
 			antialiasing = true;
 		}
+		var nudge = notes.NoteArt.NoteSkins.offset(skin, "note"); // a skin's own note offset
 
 		animation.play('scroll');
+		if (nudge != null && !isSustainNote)
+		{
+			offsetX += nudge[0];
+			offset.y -= nudge[1];
+		}
 
 		if (isSustainNote && prevNote != null)
 		{

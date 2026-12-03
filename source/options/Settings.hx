@@ -39,6 +39,21 @@ class Settings
 	public static var freeplayDialogue:Bool = false;
 	/** Show the Sick / Good / Bad / Shit / Misses counter on the left during songs. **/
 	public static var judgementCounter:Bool = false;
+
+	// Notes (Phase 3.6)
+	/** Your note skin ("default", "pixel", "circles", "bars" or one from images/noteskins). **/
+	public static var noteSkin:String = "default";
+	/** Use your skin even when a song or mod sets its own. **/
+	public static var alwaysMySkin:Bool = false;
+	/** Your note colours recolour custom skins too (normally only the default skin). **/
+	public static var recolorAllSkins:Bool = false;
+	/**
+		Your note colours: {letters: [9 colours for lanes A-I, null = original], lanes: {"6:2": colour}}.
+		Lanes of every key count follow their direction's (letter's) colour unless set separately.
+	**/
+	public static var noteColors:Dynamic = null;
+	/** Last colour preset picked (shown in Options). **/
+	public static var colorPreset:String = "Default";
 	/** Pressing a key with no note to hit is not a miss. **/
 	public static var ghostTapping:Bool = false;
 	/** Your own scroll speed; 0 = use each chart's speed. **/
@@ -48,7 +63,8 @@ class Settings
 
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
-		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter"
+		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter", "noteSkin", "alwaysMySkin",
+		"recolorAllSkins", "noteColors", "colorPreset"
 	];
 
 	static var save:FlxSave;

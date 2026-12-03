@@ -24,6 +24,10 @@ typedef SwagSong =
 	@:optional var keys:Int;
 	/** Claude Engine camera settings (see chart.CameraSettings), as JSON. **/
 	@:optional var camera:Dynamic;
+	/** Psych: the song's note skin (an image name, e.g. "NOTE_assets_circle"). **/
+	@:optional var arrowSkin:String;
+	/** Psych: the song's splash picture. **/
+	@:optional var splashSkin:String;
 }
 
 class Song

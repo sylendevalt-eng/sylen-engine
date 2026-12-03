@@ -354,7 +354,7 @@ class UICheckbox extends FlxSpriteGroup
 
 	var boxSpr:FlxSprite;
 	var tick:FlxSprite;
-	var label:FlxText;
+	public var label:FlxText;
 	var w:Float;
 
 	public function new(x:Float, y:Float, text:String, checked:Bool, ?onChange:Bool->Void, ?tooltip:String)
