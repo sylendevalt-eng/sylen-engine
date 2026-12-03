@@ -119,7 +119,7 @@ class StageData
 		trigger groups of each character slot ("gf" / "dad" / "boyfriend").
 	**/
 	public static function buildObjects(objects:Array<Dynamic>, add:FlxBasic->Void, placeCharacter:String->Void,
-			?charGroups:Map<String, Array<String>>):Map<String, StageSprite>
+			?charGroups:Map<String, Array<String>>, ?onObject:FlxSprite->String->Dynamic->Void):Map<String, StageSprite>
 	{
 		var made:Map<String, StageSprite> = new Map();
 		for (data in objects)
@@ -131,17 +131,17 @@ class StageData
 					var slot = type.startsWith('gf') ? 'gf' : (type.startsWith('dad') ? 'dad' : 'boyfriend');
 					if (charGroups != null)
 						charGroups.set(slot, groupsOf(data));
+					if (onObject != null)
+						onObject(null, slot, data);
 					placeCharacter(slot);
 				case 'sprite' | 'animatedSprite' | 'square':
 					var spr = makeSprite(data);
 					if (spr == null)
 						continue;
 					add(spr);
-					if (data == null)
-			return [];
-		var g:Dynamic = Reflect.field(data, "groups");
-					if (g != null && Std.is(g, Array))
-						spr.groups = [for (x in (g : Array<Dynamic>)) Std.string(x)];
+					spr.groups = groupsOf(data);
+					if (onObject != null)
+						onObject(spr, data.name, data);
 					var name:String = data.name;
 					if (name != null && name != "")
 						made.set(name, spr);

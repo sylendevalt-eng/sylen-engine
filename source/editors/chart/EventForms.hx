@@ -78,6 +78,19 @@ class EventForms
 			{label: "Keep facing the same way", slot: "v2!noturn", kind: "check", when: "v1=both|characters|",
 				tip: "Ticked: they don't turn around. Unticked (normal): they turn to face each other halfway through the swap."}
 		],
+		"Stage Effect" => [
+			who("On"),
+			{label: "Effect", slot: "v2:type", kind: "choice", options: ["Glitch wave=glitch", "Pulse (colour scramble)=pulse", "Distort outline=distort"],
+				tip: "Dave & Bambi effects. Glitch wave = the wavy 3D background; Pulse = colours scramble; Distort outline = glitchy dark outline."},
+			{label: "Strength", slot: "v2:amount", kind: "num", def: 0.1, step: 0.05, min: 0, max: 5, decimals: 3, tip: "0 = off. D&B backgrounds use 0.1 for the glitch wave."},
+			{label: "Speed", slot: "v2:speed", kind: "opt", def: 2, step: 0.5, min: 0, max: 50, decimals: 2, tip: "How fast the waves move. Off = keep the current speed."},
+			{label: "Frequency", slot: "v2:frequency", kind: "opt", def: 2, step: 0.5, min: 0, max: 100, decimals: 2, tip: "How many waves. D&B stages use 2, 6 or 9. Off = keep the current one."},
+			{label: "Reverse direction", slot: "v2!reverse", kind: "check", tip: "The waves run the other way (needs a speed)."},
+			{label: "Fade in (s)", slot: "v2:time", kind: "num", def: 0, step: 0.1, min: 0, max: 60, decimals: 2, tip: "Seconds to reach this strength. 0 = at once."},
+			ease(),
+			{label: "Lasts (s)", slot: "v2:for", kind: "num", def: 0, step: 0.5, min: 0, max: 600, decimals: 2, tip: "0 = stays until changed. Otherwise it fades back off after this many seconds."},
+			{label: "Fade out (s)", slot: "v2:out", kind: "num", def: 1, step: 0.1, min: 0, max: 60, decimals: 2, tip: "How long fading back off takes (with Lasts)."}
+		],
 		"Beat Zoom" => [
 			{label: "Beat zoom", slot: "v1", kind: "choice", options: ["On=on", "Off=off", "Original (reset)=default"], tip: "Turn the zoom-on-the-beat on or off from here on. Original = back to the base game's beat zoom."},
 			{label: "Game zoom", slot: "v2:game", kind: "opt", def: 0.015, step: 0.005, min: 0, max: 1, decimals: 3, tip: "How far the game camera zooms in on each beat (0 = this camera doesn't zoom).", when: "v1=on"},

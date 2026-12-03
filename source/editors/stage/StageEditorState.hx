@@ -85,6 +85,12 @@ class StageEditorState extends MusicBeatState
 	var flipYCheck:UICheckbox;
 	var smoothCheck:UICheckbox;
 	var visibleCheck:UICheckbox;
+	var fxCheck:Array<UICheckbox> = [];
+	var fxAmount:Array<UIStepper> = [];
+	var fxSpeed:Array<UIStepper> = [];
+	var fxFreq:Array<UIStepper> = [];
+	/** Dave & Bambi effects running on the view's objects (live preview). **/
+	var fx:effects.DaveEffects;
 	// Anims tab
 	var animDrop:UIDropdown;
 	var animSel:Int = 0;
@@ -171,6 +177,7 @@ class StageEditorState extends MusicBeatState
 		FlxG.cameras.add(camUI, true);
 		FlxG.cameras.setDefaultDrawTarget(FlxG.camera, false);
 
+		fx = new effects.DaveEffects(options.Settings.lowEnd);
 		world = new FlxTypedGroup<FlxSprite>();
 		world.cameras = [camWorld];
 		add(world);
@@ -422,6 +429,78 @@ class StageEditorState extends MusicBeatState
 				o.visible = false;
 		}), "Hidden objects can still be shown by triggers");
 		g.add(visibleCheck);
+		y += 34;
+		g.add(UI.rect(x, y - 8, 280, 1, UI.BORDER));
+		label(g, x, y, "Effects (Dave & Bambi style)", false);
+		y += 22;
+		for (k in 0...effects.DaveEffects.TYPES.length)
+		{
+			var type = effects.DaveEffects.TYPES[k];
+			var cb = new UICheckbox(x, y, effects.DaveEffects.NAMES[k], false, function(v) editFx(type, v ? "on" : "off", 0),
+				k == 0 ? "The wavy 3D background (D&B addGlitchEffect)" : (k == 1 ? "Colours scramble" : "Glitchy dark outline"));
+			g.add(cb);
+			fxCheck.push(cb);
+			var am = new UIStepper(x + 150, y - 2, 132, 0.1, 0.01, 0, 5, 3, function(v) editFx(type, "amount", v), "Strength (D&B backgrounds: 0.1)");
+			g.add(am);
+			fxAmount.push(am);
+			y += 26;
+			label(g, x + 18, y, "Speed / Freq.", true, 100);
+			var sp = new UIStepper(x + 110, y - 2, 84, 2, 0.5, -50, 50, 2, function(v) editFx(type, "speed", v), "How fast the waves move (negative = the other way)");
+			var fq = new UIStepper(x + 198, y - 2, 84, 2, 0.5, 0, 100, 2, function(v) editFx(type, "frequency", v), "How many waves (D&B stages: 2, 6 or 9)");
+			g.add(sp);
+			g.add(fq);
+			fxSpeed.push(sp);
+			fxFreq.push(fq);
+			y += 30;
+		}
+		label(g, x, y - 4, "Triggers can change these during a song (Stage Effect event).", true, 284);
+	}
+
+	static function fxEntry(o:Dynamic, type:String):Dynamic
+	{
+		var list:Array<Dynamic> = o == null ? null : Reflect.field(o, "effects");
+		if (list != null)
+			for (e in list)
+				if (effects.DaveEffects.typeOf(e.type) == type)
+					return e;
+		return null;
+	}
+
+	/** Change an effect on the selected object (characters too). **/
+	function editFx(type:String, what:String, v:Float):Void
+	{
+		var o = selObj();
+		if (o == null)
+			return;
+		var before = snapshot();
+		var list:Array<Dynamic> = Reflect.field(o, "effects");
+		if (list == null)
+		{
+			list = [];
+			o.effects = list;
+		}
+		var e = fxEntry(o, type);
+		var d = effects.DaveEffects.DEFAULTS.get(type);
+		if (what == "off")
+		{
+			if (e != null)
+				list.remove(e);
+		}
+		else
+		{
+			if (e == null)
+			{
+				e = {type: type, amount: d[0], speed: d[1], frequency: d[2]};
+				list.push(e);
+			}
+			if (what != "on")
+				Reflect.setField(e, what, v);
+		}
+		if (list.length == 0)
+			Reflect.deleteField(o, "effects");
+		pushUndo(before);
+		applyObject(sel);
+		refreshPanels();
 	}
 
 	function buildAnimsTab(g:FlxSpriteGroup):Void
@@ -684,6 +763,7 @@ class StageEditorState extends MusicBeatState
 		for (k in 0...oldSprites.length)
 			if (!used[k] && oldSprites[k] != null)
 			{
+				fx.remove(oldSprites[k]);
 				world.remove(oldSprites[k], true);
 				oldSprites[k].destroy();
 			}
@@ -758,6 +838,7 @@ class StageEditorState extends MusicBeatState
 		else
 			StageData.applyProps(s, o);
 		adjustView(i);
+		fx.setFromData(s, o, true);
 	}
 
 	/** The parallax an object has in the game (Girlfriend 0.95 like the game, objects their own). **/
@@ -1004,6 +1085,7 @@ class StageEditorState extends MusicBeatState
 		missingImage.splice(i, 1); // makeObject pushed one at the end
 		missingImage.insert(i, missingImage.pop());
 		var idx = world.members.indexOf(old);
+		fx.remove(old);
 		world.remove(old, true);
 		old.destroy();
 		world.insert(idx < 0 ? world.length : idx, s);
@@ -1714,6 +1796,17 @@ class StageEditorState extends MusicBeatState
 			}
 		}
 
+		// Effects
+		for (k in 0...effects.DaveEffects.TYPES.length)
+		{
+			var e = fxEntry(o, effects.DaveEffects.TYPES[k]);
+			var d = effects.DaveEffects.DEFAULTS.get(effects.DaveEffects.TYPES[k]);
+			fxCheck[k].checked = e != null;
+			fxAmount[k].setValue(e == null ? d[0] : StageData.num(e.amount, d[0]));
+			fxSpeed[k].setValue(e == null ? d[1] : StageData.num(e.speed, d[1]));
+			fxFreq[k].setValue(e == null ? d[2] : StageData.num(e.frequency, d[2]));
+		}
+
 		// Animations
 		var a = anims();
 		if (o == null || o.type != "animatedSprite")
@@ -1863,6 +1956,7 @@ class StageEditorState extends MusicBeatState
 		updateGameFrame();
 		updateMarkers();
 		updateGroupBoxes();
+		fx.update(elapsed, 0);
 		titleText.text = stageName + " · " + (path == null ? "new (not saved yet)" : stagePath()) + " · " + (isDirty() ? "unsaved" : "saved");
 		var wm = worldMouse();
 		statusText.text = "Mouse " + Math.round(wm.x) + ", " + Math.round(wm.y) + "   ·   Zoom " + Math.round(camWorld.zoom / (PW / FlxG.width) * 100) + "% of game";

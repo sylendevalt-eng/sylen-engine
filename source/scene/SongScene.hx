@@ -4,6 +4,7 @@ import Song.SwagSong;
 import chart.CameraSettings;
 import chart.CameraSettings.CameraSide;
 import chart.ChartData.ChartEvent;
+import effects.DaveEffects;
 import flixel.FlxBasic;
 import flixel.FlxCamera;
 import flixel.FlxG;
@@ -113,6 +114,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var bzSpeed:Float = 1;
 
 	public var triggers:TriggerSystem = new TriggerSystem();
+	/** Dave & Bambi background effects (stage file + Stage Effect triggers). **/
+	public var effects:DaveEffects;
 	public var gfSpeed:Int = 1;
 	/** Song time (ms) for triggers; set by the owner every frame. **/
 	public var songTime:Float = 0;
@@ -220,7 +223,17 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				add(new FlxTrail(dad, null, 4, 24, 0.3, 0.069)); // Spirit's trail sits behind the characters
 			add(which == 'gf' ? gf : (which == 'dad' ? dad : boyfriend));
 		}
-		stageObjects = stages.StageData.buildObjects(stageFile.objects, function(o) add(o), placeChar, charGroups);
+		effects = new DaveEffects(options.Settings.lowEnd);
+		var charFx:Map<String, Dynamic> = new Map();
+		stageObjects = stages.StageData.buildObjects(stageFile.objects, function(o) add(o), placeChar, charGroups, function(spr, name, data)
+		{
+			if (spr != null)
+				effects.setFromData(spr, data);
+			else
+				charFx.set(name, data);
+		});
+		for (slot in charFx.keys())
+			effects.setFromData(slot == "gf" ? gf : (slot == "dad" ? dad : boyfriend), charFx.get(slot));
 		for (c in ['gf', 'dad', 'boyfriend'])
 			placeChar(c);
 
@@ -550,7 +563,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public static function handles(name:String):Bool
 		return TriggerSystem.isTrigger(name) || [
 			"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Camera Settings", CHAR_CAMERA, BEAT_ZOOM,
-			POSITION_SWAP
+			POSITION_SWAP, "Stage Effect"
 		].indexOf(name) >= 0;
 
 	/**
@@ -605,6 +618,10 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				applyBeatZoom(v1, v2);
 			case "Position Swap":
 				positionSwap(v1, v2, time, instant);
+			case "Stage Effect":
+				var p = TriggerSystem.params(v2);
+				var who = v1 == null || v1.trim() == "" ? "stage" : v1;
+				effects.trigger([for (t in triggers.resolve(who)) if (t.spr != null) t.spr], p, time, TriggerSystem.easeOf(p));
 			case "Camera Follow Pos":
 				if (Math.isNaN(f1) && Math.isNaN(f2))
 					camForced = false;
@@ -784,6 +801,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public function seek(time:Float, events:Array<ChartEvent>, sectionMustHitAt:Float->Bool):Void
 	{
 		triggers.resetAll();
+		effects.resetAll(true);
 		charsSwapped = notesSwapped = hudSwapped = false;
 		hudFrom = 0;
 		hudDur = 0;
@@ -849,5 +867,12 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			}
 		}
 		camZoom = defaultCamZoom;
+		effects.update(0, time);
+	}
+
+	override function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		effects.update(elapsed, songTime);
 	}
 }

@@ -159,3 +159,20 @@ ev = [[2000, "Position Swap", "both", "time=1 ease=smooth"], [6000, "Position Sw
       [8000, "Position Swap", "notes", "time=0.5"], [10000, "Position Swap", "characters", "time=0.5 noturn"]]
 d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
 json.dump(d, open(os.path.join(out_dir, "swaptest.json"), "w"))
+
+# Background effects test ("fxtest", Phase 3.4): stage "fxstage" (the default stage, back wall with the D&B glitch
+# wave), Stage Effect triggers: pulse on the stage at 2 s, distort outline on Boyfriend at 4 s, glitch off at 6 s.
+st = json.load(open(os.path.join(bin_dir, "assets/stages/stage.json")))
+for o in st["objects"]:
+    if o.get("name") == "stageback":
+        o["effects"] = [{"type": "glitch", "amount": 0.1, "speed": 2, "frequency": 6}]
+json.dump(st, open(os.path.join(bin_dir, "mods/stages/fxstage.json"), "w"), indent=1)
+out_dir = os.path.join(bin_dir, "mods/data/fxtest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+d["song"]["stage"] = "fxstage"
+ev = [[2000, "Stage Effect", "stage", "type=pulse amount=0.5 time=1"], [4000, "Stage Effect", "bf", "type=distort amount=0.1 speed=2 frequency=10"],
+      [6000, "Stage Effect", "stageback", "type=glitch amount=0 time=1"]]
+d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
+json.dump(d, open(os.path.join(out_dir, "fxtest.json"), "w"))

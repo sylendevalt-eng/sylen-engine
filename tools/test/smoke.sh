@@ -91,5 +91,9 @@ ok = len(bf_left) > 3 and len(icon_left) > 3 and len(back) > 3
 print("   camera on swapped Boyfriend: %d, Boyfriend icon on the left: %d, back to normal: %d -> %s" % (len(bf_left), len(icon_left), len(back), "OK" if ok else "FAILED"))
 sys.exit(0 if ok else 1)
 PY
+echo "16. background effects (D&B glitch wave / pulse / distort): stage file + Stage Effect triggers, low-end stand-in, stage editor controls"
+PLAY=fxtest BOT=1 run smoke_fx "sleep 9" "shot fx"
+PLAY=fxtest BOT=1 SET="lowEnd=true" run smoke_fxlow "sleep 9" "shot fxlow"
+STG=fxstage run smoke_fxedit "click 43 54" "click 150 101" "click 100 54" "click 27 352" "click 27 408" "sleep 1" "shot fxedit" "key ctrl+z" "key ctrl+z" "key ctrl+y" "click 43 54" "click 150 191" "click 100 54" "click 27 296" "sleep 1" "key Escape" "sleep 1" "click 640 400" "sleep 1"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL
