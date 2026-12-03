@@ -1,4 +1,7 @@
-"""Makes the built-in "bars" note skin (assets/images/noteskins/bars.png + .xml + pixel versions).
+"""OLD generator of the "bars" note skin. Do NOT run: the skin is now SylenPaws' drawing (tools/bars_template.py build art/drawn/bars-drawing.png),
+and the pixel bars have a hand-added white inner outline. Kept for reference.
+
+Makes the built-in "bars" note skin (assets/images/noteskins/bars.png + .xml + pixel versions).
 
 Same animation names and frame sizes as the default NOTE_assets, so it works like any Psych skin.
 Run: python3 tools/make_bars_skin.py
