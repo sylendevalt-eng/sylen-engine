@@ -66,6 +66,14 @@ class Character extends FlxSprite
 	public var jsonScale:Float = 1;
 	public var originalFlipX:Bool = false;
 
+	/**
+		Turned around by a Position Swap trigger: drawn mirrored, its left/right poses swap so they still
+		point the way the arrow does on screen, and its offsets are mirrored to match.
+	**/
+	public var turned(default, null):Bool = false;
+	var baseFrameW:Float = 0;
+	var baseOffX:Float = 0;
+
 	/** Note splash skin for this character ("" = default, "none" = off). **/
 	public var noteSplash:String = "";
 
@@ -93,6 +101,8 @@ class Character extends FlxSprite
 		applyFile(json);
 
 		dance();
+		baseFrameW = frameWidth;
+		baseOffX = offset.x;
 		if (isPlayer)
 		{
 			flipX = !flipX;
@@ -245,8 +255,39 @@ class Character extends FlxSprite
 			playAnim('idle');
 	}
 
+	/** Turn around (or back). The character stays where it is; only the way it faces changes. **/
+	public function setTurned(v:Bool):Void
+	{
+		if (v == turned)
+			return;
+		// the pose the game asked for (undo the left/right swap of the old facing)
+		var logical = animation.curAnim == null ? null : (turned ? mirrorName(animation.curAnim.name) : animation.curAnim.name);
+		var frame = animation.curAnim == null ? 0 : animation.curAnim.curFrame;
+		turned = v;
+		flipX = !flipX;
+		if (logical != null)
+			playAnim(logical, true, false, frame);
+	}
+
+	static function mirrorName(n:String):String
+	{
+		if (n.startsWith('singLEFT'))
+			return 'singRIGHT' + n.substr(8);
+		if (n.startsWith('singRIGHT'))
+			return 'singLEFT' + n.substr(9);
+		return n;
+	}
+
 	public function playAnim(AnimName:String, Force:Bool = false, Reversed:Bool = false, Frame:Int = 0):Void
 	{
+		var asked = AnimName;
+		if (turned)
+		{
+			// Facing the other way: the left pose now points right on screen, so use the right pose for left
+			var m = mirrorName(AnimName);
+			if (m != AnimName && animation.getByName(m) != null)
+				AnimName = m;
+		}
 		if (animation.getByName(AnimName) == null)
 			return;
 		animation.play(AnimName, Force, Reversed, Frame);
@@ -256,15 +297,21 @@ class Character extends FlxSprite
 			offset.set(daOffset[0], daOffset[1]);
 		else
 			offset.set(0, 0);
+		if (turned)
+		{
+			// Mirrored drawing: the frame flips around its own centre, so the offset that keeps the body
+			// in place mirrors too (relative to the idle pose's frame width and offset)
+			offset.x = (frameWidth - baseFrameW) - offset.x + 2 * baseOffX;
+		}
 
 		if (danceIdle)
 		{
 			// Keep the dance in step after a sing pose
-			if (AnimName == 'singLEFT')
+			if (asked == 'singLEFT')
 				danced = true;
-			else if (AnimName == 'singRIGHT')
+			else if (asked == 'singRIGHT')
 				danced = false;
-			if (AnimName == 'singUP' || AnimName == 'singDOWN')
+			if (asked == 'singUP' || asked == 'singDOWN')
 				danced = !danced;
 		}
 	}

@@ -68,6 +68,16 @@ class EventForms
 	public static var FORMS:Map<String, Array<EventField>> = [
 		"Character Camera" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad", "Girlfriend=GF"], tip: "Who the camera looks at. Girlfriend triggers are only added by you (the automatic ones follow who sings)."}].concat(camFields()),
 		"Camera Settings" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad"]}].concat(camFields()),
+		"Position Swap" => [
+			{label: "What swaps", slot: "v1", kind: "choice", options: ["Characters and notes=both", "Characters only=characters", "Notes only=notes"],
+				tip: "Characters: Boyfriend and the opponent change places. Notes: the two note lanes (and the health bar) change sides; you still play Boyfriend's notes."},
+			{label: "Swap", slot: "v2:to", kind: "choice", options: ["Swap, or swap back=default", "To swapped=swap", "Back to normal=back"],
+				tip: "Swap, or swap back = each one switches (a second trigger puts everything back). The others always end up in that state."},
+			{label: "Time (s)", slot: "v2:time", kind: "num", def: 1, step: 0.1, min: 0, max: 60, decimals: 2, tip: "Seconds the swap takes. 0 = instant."},
+			ease(),
+			{label: "Keep facing the same way", slot: "v2!noturn", kind: "check", when: "v1=both|characters|",
+				tip: "Ticked: they don't turn around. Unticked (normal): they turn to face each other halfway through the swap."}
+		],
 		"Beat Zoom" => [
 			{label: "Beat zoom", slot: "v1", kind: "choice", options: ["On=on", "Off=off", "Original (reset)=default"], tip: "Turn the zoom-on-the-beat on or off from here on. Original = back to the base game's beat zoom."},
 			{label: "Game zoom", slot: "v2:game", kind: "opt", def: 0.015, step: 0.005, min: 0, max: 1, decimals: 3, tip: "How far the game camera zooms in on each beat (0 = this camera doesn't zoom).", when: "v1=on"},

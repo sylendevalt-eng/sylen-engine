@@ -80,6 +80,12 @@ class ChartDefs
 			v2: "game=0.015 hud=0.03 every=4 speed=1"
 		},
 		{
+			name: "Position Swap",
+			info: "Boyfriend and the opponent change places and/or the note lanes change sides (you still play Boyfriend's notes). A second swap puts everything back.",
+			v1: "both, characters or notes",
+			v2: "time=1 ease=smooth (noturn = don't turn around, to=swap / to=back)"
+		},
+		{
 			name: "Move Group",
 			info: "Trigger: move a group by X/Y pixels over time. Moves add up. Who: group numbers or names (bf, dad, gf, stage, strums, playerStrums, opponentStrums, hud, a stage object's name), comma-separated.",
 			v1: "Who: e.g. 1, 2 or bf",
@@ -218,6 +224,6 @@ class ChartDefs
 	}
 
 	/** Event names that Claude Engine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
-	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Move Group", "Rotate Group",
+	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Position Swap", "Move Group", "Rotate Group",
 		"Scale Group", "Fade Group", "Colour Group", "Show/Hide Group", "Pulse Group", "Follow Group", "Camera Trigger"];
 }

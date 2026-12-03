@@ -35,6 +35,25 @@ The zoom on the beat, from that point on. Value 1: `on`, `off` or `default` (the
 every how many beats, and how fast it eases back (1 = original, 2 = twice as fast). Charts without it behave as
 before. It adds to whatever zoom the current Character Camera trigger set, so they don't fight.
 
+## Position Swap (event, Phase 3.3)
+Boyfriend and the opponent change places and/or the note lanes change sides. You always play Boyfriend's notes.
+
+| Setting | Saved as | Meaning |
+|---|---|---|
+| What swaps | Value 1 `both` / `characters` / `notes` | Characters, the lanes (with the health bar and icons), or both. |
+| Swap | `to=swap` / `to=back` (blank = switch) | Blank: each part switches, so a second trigger puts everything back. `swap` / `back` always end in that state. |
+| Time (s) | `time=1` | How long it takes (0 = instant). |
+| Curve | `ease=smooth` | linear, smooth, snappy, instant. |
+| Keep facing the same way | `noturn` | Normally they turn to face each other halfway through; ticked = they don't. |
+
+- Characters swap by their middles (side to side) and where they stand (up and down), so different sizes line up.
+  Each side moves to where the other one is right now, so it adds up with Move Group triggers.
+- Turned characters are drawn mirrored; their left / right poses swap so a left arrow still points left on screen.
+- Lanes: each of your lanes goes to the matching opponent lane's place. Halfway through, the health bar fills from
+  the other side and the icons swap ends. In middlescroll your lanes stay in the middle (only characters swap).
+- The camera follows the character it is on, during and after the swap (also when a Move Group moves a character).
+- Scrubbing in the preview, editor tests from the middle and F5 reloads land in the right state.
+
 ## Event menus
 Selecting an event shows a menu made for its type (dropdowns, number boxes, tick boxes, colour boxes) in the
 Event tab. Number boxes with a tick box: unticked = the default. *Show raw values* shows the two plain values

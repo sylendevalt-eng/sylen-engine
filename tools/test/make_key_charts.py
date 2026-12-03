@@ -148,3 +148,14 @@ ev = [[0, "Character Camera", "Dad", ""], [2000, "Character Camera", "GF", "time
       [5000, "Move Group", "duo", "x=-300 time=1"]]
 d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
 json.dump(d, open(os.path.join(out_dir, "stagetest.json"), "w"))
+
+# Position Swap test ("swaptest", Phase 3.3): Bopeebo; swap both at 2 s (1 s), back at 6 s (instant),
+# lanes only at 8 s, characters only without turning at 10 s.
+out_dir = os.path.join(bin_dir, "mods/data/swaptest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+ev = [[2000, "Position Swap", "both", "time=1 ease=smooth"], [6000, "Position Swap", "both", "time=0"],
+      [8000, "Position Swap", "notes", "time=0.5"], [10000, "Position Swap", "characters", "time=0.5 noturn"]]
+d["song"]["events"] = [[t, [[n, a, b]]] for t, n, a, b in ev]
+json.dump(d, open(os.path.join(out_dir, "swaptest.json"), "w"))

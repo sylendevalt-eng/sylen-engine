@@ -197,6 +197,8 @@ class TriggerSystem
 	var byObject:Map<{}, TriggerTarget> = new Map();
 	var changes:Array<Change> = [];
 	var follows:Array<Follow> = [];
+	/** Things to do at a song time (a Position Swap turning characters halfway, …). **/
+	var timed:Array<{time:Float, fn:Void->Void}> = [];
 
 	/** Camera actions are done by the game (it owns the camera). **/
 	public var onCamera:String->Map<String, String>->Float->(Float->Float)->Void;
@@ -280,7 +282,7 @@ class TriggerSystem
 		return Math.isNaN(f) ? def : f;
 	}
 
-	static function easeOf(p:Map<String, String>):Float->Float
+	public static function easeOf(p:Map<String, String>):Float->Float
 		return chart.CameraSettings.CameraSide.easeFn(p.exists("ease") ? p.get("ease").toLowerCase() : "smooth");
 
 	static function colorOf(s:String, def:FlxColor):FlxColor
@@ -425,11 +427,34 @@ class TriggerSystem
 			c.t.set(c.prop, c.from + (c.to - c.from) * e);
 	}
 
+	/** Move a target by dx / dy over `dur` ms from `start` (adds up with other moves, like Move Group). **/
+	public function moveBy(t:TriggerTarget, dx:Float, dy:Float, start:Float, dur:Float, ease:Float->Float):Void
+	{
+		if (dx != 0)
+			change(t, "x", start, dur, ease, true, dx);
+		if (dy != 0)
+			change(t, "y", start, dur, ease, true, dy);
+	}
+
+	/** Run `fn` when the song reaches `time` (at once if it already has). **/
+	public function at(time:Float, now:Float, fn:Void->Void):Void
+	{
+		if (time <= now)
+			fn();
+		else
+			timed.push({time: time, fn: fn});
+	}
+
+	/** The target for a sprite (made if it isn't in any group yet). **/
+	public inline function targetOf(spr:FlxSprite):TriggerTarget
+		return targetFor(spr);
+
 	/** Undo every trigger: all targets back to their start, nothing running. **/
 	public function resetAll():Void
 	{
 		changes = [];
 		follows = [];
+		timed = [];
 		for (t in byObject)
 			t.restore();
 	}
@@ -437,6 +462,18 @@ class TriggerSystem
 	/** Call every frame with the song time (ms). **/
 	public function update(now:Float):Void
 	{
+		var k = 0;
+		while (k < timed.length)
+		{
+			if (now >= timed[k].time)
+			{
+				var fn = timed[k].fn;
+				timed.splice(k, 1);
+				fn();
+			}
+			else
+				k++;
+		}
 		var i = 0;
 		while (i < changes.length)
 		{

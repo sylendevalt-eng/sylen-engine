@@ -35,6 +35,7 @@ using StringTools;
 class SongScene extends FlxTypedGroup<FlxBasic>
 {
 	public static var CHAR_CAMERA:String = "Character Camera";
+	public static var POSITION_SWAP:String = "Position Swap";
 	public static var BEAT_ZOOM:String = "Beat Zoom";
 
 	public var song:SwagSong;
@@ -72,6 +73,21 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var useCharTriggers:Bool = false;
 	/** The settings of the trigger (or song-wide side) the camera is using now. **/
 	public var activeCam:CameraSide = new CameraSide();
+
+	// ---- Position Swap (Phase 3.3)
+	/** Boyfriend and the opponent are in each other's places. **/
+	public var charsSwapped:Bool = false;
+	/** The note lanes are on each other's sides. **/
+	public var notesSwapped:Bool = false;
+	/** The health bar and icons should be shown swapped (changes halfway through a lane swap). **/
+	public var hudSwapped:Bool = false;
+	/** Lanes can swap (not in middlescroll, where your lanes stay in the middle). **/
+	public var allowNoteSwap:Bool = true;
+
+	/** The character the camera is on, and where it was: the camera follows it when it moves. **/
+	var focusChar:Character = null;
+	var focusCharX:Float = 0;
+	var focusCharY:Float = 0;
 
 	var camBase:FlxPoint = new FlxPoint();
 	var camBaseSet:Bool = false;
@@ -253,8 +269,11 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	{
 		camTarget = target;
 		activeCam = cs != null ? cs : new CameraSide();
-		var p = cameraPoint(target, target == 0 ? boyfriend : (target == 1 ? dad : gf),
-			target == 0 ? bfCamOffset : (target == 1 ? dadCamOffset : gfCamOffset));
+		var ch:Character = target == 0 ? boyfriend : (target == 1 ? dad : gf);
+		focusChar = ch;
+		focusCharX = ch.x;
+		focusCharY = ch.y;
+		var p = cameraPoint(target, ch, target == 0 ? bfCamOffset : (target == 1 ? dadCamOffset : gfCamOffset));
 		camFollow.setPosition(p.x, p.y);
 		p.put();
 		applyCamera(activeCam, instant);
@@ -354,6 +373,15 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	/** Every frame: custom moves, leaning toward notes, zoom easing back after beat zooms. **/
 	public function updateCamera(elapsed:Float):Void
 	{
+		// A character the camera is on moved (Position Swap, Move Group…): the camera spot moves with it
+		if (focusChar != null)
+		{
+			var dx = focusChar.x - focusCharX, dy = focusChar.y - focusCharY;
+			focusCharX = focusChar.x;
+			focusCharY = focusChar.y;
+			if (camBaseSet && (dx != 0 || dy != 0))
+				camBase.add(dx, dy);
+		}
 		if (camBaseSet && !camForced)
 		{
 			var lx = 0.0, ly = 0.0;
@@ -517,7 +545,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	/** Is this one of the scene's events (the rest are gameplay or Psych-only events)? **/
 	public static function handles(name:String):Bool
 		return TriggerSystem.isTrigger(name) || [
-			"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Camera Settings", CHAR_CAMERA, BEAT_ZOOM
+			"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Camera Settings", CHAR_CAMERA, BEAT_ZOOM,
+			POSITION_SWAP
 		].indexOf(name) >= 0;
 
 	/**
@@ -570,6 +599,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				focusOn(isGf(v1) ? 2 : (isBf(v1) ? 0 : 1), cs, instant);
 			case "Beat Zoom":
 				applyBeatZoom(v1, v2);
+			case "Position Swap":
+				positionSwap(v1, v2, time, instant);
 			case "Camera Follow Pos":
 				if (Math.isNaN(f1) && Math.isNaN(f2))
 					camForced = false;
@@ -602,6 +633,71 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 						return;
 					triggers.run(name, v1, v2, time, instant);
 				}
+		}
+	}
+
+	/**
+		"Position Swap" event. Value 1: what swaps: both (blank), characters, or notes.
+		Value 2: time=1 ease=smooth (how long it takes), noturn (characters keep facing the same way),
+		to=swap / to=back (go to that state; default = swap, or swap back if already swapped).
+		Swapping is done by moving each side to where the other one is right now, so a second swap brings
+		everything back, and it adds up with Move Group triggers.
+	**/
+	public function positionSwap(v1:String, v2:String, time:Float, instant:Bool):Void
+	{
+		var what = v1 == null ? "" : v1.trim().toLowerCase();
+		var doChars = what != "notes" && what != "lanes";
+		var doNotes = what != "characters" && what != "chars";
+		var p = TriggerSystem.params(v2);
+		var to = p.exists("to") ? p.get("to").trim().toLowerCase() : "";
+		var secs = p.exists("time") ? Std.parseFloat(p.get("time")) : 1.0;
+		if (Math.isNaN(secs) || secs < 0)
+			secs = 1;
+		var dur = instant ? 0 : secs * 1000;
+		var ease = TriggerSystem.easeOf(p);
+		var mid = time + dur / 2;
+		var now = instant ? Math.POSITIVE_INFINITY : time;
+		function wanted(cur:Bool):Bool
+			return to == "swap" ? true : (to == "back" ? false : !cur);
+
+		if (doChars)
+		{
+			var want = wanted(charsSwapped);
+			if (want != charsSwapped)
+			{
+				charsSwapped = want;
+				// Side to side by their middles; up and down by where each one stands (their feet line)
+				var bm = boyfriend.getMidpoint(), dm = dad.getMidpoint();
+				var dx = dm.x - bm.x;
+				var dy = (dad.y - dad.positionArray[1]) - (boyfriend.y - boyfriend.positionArray[1]);
+				bm.put();
+				dm.put();
+				triggers.moveBy(triggers.targetOf(boyfriend), dx, dy, time, dur, ease);
+				triggers.moveBy(triggers.targetOf(dad), -dx, -dy, time, dur, ease);
+				var face = want && !p.exists("noturn");
+				var b = boyfriend, d = dad;
+				triggers.at(mid, now, function()
+				{
+					b.setTurned(face);
+					d.setTurned(face);
+				});
+			}
+		}
+		if (doNotes && allowNoteSwap)
+		{
+			var want = wanted(notesSwapped);
+			if (want != notesSwapped)
+			{
+				notesSwapped = want;
+				var pl = triggers.resolve("playerStrums"), op = triggers.resolve("opponentStrums");
+				for (i in 0...Std.int(Math.min(pl.length, op.length)))
+				{
+					var dx = op[i].get("x") - pl[i].get("x");
+					triggers.moveBy(pl[i], dx, 0, time, dur, ease);
+					triggers.moveBy(op[i], -dx, 0, time, dur, ease);
+				}
+				triggers.at(mid, now, function() hudSwapped = want);
+			}
 		}
 	}
 
@@ -661,6 +757,9 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public function seek(time:Float, events:Array<ChartEvent>, sectionMustHitAt:Float->Bool):Void
 	{
 		triggers.resetAll();
+		charsSwapped = notesSwapped = hudSwapped = false;
+		boyfriend.setTurned(false);
+		dad.setTurned(false);
 		camForced = false;
 		zoomOverride = false;
 		defaultCamZoom = stageZoom;
@@ -708,7 +807,14 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				focus(false, null, true);
 			else
 			{
-				// The trigger already set where to look; just be there
+				// The trigger already set where to look (moved along with its character since); just be there
+				if (focusChar != null && camBaseSet)
+				{
+					camBase.add(focusChar.x - focusCharX, focusChar.y - focusCharY);
+					focusCharX = focusChar.x;
+					focusCharY = focusChar.y;
+					camFollow.setPosition(camBase.x, camBase.y);
+				}
 				stopCameraMove();
 				cam.focusOn(camFollow.getPosition());
 			}

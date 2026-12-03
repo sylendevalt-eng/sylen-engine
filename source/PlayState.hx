@@ -138,6 +138,8 @@ class PlayState extends MusicBeatState
 
 	/** Set by the stage editor before "Test this Stage": go back to the stage editor afterwards. **/
 	public static var stageEditorReturn:Bool = false;
+	/** The health bar / icons are shown on swapped sides (Position Swap). **/
+	var hudShownSwapped:Bool = false;
 	var stageTest:Bool = false;
 
 	/** True while playing a test started from the chart editor. **/
@@ -373,6 +375,7 @@ class PlayState extends MusicBeatState
 		// ---- Stage, characters, camera and triggers: the shared scene (also used by the editor preview) ----
 		scene = new SongScene(SONG, camGame, camHUD, Song.lastChart != null ? Song.lastChart.events : [], isStoryMode);
 		scene.cameraOnNote = options.Settings.cameraOnNote;
+		scene.allowNoteSwap = !options.Settings.middlescroll; // in middlescroll your lanes stay in the middle
 		scene.zoomsAllowed = options.Settings.zoomsOn();
 		scene.flashingLights = options.Settings.flashingLights;
 		scene.onFocus = onCameraFocus;
@@ -1375,6 +1378,21 @@ class PlayState extends MusicBeatState
 			// Legacy: the icons slide with the health
 			iconP1.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01) - iconOffset);
 			iconP2.x = healthBar.x + (healthBar.width * (FlxMath.remapToRange(healthBar.percent, 0, 100, 100, 0) * 0.01)) - (iconP2.width - iconOffset);
+		}
+
+		// Position Swap with the lanes: the health bar and icons change sides too (mirrored around the bar's middle)
+		if (scene.hudSwapped != hudShownSwapped)
+		{
+			hudShownSwapped = scene.hudSwapped;
+			healthBar.fillDirection = hudShownSwapped ? LEFT_TO_RIGHT : RIGHT_TO_LEFT;
+			iconP1.flipX = !iconP1.flipX;
+			iconP2.flipX = !iconP2.flipX;
+		}
+		if (hudShownSwapped)
+		{
+			var mid2 = healthBar.x * 2 + healthBar.width;
+			iconP1.x = mid2 - iconP1.x - iconP1.width;
+			iconP2.x = mid2 - iconP2.x - iconP2.width;
 		}
 
 		if (health > 2)

@@ -76,5 +76,20 @@ ok = len(gf) > 5 and len(bf) > 5
 print("   Girlfriend camera (zoom 1.4, offset): %d frames, Boyfriend zoom 1.2: %d frames -> %s" % (len(gf), len(bf), "OK" if ok else "FAILED"))
 sys.exit(0 if ok else 1)
 PY
+echo "15. Position Swap: characters + lanes swap, turn around, health bar flips, swap back, lanes only, characters only"
+PLAY=swaptest BOT=1 CAM=1 run smoke_swap "sleep 4.5" "shot swapped" "sleep 9" "shot later"
+python3 - "${OUT:-/tmp/ce-shots}/smoke_swap.log" <<'PY' || FAIL=1
+import re, sys
+L = open(sys.argv[1]).read().splitlines()
+def t(l): return int(re.search(r"t=(-?\d+)", l).group(1))
+cam = [l for l in L if l.startswith("[cam]")]
+hud = [l for l in L if l.startswith("[hud]")]
+bf_left = [l for l in cam if "target=0" in l and 3500 < t(l) < 5500 and int(re.search(r"follow=(-?\d+)", l).group(1)) < 400]
+icon_left = [l for l in hud if 3500 < t(l) < 5500 and int(re.search(r"p1x=(-?\d+)", l).group(1)) < 640]
+back = [l for l in hud if 6500 < t(l) < 7900 and int(re.search(r"p1x=(-?\d+)", l).group(1)) > 640]
+ok = len(bf_left) > 3 and len(icon_left) > 3 and len(back) > 3
+print("   camera on swapped Boyfriend: %d, Boyfriend icon on the left: %d, back to normal: %d -> %s" % (len(bf_left), len(icon_left), len(back), "OK" if ok else "FAILED"))
+sys.exit(0 if ok else 1)
+PY
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL
