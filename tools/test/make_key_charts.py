@@ -185,3 +185,20 @@ d["song"]["song"] = "Bopeebo"
 d["song"]["countdown"] = False
 d["song"]["events"] = [[4000, [["Countdown", "", ""]]]]
 json.dump(d, open(os.path.join(out_dir, "cdtest.json"), "w"))
+
+# Note type test ("typetest", Phase 3.8): Bopeebo with the starter and built-in note types mixed in.
+out_dir = os.path.join(bin_dir, "mods/data/typetest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+cycle = ["Warning Note", "Heal Note", "", "Ghost Note", "Death Note", "Hurt Note", "Alt Animation", "Missing Type"]
+i = 0
+for sec in d["song"]["notes"]:
+    for n in sec["sectionNotes"]:
+        while len(n) < 4:
+            n.append(0 if len(n) == 2 else "")
+        n[3] = cycle[i % len(cycle)]
+        i += 1
+json.dump(d, open(os.path.join(out_dir, "typetest.json"), "w"))
+d["song"]["stage"] = "school"
+json.dump(d, open(os.path.join(out_dir, "typetest-pixel.json"), "w"))

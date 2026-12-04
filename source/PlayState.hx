@@ -1,6 +1,9 @@
 package;
 
 import notes.NoteArt;
+import notes.NoteTypes;
+import notes.NoteTypes.NoteTypeData;
+import notes.NoteTypes.NoteTypeEffect;
 import scene.SongScene;
 import dialogue.DialogueData.DialogueFile;
 import dialogue.DialoguePlayer;
@@ -139,6 +142,9 @@ class PlayState extends MusicBeatState
 
 	/** Set by the stage editor before "Test this Stage": go back to the stage editor afterwards. **/
 	public static var stageEditorReturn:Bool = false;
+	/** Test from the Note Type Editor (works like a stage test, then goes back to that editor). **/
+	public static var noteTypeEditorReturn:Bool = false;
+	var typeTest:Bool = false;
 	/** Position Swap: the health bar drawn by hand while it is (being) swapped: the opponent's colour, Boyfriend's colour on top. **/
 	var swapBarBack:FlxSprite;
 	var swapBarFill:FlxSprite;
@@ -330,8 +336,10 @@ class PlayState extends MusicBeatState
 		editorTest = t != null;
 		charTest = charEditorReturn;
 		charEditorReturn = null;
-		stageTest = stageEditorReturn;
+		stageTest = stageEditorReturn || noteTypeEditorReturn;
+		typeTest = noteTypeEditorReturn;
 		stageEditorReturn = false;
+		noteTypeEditorReturn = false;
 		testStart = editorTest && t.quick ? t.startTime : 0;
 		resuming = hotReloadAt >= 0;
 		if (resuming)
@@ -354,6 +362,8 @@ class PlayState extends MusicBeatState
 			hitLog = c.hitLog;
 			usedPractice = c.usedPractice;
 			usedBotplay = c.usedBotplay;
+			if (c.typeStats != null)
+				typeStats = c.typeStats;
 			usedJump = true;
 		}
 		DevTools.hits = [];
@@ -968,11 +978,10 @@ class PlayState extends MusicBeatState
 				else
 					oldNote = null;
 
-				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote);
+				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote, false, -1, daType);
 				swagNote.sustainLength = songNotes[2];
-				swagNote.noteType = daType;
-				if (daType == "Hurt Note")
-					swagNote.color = 0xFF5A1A22;
+				if (swagNote.typeData != null)
+					typesInSong.set(daType, true);
 				swagNote.scrollFactor.set(0, 0);
 
 				var susLength:Float = swagNote.sustainLength;
@@ -984,11 +993,8 @@ class PlayState extends MusicBeatState
 				{
 					oldNote = unspawnNotes[Std.int(unspawnNotes.length - 1)];
 
-					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true);
+					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true, -1, daType);
 					sustainNote.scrollFactor.set();
-					sustainNote.noteType = daType;
-					if (daType == "Hurt Note")
-						sustainNote.color = 0xFF5A1A22;
 					unspawnNotes.push(sustainNote);
 
 					sustainNote.mustPress = gottaHitNote;
@@ -1277,7 +1283,7 @@ class PlayState extends MusicBeatState
 		jumpCarry = {
 			score: songScore, misses: misses, sicks: sicks, goods: goods, bads: bads, shits: shits,
 			notesPlayed: notesPlayed, notesHitValue: notesHitValue, maxCombo: maxCombo, hitLog: hitLog,
-			usedPractice: usedPractice || practiceMode, usedBotplay: usedBotplay || botplayOn
+			usedPractice: usedPractice || practiceMode, usedBotplay: usedBotplay || botplayOn, typeStats: typeStats
 		};
 		if (FlxG.sound.music != null)
 			FlxG.sound.music.stop();
@@ -1302,6 +1308,13 @@ class PlayState extends MusicBeatState
 			vocals.stop();
 		for (ex in extraVocals)
 			ex.stop();
+		if (typeTest)
+		{
+			NoteTypes.testType = null;
+			NoteTypes.clearCache();
+			FlxG.switchState(new editors.notes.NoteTypeEditorState());
+			return;
+		}
 		stages.StageData.testOverride = null;
 		FlxG.switchState(new editors.stage.StageEditorState());
 	}
@@ -1702,6 +1715,12 @@ class PlayState extends MusicBeatState
 				var laneStrum = (daNote.mustPress ? playerStrums : opponentStrums).members[daNote.noteData];
 				if (laneStrum != null)
 					daNote.x = laneStrum.x + daNote.offsetX;
+				if (daNote.fades)
+				{
+					// Ghost notes: fully seen far away, gone a little before the arrows
+					var ahead = (daNote.strumTime - Conductor.songPosition) / 1000;
+					daNote.alpha = Math.max(0, Math.min(1, (ahead - 0.25) / 0.35)) * (daNote.isSustainNote ? 0.6 : 1);
+				}
 				var halfLane = NoteLayout.spacing(keyCount) / 2;
 				if (!down)
 					daNote.y = strumLine.y - dist;
@@ -1749,37 +1768,19 @@ class PlayState extends MusicBeatState
 							altAnim = '-alt';
 					}
 
-					if (daNote.noteType == "Alt Animation")
-						altAnim = '-alt';
-					var singer:Character = dad;
 					var sec = SONG.notes[curSectionIndex()];
-					if (daNote.noteType == "GF Sing" || (sec != null && sec.gfSection))
+					var hitFx:NoteTypeEffect = daNote.typeData != null ? daNote.typeData.hit : null;
+					var singer:Character = dad;
+					if (sec != null && sec.gfSection)
 						singer = gf;
-					if (daNote.noteType == "Hurt Note")
-					{
-						// The opponent never hits hurt notes.
-					}
-					else if (daNote.noteType == "Hey!")
-						singer.playAnim(singer == gf ? 'cheer' : 'hey', true);
-					else if (daNote.noteType != "No Animation")
-					{
-						var anim = NoteLayout.singAnim(keyCount, daNote.noteData);
-						if (singer.animation.getByName(anim + altAnim) != null)
-							anim += altAnim;
-						singer.playAnim(anim, true);
-					}
-
-					singer.holdTimer = 0;
+					singNote(daNote, singer, hitFx, altAnim);
 
 					// The opponent's arrow lights up like the player's does (no splash). Purely visual.
-					if (daNote.noteType != "Hurt Note")
+					var glow = opponentStrums.members[daNote.noteData];
+					if (glow != null)
 					{
-						var glow = opponentStrums.members[daNote.noteData];
-						if (glow != null)
-						{
-							glow.playAnim('confirm', true);
-							glow.resetTimer = 0.15 + (daNote.isSustainNote ? 0.15 : 0);
-						}
+						glow.playAnim('confirm', true);
+						glow.resetTimer = 0.15 + (daNote.isSustainNote ? 0.15 : 0);
 					}
 
 					if (SONG.needsVoices)
@@ -1803,20 +1804,31 @@ class PlayState extends MusicBeatState
 					}
 					else
 					{
-						if ((daNote.tooLate || !daNote.wasGoodHit) && daNote.noteType != "Hurt Note")
+						var kind = NoteTypes.kindOf(daNote.typeData);
+						if ((daNote.tooLate || !daNote.wasGoodHit) && daNote.mustPress && kind == "hit")
 						{
-							health -= 0.0475;
-							if (daNote.mustPress && !daNote.isSustainNote)
+							var missFx:NoteTypeEffect = daNote.typeData != null ? daNote.typeData.miss : null;
+							var counts = missFx == null || missFx.counts != false;
+							health += (missFx != null && missFx.health != null ? missFx.health / 50 / (daNote.isSustainNote ? 4 : 1) : -0.0475);
+							if (!daNote.isSustainNote)
 							{
-								misses++;
-								notesPlayed++;
-								combo = 0;
-								hitLog.push([daNote.strumTime, Math.NaN, -1]);
+								if (counts)
+								{
+									misses++;
+									notesPlayed++;
+									combo = 0;
+									hitLog.push([daNote.strumTime, Math.NaN, -1]);
+								}
+								countType(daNote, false);
+								if (missFx != null)
+									typeEffects(daNote, missFx, false);
 							}
 							setVoice(true, false); // only the player's vocals go quiet
-							if (editorTest && daNote.mustPress && !daNote.isSustainNote)
+							if (editorTest && !daNote.isSustainNote)
 								chart.PlaytestResults.record(daNote.strumTime, 0, daNote.noteData, Math.NaN);
 						}
+						else if (!daNote.wasGoodHit && daNote.mustPress && !daNote.isSustainNote)
+							countType(daNote, false);
 
 						daNote.active = false;
 						daNote.visible = false;
@@ -1972,7 +1984,16 @@ class PlayState extends MusicBeatState
 			safeZone: Conductor.safeZoneOffset,
 			unsaved: unsavedReasons(),
 			story: isStoryMode,
-			week: null
+			week: null,
+			types: [
+				for (k in typesInSong.keys())
+					{
+						name: k,
+						kind: NoteTypes.kindOf(NoteTypes.get(k)),
+						hit: typeStats.exists(k) ? typeStats.get(k)[0] : 0,
+						missed: typeStats.exists(k) ? typeStats.get(k)[1] : 0
+					}
+			]
 		};
 	}
 
@@ -2059,17 +2080,36 @@ class PlayState extends MusicBeatState
 	var endingSong:Bool = false;
 
 	/** Show a note splash over a strum arrow. Purely visual. **/
-	function spawnSplash(strums:FlxTypedGroup<StrumNote>, lane:Int, hurt:Bool, ?skin:String):Void
+	function typeSplashAt(lane:Int, t:NoteTypeData):Void
+	{
+		if (!options.Settings.splashesOn())
+			return;
+		switch (t.splash.mode)
+		{
+			case "none":
+			case "hurt":
+				spawnSplash(playerStrums, lane, true);
+			case "recolor":
+				spawnSplash(playerStrums, lane, false, null, NoteTypes.colorOf(t.splash.color));
+			case "image":
+				spawnSplash(playerStrums, lane, false, t.splash.image);
+			default:
+				spawnSplash(playerStrums, lane, false, boyfriend.noteSplash);
+		}
+	}
+
+	function spawnSplash(strums:FlxTypedGroup<StrumNote>, lane:Int, hurt:Bool, ?skin:String, ?color:Null<FlxColor>):Void
 	{
 		var strum = strums.members[lane];
 		if (strum == null || options.Settings.lowEnd)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7, NoteArt.shownColor(keyCount, lane));
+		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7,
+			color != null ? color : NoteArt.shownColor(keyCount, lane));
 		grpNoteSplashes.add(splash);
 	}
 
-	private function popUpScore(strumtime:Float, ?lane:Int = -1):Void
+	private function popUpScore(strumtime:Float, ?lane:Int = -1, ?noteType:NoteTypeData):Void
 	{
 		var noteDiff:Float = Math.abs(strumtime - Conductor.songPosition);
 		// boyfriend.playAnim('hey');
@@ -2121,7 +2161,12 @@ class PlayState extends MusicBeatState
 		}
 		notesPlayed++;
 
-		if (daRating == 'sick' && lane >= 0 && options.Settings.splashesOn() && boyfriend.noteSplash != "none")
+		if (noteType != null && noteType.splash != null && noteType.splash.mode != null && noteType.splash.mode != "normal")
+		{
+			if (daRating == 'sick' && lane >= 0)
+				typeSplashAt(lane, noteType);
+		}
+		else if (daRating == 'sick' && lane >= 0 && options.Settings.splashesOn() && boyfriend.noteSplash != "none")
 			spawnSplash(playerStrums, lane, false, boyfriend.noteSplash);
 
 		/* if (combo > 60)
@@ -2249,7 +2294,8 @@ class PlayState extends MusicBeatState
 	{
 		notes.forEachAlive(function(daNote:Note)
 		{
-			if (daNote.mustPress && !daNote.wasGoodHit && daNote.strumTime <= Conductor.songPosition && daNote.noteType != "Hurt Note")
+			if (daNote.mustPress && !daNote.wasGoodHit && daNote.strumTime <= Conductor.songPosition
+				&& NoteTypes.kindOf(daNote.typeData) != "avoid")
 			{
 				var lane = daNote.noteData;
 				goodNoteHit(daNote);
@@ -2396,63 +2442,142 @@ class PlayState extends MusicBeatState
 
 	function goodNoteHit(note:Note):Void
 	{
-		if (!note.wasGoodHit && note.noteType == "Hurt Note")
-		{
-			// Hurt notes damage you when hit
-			note.wasGoodHit = true;
-			health -= 0.3;
-			combo = 0;
-			FlxG.sound.play(Paths.sound('missnote' + FlxG.random.int(1, 3)), FlxG.random.float(0.1, 0.2));
-			if (!note.isSustainNote && options.Settings.splashesOn())
-				spawnSplash(playerStrums, note.noteData, true);
-			boyfriend.playAnim(NoteLayout.singAnim(keyCount, note.noteData) + 'miss', true);
-			if (editorTest && !note.isSustainNote)
-				chart.PlaytestResults.record(note.strumTime, 0, note.noteData, Math.NaN);
-			note.kill();
-			notes.remove(note, true);
-			note.destroy();
+		if (note.wasGoodHit)
 			return;
-		}
-		if (!note.wasGoodHit)
+		var t = note.typeData;
+		var fx:NoteTypeEffect = t != null ? t.hit : null;
+		var counts = fx == null || fx.counts != false;
+		note.wasGoodHit = true;
+		if (editorTest && !note.isSustainNote)
+			chart.PlaytestResults.record(note.strumTime, 0, note.noteData, counts ? note.strumTime - Conductor.songPosition : Math.NaN);
+		if (!note.isSustainNote)
 		{
-			if (editorTest && !note.isSustainNote)
-				chart.PlaytestResults.record(note.strumTime, 0, note.noteData, note.strumTime - Conductor.songPosition);
-			if (!note.isSustainNote)
-				DevTools.hits.push(Conductor.songPosition - note.strumTime);
-			if (!note.isSustainNote)
+			if (counts)
 			{
-				popUpScore(note.strumTime, note.noteData);
+				DevTools.hits.push(Conductor.songPosition - note.strumTime);
+				popUpScore(note.strumTime, note.noteData, t);
 				combo += 1;
 				if (combo > maxCombo)
 					maxCombo = combo;
 			}
-
-			if (note.noteData >= 0)
-				health += 0.023;
 			else
-				health += 0.004;
-
-			if (note.noteType == "Hey!")
-				boyfriend.playAnim('hey', true);
-			else if (note.noteType == "GF Sing")
-				gf.playAnim(NoteLayout.singAnim(keyCount, note.noteData), true);
-			else if (note.noteType != "No Animation")
-				boyfriend.playAnim(NoteLayout.singAnim(keyCount, note.noteData), true);
-
-			var hitStrum = playerStrums.members[note.noteData];
-			if (hitStrum != null)
-				hitStrum.playAnim('confirm', true);
-
-			note.wasGoodHit = true;
-			setVoice(true, true);
-
-			if (!note.isSustainNote)
 			{
-				note.kill();
-				notes.remove(note, true);
-				note.destroy();
+				if (NoteTypes.kindOf(t) == "avoid")
+					combo = 0;
+				typeSplash(note, t);
 			}
+			countType(note, true);
 		}
+
+		if (fx != null && fx.health != null)
+			health += fx.health / 50 / (note.isSustainNote ? 4 : 1);
+		else if (!note.isSustainNote)
+			health += 0.023;
+		else
+			health += 0.004;
+		if (fx != null && fx.score != null && !note.isSustainNote)
+			songScore += fx.score;
+
+		var who:Character = boyfriend;
+		singNote(note, who, fx, "");
+		boyfriend.holdTimer = 0;
+		if (fx != null && !note.isSustainNote)
+			typeEffects(note, fx, true);
+
+		var hitStrum = playerStrums.members[note.noteData];
+		if (hitStrum != null && NoteTypes.kindOf(t) != "avoid")
+			hitStrum.playAnim('confirm', true);
+
+		setVoice(true, NoteTypes.kindOf(t) != "avoid");
+
+		if (!note.isSustainNote)
+		{
+			note.kill();
+			notes.remove(note, true);
+			note.destroy();
+		}
+	}
+
+	/** Note types that appear in this song (for the results screen). **/
+	var typesInSong:Map<String, Bool> = new Map();
+	/** Per type: [hit, missed]. **/
+	public var typeStats:Map<String, Array<Int>> = new Map();
+
+	function countType(note:Note, hit:Bool):Void
+	{
+		if (note.typeData == null || note.isSustainNote || !note.mustPress)
+			return;
+		var st = typeStats.get(note.noteType);
+		if (st == null)
+			typeStats.set(note.noteType, st = [0, 0]);
+		st[hit ? 0 : 1]++;
+	}
+
+	/** Play the animation a note asks for (hit effect "anim" / "who"), or the normal sing pose. **/
+	function singNote(note:Note, singer:Character, fx:NoteTypeEffect, altAnim:String):Void
+	{
+		var anim = fx != null && fx.anim != null ? fx.anim : "normal";
+		var targets:Array<Character> = [singer];
+		if (fx != null && fx.who == "gf")
+			targets = [gf];
+		else if (fx != null && fx.who == "both")
+			targets = [singer, gf];
+		for (c in targets)
+		{
+			if (c == null)
+				continue;
+			var sing = NoteLayout.singAnim(keyCount, note.noteData);
+			switch (anim)
+			{
+				case "none":
+				case "hey":
+					c.playAnim(c == gf ? 'cheer' : 'hey', true);
+				case "miss":
+					if (c.animation.getByName(sing + 'miss') != null)
+						c.playAnim(sing + 'miss', true);
+				case "custom":
+					if (fx.animName != null && c.animation.getByName(fx.animName) != null)
+						c.playAnim(fx.animName, true);
+				default:
+					var suffix = anim == "alt" ? "-alt" : altAnim;
+					if (suffix != "" && c.animation.getByName(sing + suffix) != null)
+						sing += suffix;
+					c.playAnim(sing, true);
+			}
+			c.holdTimer = 0;
+		}
+	}
+
+	/** Sound, shake, flash, event and game over of a note type's hit or miss. **/
+	function typeEffects(note:Note, fx:NoteTypeEffect, hit:Bool):Void
+	{
+		if (fx.sound != null && fx.sound != "" && Paths.exists('sounds/' + fx.sound + '.ogg'))
+			FlxG.sound.play(Paths.sound(fx.sound), fx.volume != null ? fx.volume : 1);
+		if (!hit && fx.anim != null)
+			singNote(note, boyfriend, fx, "");
+		if (fx.shake != null && fx.shake > 0 && !options.Settings.lowEnd)
+		{
+			camGame.shake(fx.shake, 0.25);
+			camHUD.shake(fx.shake * 0.5, 0.25);
+		}
+		if (fx.flash != null && fx.flash != "")
+			camHUD.flash(NoteTypes.colorOf(fx.flash), 0.35, null, true);
+		if (fx.event != null && fx.event != "")
+			runEvent(fx.event, fx.value1 != null ? fx.value1 : "", fx.value2 != null ? fx.value2 : "");
+		if (fx.gameOver == true)
+			health = -1;
+	}
+
+	/** Splash for a note type whose hit doesn't show a rating. **/
+	function typeSplash(note:Note, t:NoteTypeData):Void
+	{
+		if (t == null || t.splash == null || t.splash.mode == null || t.splash.mode == "normal")
+		{
+			if (options.Settings.splashesOn() && boyfriend.noteSplash != "none")
+				spawnSplash(playerStrums, note.noteData, false, boyfriend.noteSplash);
+		}
+		else
+			typeSplashAt(note.noteData, t);
 	}
 
 	var fastCarCanDrive:Bool = true;

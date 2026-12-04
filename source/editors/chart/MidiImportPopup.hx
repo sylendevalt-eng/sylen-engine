@@ -1,5 +1,6 @@
 package editors.chart;
 
+import notes.NoteTypes;
 import chart.MidiFile;
 import chart.MidiImport;
 import notes.NoteArt.NoteColors;
@@ -38,6 +39,10 @@ typedef MidiImportResult =
 **/
 class MidiImportPopup extends UIPopup
 {
+	var loudStep:UIStepper;
+	var quietStep:UIStepper;
+	var loudDrop:UIDropdown;
+	var quietDrop:UIDropdown;
 	static var USES = ["split", "opponent", "player", "both", "ignore"];
 	static var USE_LABELS = ["Top / bottom split", "Opponent", "Player", "Both sides", "Ignore"];
 	static var MODES = ["melody", "random", "fixed", "loop"];
@@ -246,6 +251,36 @@ class MidiImportPopup extends UIPopup
 		add(new UICheckbox(x + 150, y + 2, "Also make Normal / Easy", false, function(v) easier = v,
 			"Easier difficulties from the same MIDI: Normal keeps ~70% of the notes (strong beats), Easy ~45% with no holds under a beat"));
 		y += 28;
+		// Velocity (how hard a note is played) to note types
+		var typeNames = ["(off)"].concat(NoteTypes.list());
+		add(UI.text(x, y + 3, 110, "Loud notes ≥", 11, UI.TEXT_QUIET));
+		loudStep = new UIStepper(x + 110, y, 110, settings.loudVel != null ? settings.loudVel : 100, 5, 1, 127, 0, function(v)
+		{
+			settings.loudVel = Std.int(v);
+			changed();
+		}, "Velocity (1-127) from which a note counts as loud");
+		add(loudStep);
+		loudDrop = new UIDropdown(x + 226, y, 180, typeNames, "(off)", function(v)
+		{
+			settings.loudType = v == "(off)" ? "" : v;
+			changed();
+		}, "Loud notes become this note type (off = normal notes)");
+		add(loudDrop);
+		y += 28;
+		add(UI.text(x, y + 3, 110, "Quiet notes ≤", 11, UI.TEXT_QUIET));
+		quietStep = new UIStepper(x + 110, y, 110, settings.quietVel != null ? settings.quietVel : 40, 5, 1, 127, 0, function(v)
+		{
+			settings.quietVel = Std.int(v);
+			changed();
+		}, "Velocity (1-127) up to which a note counts as quiet");
+		add(quietStep);
+		quietDrop = new UIDropdown(x + 226, y, 180, typeNames, "(off)", function(v)
+		{
+			settings.quietType = v == "(off)" ? "" : v;
+			changed();
+		}, "Quiet notes become this note type (off = normal notes)");
+		add(quietDrop);
+		y += 28;
 		add(UI.text(x, y + 3, 110, "Preset", 11, UI.TEXT_QUIET));
 		var names = [for (k in presets.keys()) k];
 		names.sort(function(a, b) return a < b ? -1 : 1);
@@ -335,6 +370,10 @@ class MidiImportPopup extends UIPopup
 		if (into != "fresh")
 			settings.keys = k;
 		timeShift = p.offset;
+		loudStep.setValue(settings.loudVel != null ? settings.loudVel : 100);
+		quietStep.setValue(settings.quietVel != null ? settings.quietVel : 40);
+		loudDrop.setSelected(settings.loudType != null && settings.loudType != "" ? settings.loudType : "(off)");
+		quietDrop.setSelected(settings.quietType != null && settings.quietType != "" ? settings.quietType : "(off)");
 		editor.toast.show("Preset loaded");
 		changed();
 	}
@@ -434,6 +473,11 @@ class MidiImportPopup extends UIPopup
 			var lx = half + 10 + (n.strum == 1 ? 0 : k * lw + 10) + n.lane * lw;
 			var y = Std.int((n.beat - viewBeat) / viewBeats * GH);
 			var col:FlxColor = NoteColors.color(k, n.lane);
+			if (n.type != null && n.type != "")
+			{
+				var tc = NoteTypes.chartColor(NoteTypes.get(n.type));
+				col = tc != null ? tc : 0xFFFFFFFF;
+			}
 			if (n.lengthBeats > 0)
 				bmp.fillRect(new Rectangle(lx + lw / 2 - 3, Math.max(0, y), 6, n.lengthBeats / viewBeats * GH), (col & 0x00FFFFFF) | 0x99000000);
 			bmp.fillRect(new Rectangle(lx + 2, Math.max(0, y - 5), lw - 4, 10), col);

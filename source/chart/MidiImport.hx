@@ -32,6 +32,11 @@ typedef MidiImportSettings =
 	var splitPitch:Int;
 	/** Random mode: the same seed gives the same arrows (preview = import). **/
 	var seed:Int;
+	/** Velocity (how hard a MIDI note is played, 1-127) to note types: loud notes and quiet notes. "" = off. **/
+	@:optional var loudType:String;
+	@:optional var loudVel:Null<Int>;
+	@:optional var quietType:String;
+	@:optional var quietVel:Null<Int>;
 }
 
 /** A finished note, in MIDI beats. strum: 0 = player, 1 = opponent. **/
@@ -43,7 +48,9 @@ typedef ImportedNote =
 	strum:Int,
 	pitch:Int,
 	/** score for thinning (strong beats keep): higher = more important **/
-	weight:Float
+	weight:Float,
+	/** note type from the note's velocity ("" = normal) **/
+	?type:String
 }
 
 /**
@@ -68,8 +75,22 @@ class MidiImport
 			snapStrength: 1,
 			uses: [],
 			splitPitch: 60,
-			seed: 1
+			seed: 1,
+			loudType: "",
+			loudVel: 100,
+			quietType: "",
+			quietVel: 40
 		};
+
+	/** The note type a MIDI note gets from how loud it is ("" = normal). **/
+	public static function velocityType(s:MidiImportSettings, velocity:Int):String
+	{
+		if (s.loudType != null && s.loudType != "" && velocity >= (s.loudVel != null ? s.loudVel : 100))
+			return s.loudType;
+		if (s.quietType != null && s.quietType != "" && velocity <= (s.quietVel != null ? s.quietVel : 40))
+			return s.quietType;
+		return "";
+	}
 
 	/** Guess what each track is from its name; anything else is split by the top / bottom layout. **/
 	public static function guessUses(m:MidiFile):Array<String>
@@ -232,7 +253,8 @@ class MidiImport
 						lane: l,
 						strum: strum,
 						pitch: n.pitch,
-						weight: weightOf(beat)
+						weight: weightOf(beat),
+						type: velocityType(s, n.velocity)
 					});
 				}
 				prevLane = lane;
@@ -328,7 +350,8 @@ class MidiImport
 					lane: n.lane,
 					strum: n.strum,
 					pitch: n.pitch,
-					weight: n.weight
+					weight: n.weight,
+					type: n.type
 				});
 		}
 		out.sort(function(a, b) return a.beat < b.beat ? -1 : (a.beat > b.beat ? 1 : 0));

@@ -277,11 +277,24 @@ class ChartPreview extends FlxGroup
 
 	function sing(chart:Chart, n:ChartNote):Void
 	{
-		if (n.type == "No Animation" || n.type == "Hurt Note")
+		// What the note type does (the preview plays as if every note is hit)
+		var t = notes.NoteTypes.NoteTypes.get(n.type);
+		var kind = notes.NoteTypes.NoteTypes.kindOf(t);
+		if (kind == "avoid" || (n.strum == 1 && !notes.NoteTypes.NoteTypes.opponentHits(t)))
 			return;
-		var ch = n.type == "GF Sing" ? scene.gf : (n.strum == 0 ? scene.boyfriend : scene.dad);
+		var fx = t != null ? t.hit : null;
+		var a = fx != null && fx.anim != null ? fx.anim : "normal";
+		if (a == "none")
+			return;
+		var ch = fx != null && fx.who == "gf" ? scene.gf : (n.strum == 0 ? scene.boyfriend : scene.dad);
 		var anim = NoteLayout.singAnim(chart.meta.keys, n.column);
-		if (n.type == "Alt Animation" && ch.animation.getByName(anim + "-alt") != null)
+		if (a == "hey")
+			anim = ch == scene.gf ? "cheer" : "hey";
+		else if (a == "custom" && fx.animName != null)
+			anim = fx.animName;
+		else if (a == "miss")
+			anim += "miss";
+		else if (a == "alt" && ch.animation.getByName(anim + "-alt") != null)
 			anim += "-alt";
 		if (ch.animation.getByName(anim) == null)
 			return;

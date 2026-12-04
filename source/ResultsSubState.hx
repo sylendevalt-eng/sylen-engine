@@ -176,6 +176,22 @@ class ResultsSubState extends MusicBeatSubstate
 		// Right: timing graph
 		buildGraph(px + 520, py + 130, 550, 300);
 
+		// Special notes (only when the song has note types)
+		var types:Array<Dynamic> = data.types != null ? data.types : [];
+		if (types.length > 0)
+		{
+			var tx = px + 520, ty = py + 450;
+			text(0, tx, ty, 550, "Special notes", 20, 0xFFBBBBBB);
+			ty += 28;
+			for (i in 0...Std.int(Math.min(types.length, 3)))
+			{
+				var t = types[i];
+				var line = t.kind == "avoid" ? t.missed + " avoided, " + t.hit + " hit" : t.hit + " hit, " + t.missed + " missed";
+				text(0, tx, ty, 550, t.name + ": " + line, 18, 0xFFFFFFFF);
+				ty += 22;
+			}
+		}
+
 		var footY = py + 560;
 		var unsaved:Array<String> = data.unsaved;
 		if (unsaved.length > 0)

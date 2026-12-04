@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="death-note.png">
+	<SubTexture name="note0000" x="1" y="1" width="150" height="206"/>
+</TextureAtlas>

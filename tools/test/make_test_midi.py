@@ -35,8 +35,8 @@ t0 = [(0, name("Tempo")), (0, b"\xFF\x51\x03" + (400000).to_bytes(3, "big")), (0
       (16 * D, b"\xFF\x51\x03" + (375000).to_bytes(3, "big"))]
 v = [(0, name("Vocals"))]
 mel = [72, 74, 76, 79, 77, 76, 74, 72]
-for i, p in enumerate(mel):            # opponent, bars 1-2: eighth notes
-    note(v, i * D, p, D // 2)
+for i, p in enumerate(mel):            # opponent, bars 1-2: eighth notes (some loud, some quiet)
+    note(v, i * D, p, D // 2, v=120 if i % 4 == 0 else (30 if i % 4 == 3 else 100))
 low = [48, 50, 52, 52, 52, 55, 53, 52]
 for i, p in enumerate(low):            # player, bars 3-4 (repeated E3 = jacks)
     note(v, 8 * D + i * D, p, D // 2)

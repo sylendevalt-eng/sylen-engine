@@ -378,6 +378,8 @@ class NoteColorsState extends MusicBeatState
 class ColorSlider extends flixel.group.FlxSpriteGroup
 {
 	public var value:Float = 0;
+	/** The popup this slider is in (null = the editor itself). **/
+	public var popupOwner:Dynamic = null;
 
 	var bar:FlxSprite;
 	var knob:FlxSprite;
@@ -434,7 +436,7 @@ class ColorSlider extends flixel.group.FlxSpriteGroup
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
-		var over = UI.popup == null && FlxG.mouse.screenX >= x - 4 && FlxG.mouse.screenX <= x + w + 4 && FlxG.mouse.screenY >= y - 4
+		var over = UI.canInteract(popupOwner) && FlxG.mouse.screenX >= x - 4 && FlxG.mouse.screenX <= x + w + 4 && FlxG.mouse.screenY >= y - 4
 			&& FlxG.mouse.screenY <= y + 24;
 		if (over)
 			UI.mouseOverUI = true;

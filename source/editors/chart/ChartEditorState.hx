@@ -1058,11 +1058,31 @@ class ChartEditorState extends MusicBeatState
 		g.add(new UIButton(x, y, 136, 24, "Mirror", function() selectSectionThen(mirror), "Flip left ↔ right within each side"));
 	}
 
+	/** Note types for the dropdowns: normal, built-in, custom files, then "Custom…" to type a name. **/
+	function typeChoices():Array<String>
+	{
+		var out = [""].concat(notes.NoteTypes.NoteTypes.list());
+		out.push("Custom…");
+		return out;
+	}
+
+	function typeInfo(t:String):String
+	{
+		if (t == "")
+			return "Normal note.";
+		var d = notes.NoteTypes.NoteTypes.get(t);
+		if (d == null)
+			return "Unknown type: no file in custom_notetypes/, so it plays as a normal note (kept in the chart).";
+		var kind = notes.NoteTypes.NoteTypes.kindOf(d);
+		return (d.description != null && d.description != "" ? d.description : "Custom note type.")
+			+ (kind == "avoid" ? " (must avoid)" : (kind == "optional" ? " (optional)" : ""));
+	}
+
 	function buildNoteTab(g:FlxSpriteGroup):Void
 	{
 		var x = 18, y = GY + 40;
 		label(g, x, y, "Place new notes as");
-		placeTypeDrop = new UIDropdown(x + 130, y - 2, 152, ChartDefs.NOTE_TYPES, s.placeType, function(v)
+		placeTypeDrop = new UIDropdown(x + 130, y - 2, 152, typeChoices(), s.placeType, function(v)
 		{
 			if (v == "Custom…")
 			{
@@ -1113,9 +1133,7 @@ class ChartEditorState extends MusicBeatState
 		g.add(noteHold);
 		y += 30;
 		label(g, x, y, "Note type");
-		var types = ChartDefs.NOTE_TYPES.copy();
-		types.push("Custom…");
-		noteTypeDrop = new UIDropdown(x + 130, y - 2, 152, types, "", function(v)
+		noteTypeDrop = new UIDropdown(x + 130, y - 2, 152, typeChoices(), "", function(v)
 		{
 			if (v == "Custom…")
 			{
@@ -3629,7 +3647,7 @@ class ChartEditorState extends MusicBeatState
 				{
 					var t = c.beatToTime(n.beat);
 					var len = n.lengthBeats > 0 ? c.beatToTime(n.beat + n.lengthBeats) - t : 0;
-					e.addNote(new ChartNote(t, n.strum, n.lane, len));
+					e.addNote(new ChartNote(t, n.strum, n.lane, len, n.type != null ? n.type : ""));
 					added++;
 				}
 			// Who sings each section decides its camera (Must hit)
@@ -3663,7 +3681,7 @@ class ChartEditorState extends MusicBeatState
 					if (t < a - 0.5 || t >= b - 0.5)
 						continue;
 					var len = n.lengthBeats > 0 ? m.msOf((n.beat + n.lengthBeats) * m.division) + r.offset - t : 0;
-					e.addNote(new ChartNote(t, n.strum, n.lane, len));
+					e.addNote(new ChartNote(t, n.strum, n.lane, len, n.type != null ? n.type : ""));
 					lastEnd = Math.max(lastEnd, t + len);
 					added++;
 				}
@@ -3710,7 +3728,7 @@ class ChartEditorState extends MusicBeatState
 							t = r.midi.msOf(n.beat * r.midi.division) + r.offset;
 							len = n.lengthBeats > 0 ? r.midi.msOf((n.beat + n.lengthBeats) * r.midi.division) + r.offset - t : 0;
 						}
-						nc.notes.push(new ChartNote(t, n.strum, n.lane, len));
+						nc.notes.push(new ChartNote(t, n.strum, n.lane, len, n.type != null ? n.type : ""));
 					}
 				nc.sortNotes();
 				if (c != null && r.into != "fresh")
@@ -4102,8 +4120,7 @@ class ChartEditorState extends MusicBeatState
 			noteTime.text = sel.length == 1 ? ChartIO.num(n.time) : "";
 			noteHold.setValue(n.length);
 			noteTypeDrop.setSelected(n.type);
-			var tinfo = ChartDefs.NOTE_TYPE_INFO.get(n.type);
-			noteTypeInfo.text = tinfo != null ? tinfo : "Custom type: kept in the chart; plays as a normal note in Claude Engine.";
+			noteTypeInfo.text = typeInfo(n.type);
 		}
 
 		// Event tab
@@ -4423,7 +4440,8 @@ class ChartEditorState extends MusicBeatState
 				var ya = yOfTime(n.time) + (d > 0 ? NOTE / 2 : -NOTE / 2);
 				var yb = yOfTime(n.time + n.length);
 				var top = Math.min(ya, yb), h = Math.abs(yb - ya);
-				var tailC = n.type == "Hurt Note" ? 0xFF551018 : laneTail(n.column);
+				var tc = n.type == "" ? null : notes.NoteTypes.NoteTypes.chartColor(notes.NoteTypes.NoteTypes.get(n.type));
+				var tailC = n.type == "Hurt Note" ? 0xFF551018 : (tc != null ? tc : laneTail(n.column));
 				fill(px, x + LANE / 2 - 6, top, 12, h, n.selected ? UI.ACCENT : tailC);
 				fill(px, x + LANE / 2 - 4, top, 8, h, tailC);
 			}
@@ -4456,10 +4474,18 @@ class ChartEditorState extends MusicBeatState
 				fill(ov, x, top, 2, NOTE, UI.ACCENT);
 				fill(ov, x + LANE - 2, top, 2, NOTE, UI.ACCENT);
 			}
+			if (n.type != "" && n.type != "Hurt Note")
+			{
+				// A strip in the type's colour (grey with a ? when the type has no file)
+				var td = notes.NoteTypes.NoteTypes.get(n.type);
+				var tc = td == null ? 0xFF8A8F99 : notes.NoteTypes.NoteTypes.chartColor(td);
+				if (tc != null || td == null)
+					fill(ov, x + 3, top + NOTE - 14, LANE - 6, 12, tc);
+			}
 			if (EditorSettings.showNoteTypeLabels && n.type != "")
 			{
 				var tag = takeText();
-				tag.text = ChartDefs.noteTypeTag(n.type);
+				tag.text = (notes.NoteTypes.NoteTypes.exists(n.type) ? "" : "?") + notes.NoteTypes.NoteTypes.tagOf(n.type);
 				tag.color = 0xFFFFFFFF;
 				tag.size = 9;
 				tag.x = GX + x + 3;

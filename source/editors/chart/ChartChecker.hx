@@ -43,6 +43,26 @@ class ChartChecker
 		if (chart.notes.length == 0)
 			out.push({level: INFO, message: "The chart has no notes yet.", time: -1, notes: []});
 
+		// Note types with no file (they play as normal notes)
+		var unknown:Map<String, Array<ChartNote>> = new Map();
+		for (n in chart.notes)
+			if (n.type != "" && !notes.NoteTypes.NoteTypes.exists(n.type))
+			{
+				if (!unknown.exists(n.type))
+					unknown.set(n.type, []);
+				unknown.get(n.type).push(n);
+			}
+		for (k in unknown.keys())
+		{
+			var list = unknown.get(k);
+			out.push({
+				level: WARNING,
+				message: 'Note type "$k" (${list.length} notes) has no file in custom_notetypes/: these notes play as normal notes.',
+				time: list[0].time,
+				notes: list
+			});
+		}
+
 		// Group notes by lane, already sorted by time
 		var lanes:Map<Int, Array<ChartNote>> = new Map();
 		for (n in chart.notes)

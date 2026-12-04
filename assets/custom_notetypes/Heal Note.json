@@ -1,0 +1,10 @@
+{
+	"description": "Optional: hitting it gives back health. Missing it does nothing.",
+	"kind": "optional",
+	"look": {"mode": "pictures", "color": "#2BF5C0", "holdColor": "#2BF5C0",
+		"skins": {"default": "notetypes/heal-note", "circles": "notetypes/heal-note-circles", "*": "#2BF5C0"}},
+	"splash": {"mode": "recolor", "color": "#2BF5C0"},
+	"hit": {"health": 10, "counts": false, "score": 100},
+	"miss": {"health": 0, "counts": false},
+	"tag": "HEAL"
+}

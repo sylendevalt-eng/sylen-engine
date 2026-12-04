@@ -85,7 +85,11 @@ class EditorHubState extends MusicBeatState
 				desc: "Build a note skin from separate PNG pictures (arrow, pressed, lit up, note, hold, hold end).",
 				open: function() editors.notes.NoteSkinEditorState.importPictures()
 			},
-			{name: "Note Type Editor", desc: "Custom note types (hurt notes, special effects) for mods.", soon: "Phase 3.8"},
+			{
+				name: "Note Type Editor",
+				desc: "Special notes: look, hit / avoid / bonus, health, sounds, animations, shake, flash, events, game over; preview and test.",
+				open: function() FlxG.switchState(new editors.notes.NoteTypeEditorState())
+			},
 			{name: "HUD Layout Editor", desc: "HUD layout, icon bop, countdown, health icons, song credit card.", soon: "Phase 3.9"},
 			{name: "Week & Freeplay Editors", desc: "Story weeks and Freeplay: songs, order, characters, icons, colours.", soon: "Phase 3.10"},
 			{name: "Menu Editors", desc: "Main menu, title screen, credits and game over screen.", soon: "Phase 3.10"},

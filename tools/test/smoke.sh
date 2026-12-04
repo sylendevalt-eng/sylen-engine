@@ -123,5 +123,10 @@ echo "19. MIDI importer (options, preview, import, playtest), Copy last section,
 SONG=bopeebo MIDI="$T/data/test.mid" run smoke_midi "sleep 2" "click 368 189" "click 377 223" "click 133 250" "click 235 305" "click 174 506" "click 1097 545" "sleep 1" "click 1201 545" "wheel 3" "shot importer" "click 1201 698" "sleep 2" "shot imported" "key ctrl+z" "key ctrl+y" "key F12" "sleep 5" "shot playtest" "key Escape" "sleep 3"
 SONG=bopeebo run smoke_copylast "move 700 300" "key Next" "key Next" "key Next" "key Next" "click 101 52" "click 241 379" "click 85 408" "click 61 451" "click 172 406" "click 86 378" "move 700 300" "shot copied" "key ctrl+z" "key ctrl+y" "sleep 0.5"
 PLAY=cdtest BOT=1 run smoke_countdown "sleep 4" "shot cd" "sleep 3"
+echo "20. note types: starter + built-in types in a song (bot, normal + pixel stage), Note Type Editor (copy, colour, hit / miss, save, test in a song)"
+PLAY=typetest BOT=1 run smoke_types "sleep 11" "shot types" "sleep 2"
+PLAY=typetest:typetest-pixel BOT=1 run smoke_types_pixel "sleep 11" "shot types_pixel" "sleep 2"
+NOTES=types run smoke_typeeditor "sleep 2.5" "click 937 15" "click 375 52" "click 558 140" "sleep 0.3" "click 600 393" "click 703 443" "click 806 641" "click 925 641" "click 557 52" "click 648 52" "click 466 52" "click 284 52" "key ctrl+s" "sleep 0.3" "shot typeeditor" "click 1122 15" "sleep 0.4" "click 770 93" "sleep 6" "shot typetest" "key Escape" "sleep 2" "shot typeback" "key Escape" "sleep 1"
+rm -f "$BINDIR/mods/custom_notetypes/Heal Note copy.json"
 [ $FAIL = 0 ] && echo "SMOKE TEST OK (screenshots in ${OUT:-/tmp/ce-shots})" || echo "SMOKE TEST FOUND CRASHES"
 exit $FAIL

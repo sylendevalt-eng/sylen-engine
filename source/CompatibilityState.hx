@@ -18,8 +18,6 @@ using StringTools;
 **/
 class CompatibilityState extends MusicBeatState
 {
-	static var NOTE_TYPES_IN_GAME:Array<String> = ["", "Alt Animation", "Hey!", "Hurt Note", "GF Sing", "No Animation"];
-
 	var text:FlxText;
 	var scroll:Float = 0;
 	var maxScroll:Float = 0;
@@ -162,10 +160,10 @@ class CompatibilityState extends MusicBeatState
 					problems.push('event "$k" (${badEvents.get(k)}x) is kept but does nothing in Claude Engine yet');
 				var badTypes:Map<String, Int> = new Map();
 				for (n in c.notes)
-					if (NOTE_TYPES_IN_GAME.indexOf(n.type) < 0)
+					if (!notes.NoteTypes.NoteTypes.exists(n.type))
 						badTypes.set(n.type, (badTypes.exists(n.type) ? badTypes.get(n.type) : 0) + 1);
 				for (k in badTypes.keys())
-					problems.push('note type "$k" (${badTypes.get(k)} notes) plays as a normal note');
+					problems.push('note type "$k" (${badTypes.get(k)} notes) has no file in custom_notetypes/ and plays as a normal note');
 				for (who in [c.meta.player1, c.meta.player2, c.meta.gfVersion])
 				{
 					var p = checkCharacter(who);

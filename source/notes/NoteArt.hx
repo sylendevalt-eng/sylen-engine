@@ -558,7 +558,7 @@ class NoteArt
 		return c != null ? c : 0xFF888888;
 	}
 
-	static function pixelDominant(b:BitmapData, x:Int, y:Int, w:Int, h:Int):Null<FlxColor>
+	public static function pixelDominant(b:BitmapData, x:Int, y:Int, w:Int, h:Int):Null<FlxColor>
 	{
 		var hx = 0.0, hy = 0.0, sat = 0.0, bri = 0.0, n = 0;
 		for (yy in y...y + h)

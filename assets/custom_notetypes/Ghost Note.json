@@ -1,0 +1,6 @@
+{
+	"description": "A normal note that fades out before it reaches the arrows.",
+	"kind": "hit",
+	"fade": true,
+	"tag": "GHOST"
+}

@@ -164,6 +164,15 @@ class NoteLayout
 		return f;
 	}
 
+	/** Forget a loaded sheet (after it was changed on disk). **/
+	public static function forgetSheet(sheet:String):Void
+	{
+		var f = frameCache.get(sheet);
+		if (f != null && f.parent != null)
+			FlxG.bitmap.remove(f.parent);
+		frameCache.remove(sheet);
+	}
+
 	/** Note pictures for a key count, in the current note skin and your colours (see notes.NoteArt). **/
 	public static inline function frames(keys:Int):FlxAtlasFrames
 		return notes.NoteArt.frames(keys);

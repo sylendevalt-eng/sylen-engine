@@ -656,6 +656,9 @@ class UIListPopup extends UIPopup
 	var visibleRows:Int;
 	var rowH:Int = 20;
 	var current:String;
+	var armed:Bool = false;
+	var openX:Null<Int> = null;
+	var openY:Null<Int> = null;
 
 	public function new(x:Float, y:Float, w:Int, items:Array<String>, current:String, onPick:String->Void)
 	{
@@ -706,6 +709,15 @@ class UIListPopup extends UIPopup
 		if (closed)
 			return;
 		var over = UI.mouseIn(px, py, pw, ph);
+		// The release of the click that opened the list must not pick an item (the list can open under the
+		// mouse near the bottom of the screen): pick only after a new press or once the mouse has moved.
+		if (openX == null)
+		{
+			openX = FlxG.mouse.screenX;
+			openY = FlxG.mouse.screenY;
+		}
+		if (FlxG.mouse.justPressed || Math.abs(FlxG.mouse.screenX - openX) + Math.abs(FlxG.mouse.screenY - openY) > 6)
+			armed = true;
 		if (over)
 		{
 			var row = Std.int((FlxG.mouse.screenY - py - 2) / rowH);
@@ -724,7 +736,7 @@ class UIListPopup extends UIPopup
 					scroll = items.length - visibleRows;
 				refresh();
 			}
-			if (FlxG.mouse.justReleased)
+			if (FlxG.mouse.justReleased && armed)
 			{
 				var k = row + scroll;
 				if (k < items.length)

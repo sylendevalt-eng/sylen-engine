@@ -1,0 +1,8 @@
+{
+	"description": "Must hit. Missing it hurts a lot and shakes the screen.",
+	"kind": "hit",
+	"look": {"mode": "pictures", "image": "notetypes/warning-note", "pixelImage": "notetypes/warning-note-pixel", "color": "#F2D21A", "holdColor": "#F2D21A"},
+	"splash": {"mode": "recolor", "color": "#F2D21A"},
+	"miss": {"health": -30, "shake": 0.02, "flash": "#60FF2020", "sound": "missnote1", "volume": 0.6, "anim": "miss"},
+	"tag": "WARN"
+}

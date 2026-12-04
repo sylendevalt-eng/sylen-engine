@@ -1,0 +1,10 @@
+{
+	"description": "Don't press it: hitting it is game over. Missing it is safe.",
+	"kind": "avoid",
+	"look": {"mode": "pictures", "image": "notetypes/death-note", "pixelImage": "notetypes/death-note-pixel", "color": "#3A0A0A", "holdColor": "#3A0A0A"},
+	"splash": {"mode": "hurt"},
+	"hit": {"counts": false, "gameOver": true, "anim": "miss", "sound": "missnote3", "volume": 0.6},
+	"miss": {"health": 0, "counts": false},
+	"opponentHits": false,
+	"tag": "DEATH"
+}
