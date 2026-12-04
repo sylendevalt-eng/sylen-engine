@@ -90,7 +90,26 @@ class EditorHubState extends MusicBeatState
 				desc: "Special notes: look, hit / avoid / bonus, health, sounds, animations, shake, flash, events, game over; preview and test.",
 				open: function() FlxG.switchState(new editors.notes.NoteTypeEditorState())
 			},
-			{name: "HUD Layout Editor", desc: "HUD layout, icon bop, countdown, health icons, song credit card.", soon: "Phase 3.9"},
+			{
+				name: "HUD Layout Editor",
+				desc: "Move, resize and restyle the health bar, score line, time bar, judgement counter and rating pop-ups.",
+				open: function() FlxG.switchState(new editors.hud.HudEditorState())
+			},
+			{
+				name: "Countdown Editor",
+				desc: "Countdown styles: a picture and a sound for 3, 2, 1 and Go, how they move, size and position.",
+				open: function() FlxG.switchState(new editors.hud.CountdownEditorState())
+			},
+			{
+				name: "Health Icon Editor",
+				desc: "Health icons from PNGs: normal, losing and winning faces, preview on the bar, link to a character, bar colour from the icon.",
+				open: function() FlxG.switchState(new editors.hud.HealthIconEditorState())
+			},
+			{
+				name: "Song Info Editor",
+				desc: "The song credit card: artist, charter, an extra line, and card styles (slide in, banner, fade; colours, size, time).",
+				open: function() FlxG.switchState(new editors.hud.SongInfoEditorState())
+			},
 			{name: "Week & Freeplay Editors", desc: "Story weeks and Freeplay: songs, order, characters, icons, colours.", soon: "Phase 3.10"},
 			{name: "Menu Editors", desc: "Main menu, title screen, credits and game over screen.", soon: "Phase 3.10"},
 			{name: "Cutscene & Modchart Editors", desc: "Timelines: cutscenes, and arrows / strum lines moving during songs.", soon: "Phase 3.11"}

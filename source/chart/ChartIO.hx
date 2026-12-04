@@ -521,11 +521,17 @@ class ChartIO
 			arrowSkin: chart.meta.extraFields.exists("arrowSkin") ? Std.string(chart.meta.extraFields.get("arrowSkin")) : null,
 			splashSkin: chart.meta.extraFields.exists("splashSkin") ? Std.string(chart.meta.extraFields.get("splashSkin")) : null,
 			countdown: chart.meta.extraFields.get("countdown") != false,
+			countdownStyle: extraString(chart, "countdownStyle"),
+			artist: extraString(chart, "artist"),
+			charter: extraString(chart, "charter"),
 			validScore: true
 		};
 	}
 
 	// ---------- helpers ----------
+
+	static function extraString(chart:Chart, key:String):String
+		return chart.meta.extraFields.exists(key) && chart.meta.extraFields.get(key) != null ? Std.string(chart.meta.extraFields.get(key)) : null;
 
 	/** Write numbers compactly: 100 not 100.0, at most 3 decimals for ms values. **/
 	public static function num(v:Float):String

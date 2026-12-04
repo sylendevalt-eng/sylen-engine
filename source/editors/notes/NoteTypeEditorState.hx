@@ -547,7 +547,7 @@ class NoteTypeEditorState extends MusicBeatState
 		return !readOnly && canon(data) != savedText;
 
 	/** The settings as text with the fields in a fixed order (to compare). **/
-	static function canon(d:Dynamic):String
+	public static function canon(d:Dynamic):String
 	{
 		if (d == null)
 			return "null";

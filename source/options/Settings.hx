@@ -61,10 +61,24 @@ class Settings
 	/** How far from a note's time (ms) a press still counts. 166 = the original game. **/
 	public static var hitWindow:Int = 166;
 
+	/** Your HUD layout (Phase 3.9; null = the normal one). **/
+	public static var hudLayout:Dynamic = null;
+	/** Ignore mods' and songs' HUD files. **/
+	public static var alwaysMyHud:Bool = false;
+	/** Icon bop: "psych", "classic", "none", "custom". **/
+	public static var iconBop:String = "psych";
+	/** Custom bop: how much bigger (%), every how many beats, how fast it shrinks back (1-20), tilt (degrees). **/
+	public static var bopSize:Int = 20;
+	public static var bopEvery:Int = 1;
+	public static var bopSpeed:Int = 9;
+	public static var bopTilt:Int = 0;
+	/** The song credit card at the start of songs. **/
+	public static var songCard:Bool = true;
+
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
 		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter", "noteSkin", "alwaysMySkin",
-		"recolorAllSkins", "noteColors", "colorPreset"
+		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard"
 	];
 
 	static var save:FlxSave;

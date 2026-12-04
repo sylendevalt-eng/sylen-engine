@@ -141,7 +141,7 @@ class ModExport
 			catch (e:Dynamic) {}
 		}
 
-		var charts = [for (k in files.keys()) if (k.startsWith("data/") && k.endsWith(".json") && !k.endsWith(".claude.json") && !k.endsWith("events.json")) k];
+		var charts = [for (k in files.keys()) if (k.startsWith("data/") && k.endsWith(".json") && !k.endsWith(".claude.json") && !k.endsWith("events.json") && !k.endsWith("songinfo.json") && !k.endsWith("hud.json")) k];
 		for (k in charts)
 		{
 			try

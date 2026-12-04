@@ -201,6 +201,7 @@ class ChartEditorState extends MusicBeatState
 	var overview:FlxSprite;
 	var noteFrames:FlxAtlasFrames;
 	var countdownCheck:UICheckbox;
+	var countdownStyleDrop:UIDropdown;
 	var copyBackStep:UIStepper;
 	var copySideDrop:UIDropdown;
 	var copyEventsCheck:UICheckbox;
@@ -401,7 +402,7 @@ class ChartEditorState extends MusicBeatState
 		for (n in names)
 		{
 			var l = n.toLowerCase();
-			if (!l.endsWith(".json") || l == "events.json" || l.endsWith(".claude.json"))
+			if (!l.endsWith(".json") || l == "events.json" || l == "songinfo.json" || l == "hud.json" || l.endsWith(".claude.json"))
 				continue;
 			var base = l.substr(0, l.length - 5);
 			if (base == id)
@@ -787,11 +788,11 @@ class ChartEditorState extends MusicBeatState
 		buildCameraTab(tabGroups[4]);
 
 		// History list under the tabs
-		historyLine = UI.rect(16, GY + GH - 150, 286, 1, UI.BORDER);
+		historyLine = UI.rect(16, GY + GH - 118, 286, 1, UI.BORDER);
 		uiLayer.add(historyLine);
-		historyTitle = UI.text(16, GY + GH - 144, 280, "Recent changes", 12, UI.TEXT, true);
+		historyTitle = UI.text(16, GY + GH - 112, 280, "Recent changes", 12, UI.TEXT, true);
 		uiLayer.add(historyTitle);
-		historyText = UI.text(16, GY + GH - 124, 286, "", 11, UI.TEXT_QUIET);
+		historyText = UI.text(16, GY + GH - 92, 286, "", 11, UI.TEXT_QUIET);
 		uiLayer.add(historyText);
 		selectTab(0);
 	}
@@ -897,6 +898,16 @@ class ChartEditorState extends MusicBeatState
 				m.extraFields.set("countdown", false);
 		}), "Off = no 3-2-1-Go when the song starts, just a short silent wait. (The Countdown event can still play one later.)");
 		g.add(countdownCheck);
+		y += 28;
+		label(g, x, y + 3, "Countdown style");
+		countdownStyleDrop = new UIDropdown(x + 130, y, 152, [""].concat(hud.Countdowns.list()), "", function(v) setMeta("Countdown style", function(m)
+		{
+			if (v == "")
+				m.extraFields.remove("countdownStyle");
+			else
+				m.extraFields.set("countdownStyle", v);
+		}), "The 3-2-1-Go look (empty = automatic: pixel on pixel stages). Make styles in the Countdown Editor.");
+		g.add(countdownStyleDrop);
 		y += 28;
 		audioInfo = label(g, x, y, "", true, 284);
 		y += 48;
@@ -4077,6 +4088,7 @@ class ChartEditorState extends MusicBeatState
 		refreshAssetLabels();
 		voicesCheck.checked = m.needsVoices;
 		countdownCheck.checked = m.extraFields.get("countdown") != false;
+		countdownStyleDrop.setSelected(m.extraFields.exists("countdownStyle") ? Std.string(m.extraFields.get("countdownStyle")) : "");
 		var info = "Instrumental: " + shortPath(s.instPath);
 		if (s.vocalFiles.length == 0)
 			info += "\nVocals: none found";

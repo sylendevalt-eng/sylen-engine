@@ -145,7 +145,7 @@ class TitleState extends MusicBeatState
 			FlxG.switchState(new PlayState());
 			return;
 		}
-		// CLAUDE_NOTES=colors | skin[:name] | import | types[:name]  opens the note colour editor / Note Skin Editor / Note Editor
+		// CLAUDE_NOTES=colors | skin[:name] | import | types[:name] | hud | countdown | icons | songinfo  opens the note colour editor / Note Skin Editor / Note Editor
 		var noteHook = Sys.getEnv("CLAUDE_NOTES");
 		if (noteHook != null && noteHook != "")
 		{
@@ -158,6 +158,14 @@ class TitleState extends MusicBeatState
 					FlxG.switchState(new editors.notes.NoteImportState());
 				case "options":
 					FlxG.switchState(new options.OptionsState());
+				case "countdown":
+					FlxG.switchState(new editors.hud.CountdownEditorState());
+				case "icons":
+					FlxG.switchState(new editors.hud.HealthIconEditorState());
+				case "songinfo":
+					FlxG.switchState(new editors.hud.SongInfoEditorState());
+				case "hud":
+					FlxG.switchState(new editors.hud.HudEditorState());
 				case "types":
 					FlxG.switchState(new editors.notes.NoteTypeEditorState(parts.length > 1 ? parts[1] : null));
 				default:

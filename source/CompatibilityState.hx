@@ -91,7 +91,7 @@ class CompatibilityState extends MusicBeatState
 				for (f in sys.FileSystem.readDirectory(sd))
 				{
 					var l = f.toLowerCase();
-					if (l.endsWith(".json") && l != "events.json" && !l.endsWith(".claude.json"))
+					if (l.endsWith(".json") && l != "events.json" && l != "songinfo.json" && l != "hud.json" && !l.endsWith(".claude.json"))
 						out.push({path: sd + "/" + f, mod: r.mod});
 				}
 			}

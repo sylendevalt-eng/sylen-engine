@@ -30,6 +30,11 @@ typedef SwagSong =
 	@:optional var splashSkin:String;
 	/** Claude Engine: false = no 3-2-1-Go at the start (a short silent wait instead). **/
 	@:optional var countdown:Bool;
+	/** Claude Engine: countdown style name (empty = automatic). **/
+	@:optional var countdownStyle:String;
+	/** Artist / charter when the chart file has them (V-Slice style); the song credit card's own file wins. **/
+	@:optional var artist:String;
+	@:optional var charter:String;
 }
 
 class Song

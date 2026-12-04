@@ -202,3 +202,17 @@ for sec in d["song"]["notes"]:
 json.dump(d, open(os.path.join(out_dir, "typetest.json"), "w"))
 d["song"]["stage"] = "school"
 json.dump(d, open(os.path.join(out_dir, "typetest-pixel.json"), "w"))
+
+# HUD test ("hudtest", Phase 3.9): Bopeebo with its own HUD layout, the Pixel countdown and song info.
+out_dir = os.path.join(bin_dir, "mods/data/hudtest")
+os.makedirs(out_dir, exist_ok=True)
+d = json.JSONDecoder().raw_decode(open(os.path.join(bin_dir, "assets/data/bopeebo/bopeebo-hard.json")).read().strip())[0]
+d["song"]["song"] = "Bopeebo"
+d["song"]["countdownStyle"] = "Pixel"
+json.dump(d, open(os.path.join(out_dir, "hudtest.json"), "w"))
+json.dump({"pieces": {"healthBar": {"y": -80, "scale": 0.8, "thick": 1.5}, "score": {"color": "#FFD24A", "scale": 1.2},
+                      "judge": {"x": 20}, "rating": {"x": 200, "scale": 0.7}},
+           "scoreParts": {"misses": False}, "timeMode": "passed"},
+          open(os.path.join(out_dir, "hud.json"), "w"))
+json.dump({"artist": "Test Artist", "charter": "Test Charter", "extra": "Cover by nobody", "cardStyle": "Top banner"},
+          open(os.path.join(out_dir, "songinfo.json"), "w"))

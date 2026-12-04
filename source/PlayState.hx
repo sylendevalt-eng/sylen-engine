@@ -145,6 +145,10 @@ class PlayState extends MusicBeatState
 	/** Test from the Note Type Editor (works like a stage test, then goes back to that editor). **/
 	public static var noteTypeEditorReturn:Bool = false;
 	var typeTest:Bool = false;
+	/** Test from the HUD Layout Editor, with its (unsaved) layout. **/
+	public static var hudEditorReturn:Bool = false;
+	public static var hudTestLayout:hud.HudLayout.HudLayoutData = null;
+	var hudTest:Bool = false;
 	/** Position Swap: the health bar drawn by hand while it is (being) swapped: the opponent's colour, Boyfriend's colour on top. **/
 	var swapBarBack:FlxSprite;
 	var swapBarFill:FlxSprite;
@@ -185,6 +189,9 @@ class PlayState extends MusicBeatState
 	/** Every judged note for the results screen: [song time, offset ms (+ = early, NaN = miss), rating 0-3]. **/
 	var hitLog:Array<Array<Float>> = [];
 	var judgeTxt:FlxText;
+	/** The HUD layout this song uses (Phase 3.9). **/
+	public var hudLayout:hud.HudLayout.HudLayoutData;
+	var iconBop:hud.IconBop = new hud.IconBop();
 	var modeTxt:FlxText;
 
 	// ---- Pause menu options (Phase 3.5): stay on until turned off, through restarts and the next songs
@@ -336,10 +343,12 @@ class PlayState extends MusicBeatState
 		editorTest = t != null;
 		charTest = charEditorReturn;
 		charEditorReturn = null;
-		stageTest = stageEditorReturn || noteTypeEditorReturn;
+		stageTest = stageEditorReturn || noteTypeEditorReturn || hudEditorReturn;
 		typeTest = noteTypeEditorReturn;
+		hudTest = hudEditorReturn;
 		stageEditorReturn = false;
 		noteTypeEditorReturn = false;
+		hudEditorReturn = false;
 		testStart = editorTest && t.quick ? t.startTime : 0;
 		resuming = hotReloadAt >= 0;
 		if (resuming)
@@ -497,13 +506,33 @@ class PlayState extends MusicBeatState
 
 		FlxG.fixedTimestep = false;
 
-		healthBarBG = new FlxSprite(0, options.Settings.downscroll ? FlxG.height * 0.11 : FlxG.height * 0.9).loadGraphic(Paths.image('healthBar'));
+		// HUD layout (Phase 3.9): your own, or the mod's / song's
+		hudLayout = hud.HudLayout.forSong(Song.lastFolder != null ? Song.lastFolder : SONG.song);
+		if (hudTest && hudTestLayout != null)
+			hudLayout = hudTestLayout;
+		var hpP = hud.HudLayout.piece(hudLayout, "healthBar");
+		var barKey = hudLayout.healthBarImage != null && hudLayout.healthBarImage != "" ? hudLayout.healthBarImage : 'healthBar';
+		if (barKey != 'healthBar' && !Paths.exists('images/' + barKey + '.png'))
+		{
+			hud.HudLayout.warnings.push("Health bar picture \"" + barKey + "\" not found: the normal one is used");
+			barKey = 'healthBar';
+		}
+		healthBarBG = new FlxSprite(0, options.Settings.downscroll ? FlxG.height * 0.11 : FlxG.height * 0.9).loadGraphic(Paths.image(barKey));
+		var barLen = hud.HudLayout.num(hpP.scale, 1), barThick = hud.HudLayout.num(hpP.thick, 1);
+		if (barLen != 1 || barThick != 1)
+		{
+			healthBarBG.setGraphicSize(Std.int(healthBarBG.width * barLen), Std.int(healthBarBG.height * barThick));
+			healthBarBG.updateHitbox();
+		}
 		healthBarBG.screenCenter(X);
+		healthBarBG.x += hud.HudLayout.num(hpP.x, 0);
+		healthBarBG.y += hud.HudLayout.dy(hpP);
 		healthBarBG.scrollFactor.set();
 		add(healthBarBG);
 
-		healthBar = new FlxBar(healthBarBG.x + 4, healthBarBG.y + 4, RIGHT_TO_LEFT, Std.int(healthBarBG.width - 8), Std.int(healthBarBG.height - 8), this,
-			'health', 0, 2);
+		var inset = Math.max(2, Math.round(4 * barThick));
+		healthBar = new FlxBar(healthBarBG.x + inset, healthBarBG.y + inset, RIGHT_TO_LEFT, Std.int(healthBarBG.width - inset * 2),
+			Std.int(Math.max(2, healthBarBG.height - inset * 2)), this, 'health', 0, 2);
 		healthBar.scrollFactor.set();
 		if (options.Settings.modernHealthBar)
 			healthBar.createFilledBar(dad.healthColor, boyfriend.healthColor); // each side in its character's colour (Psych style)
@@ -526,7 +555,7 @@ class PlayState extends MusicBeatState
 		}
 
 		// Score | Misses | Accuracy (rating) - FC, centred under the health bar
-		scoreTxt = new FlxText(0, healthBarBG.y + 36, FlxG.width, "", 20);
+		scoreTxt = new FlxText(0, (options.Settings.downscroll ? FlxG.height * 0.11 : FlxG.height * 0.9) + 36, FlxG.width, "", 20);
 		scoreTxt.setFormat("assets/fonts/vcr.ttf", 20, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
 		scoreTxt.borderSize = 1.25;
 		scoreTxt.scrollFactor.set();
@@ -539,7 +568,7 @@ class PlayState extends MusicBeatState
 		judgeTxt.visible = options.Settings.judgementCounter;
 		add(judgeTxt);
 
-		modeTxt = new FlxText(0, healthBarBG.y - 52, FlxG.width, "", 22);
+		modeTxt = new FlxText(0, (options.Settings.downscroll ? FlxG.height * 0.11 : FlxG.height * 0.9) - 52, FlxG.width, "", 22);
 		modeTxt.setFormat("assets/fonts/vcr.ttf", 22, 0xFFFFE070, CENTER, OUTLINE, FlxColor.BLACK);
 		modeTxt.borderSize = 1.5;
 		modeTxt.scrollFactor.set();
@@ -574,6 +603,7 @@ class PlayState extends MusicBeatState
 		add(iconP2);
 		iconP1Flip = iconP1.flipX;
 		iconP2Flip = iconP2.flipX;
+		applyHudLayout();
 
 		strumLineNotes.cameras = [camHUD];
 		grpNoteSplashes.cameras = [camHUD];
@@ -826,29 +856,48 @@ class PlayState extends MusicBeatState
 	{
 		if (traceCam)
 			Sys.println('[countdown] step=$step t=' + Std.int(Conductor.songPosition));
-		var introAlts = isPixelStage ? [
-			'weeb/pixelUI/ready-pixel.png',
-			'weeb/pixelUI/set-pixel.png',
-			'weeb/pixelUI/date-pixel.png'
-		] : ['ready.png', "set.png", "go.png"];
-		var altSuffix:String = isPixelStage ? '-pixel' : "";
-		if (step >= 1 && step <= 3)
+		if (countdownStyle == null)
+			countdownStyle = hud.Countdowns.forSong(Reflect.field(SONG, "countdownStyle"), isPixelStage, hudWarn);
+		hud.Countdowns.playStep(countdownStyle, step, Conductor.crochet, sound, function(spr) add(spr), [camHUD], hudWarn);
+	}
+
+	/** The song credit card (Options -> HUD -> Song credit card). Not in editor tests or after a jump. **/
+	function showSongCard():Void
+	{
+		if (!options.Settings.songCard || editorTest || audioStart > 0 || usedJump)
+			return;
+		var folder = Song.lastFolder != null ? Song.lastFolder : SONG.song;
+		var info = hud.SongCard.info(folder, SONG.artist, SONG.charter);
+		var style = hud.SongCard.style(info.cardStyle);
+		if (style == null)
 		{
-			var spr:FlxSprite = new FlxSprite().loadGraphic(Paths.image('' + introAlts[step - 1]));
-			spr.scrollFactor.set();
-			spr.updateHitbox();
-			if (isPixelStage)
-				spr.setGraphicSize(Std.int(spr.width * daPixelZoom));
-			spr.updateHitbox();
-			spr.screenCenter();
-			add(spr);
-			FlxTween.tween(spr, {y: spr.y + 100, alpha: 0}, Conductor.crochet / 1000, {
-				ease: FlxEase.cubeInOut,
-				onComplete: function(twn:FlxTween) spr.destroy()
-			});
+			if (info.cardStyle != null && info.cardStyle != "")
+				hudWarn('Card style "${info.cardStyle}" not found: the normal one is used');
+			style = hud.SongCard.builtIn("Slide in");
 		}
-		if (sound && step >= 0 && step <= 3)
-			FlxG.sound.play(Paths.sound(['intro3', 'intro2', 'intro1', 'introGo'][step] + altSuffix), 0.6);
+		var card = new hud.SongCard(SONG.song, info, style, options.Settings.lowEnd);
+		card.cameras = [camHUD];
+		add(card);
+	}
+
+	var countdownStyle:hud.Countdowns.CountdownStyle = null;
+	var warned:Map<String, Bool> = new Map();
+	var warnY:Float = 60;
+
+	/** A small warning on screen (a missing picture, a broken file...), once each. **/
+	public function hudWarn(msg:String):Void
+	{
+		if (warned.exists(msg))
+			return;
+		warned.set(msg, true);
+		trace("warning: " + msg);
+		var t = new FlxText(10, warnY, FlxG.width - 20, "! " + msg, 14);
+		t.setFormat("assets/fonts/vcr.ttf", 14, 0xFFFFD060, LEFT, OUTLINE, FlxColor.BLACK);
+		t.scrollFactor.set();
+		t.cameras = [camHUD];
+		add(t);
+		warnY += 18;
+		FlxTween.tween(t, {alpha: 0}, 1, {startDelay: 5, onComplete: function(_) t.destroy()});
 	}
 
 	/** Countdown event: plays the countdown from now, one step per beat, over the song (which keeps going). **/
@@ -877,8 +926,11 @@ class PlayState extends MusicBeatState
 		else
 			FlxG.sound.playMusic(Paths.inst(SONG.song), 1, false);
 		FlxG.sound.music.onComplete = endSong;
-		for (o in [timeBarBG, timeBar, timeTxt])
-			FlxTween.tween(o, {alpha: 1}, 0.5, {ease: FlxEase.circOut});
+		showSongCard();
+		var timeP = hud.HudLayout.piece(hudLayout, "time");
+		if (hud.HudLayout.shown(timeP) && hudLayout.timeMode != "hidden")
+			for (o in [timeBarBG, timeBar, timeTxt])
+				FlxTween.tween(o, {alpha: hud.HudLayout.num(timeP.alpha, 1)}, 0.5, {ease: FlxEase.circOut});
 		if (audioStart > 0)
 			FlxG.sound.music.time = audioStart;
 		Conductor.songPosition = FlxG.sound.music.time + clockOffset;
@@ -1308,6 +1360,12 @@ class PlayState extends MusicBeatState
 			vocals.stop();
 		for (ex in extraVocals)
 			ex.stop();
+		if (hudTest)
+		{
+			hudTestLayout = null;
+			FlxG.switchState(new editors.hud.HudEditorState());
+			return;
+		}
 		if (typeTest)
 		{
 			NoteTypes.testType = null;
@@ -1423,7 +1481,8 @@ class PlayState extends MusicBeatState
 		scene.triggers.update(Conductor.songPosition);
 		syncVoices();
 
-		scoreTxt.text = hudText();
+		if (scoreTxt.visible)
+			scoreTxt.text = hudText();
 		if (practiceMode)
 			usedPractice = true;
 		if (botplayOn)
@@ -1432,15 +1491,14 @@ class PlayState extends MusicBeatState
 		if (judgeTxt.visible)
 		{
 			judgeTxt.text = "Sick: " + sicks + "\nGood: " + goods + "\nBad: " + bads + "\nShit: " + shits + "\nMisses: " + misses;
-			judgeTxt.y = (FlxG.height - judgeTxt.height) / 2;
+			judgeTxt.y = (FlxG.height - judgeTxt.height) / 2 + hud.HudLayout.dy(hud.HudLayout.piece(hudLayout, "judge"));
 		}
 		if (FlxG.sound.music != null && !startingSong && FlxG.sound.music.length > 0)
 		{
 			var len = FlxG.sound.music.length;
 			var pos = Math.max(0, Conductor.songPosition - clockOffset);
 			songPercent = Math.min(1, pos / len);
-			var left = Math.max(0, Math.floor((len - pos) / 1000));
-			timeTxt.text = SONG.song + " (" + Std.int(left / 60) + ":" + StringTools.lpad(Std.string(Std.int(left % 60)), "0", 2) + ")";
+			timeTxt.text = hud.HudLayout.timeText(hudLayout, SONG.song, pos, len);
 		}
 
 		if (editorTest && FlxG.keys.justPressed.ESCAPE)
@@ -1476,11 +1534,9 @@ class PlayState extends MusicBeatState
 		// FlxG.watch.addQuick('VOL', vocals.amplitudeLeft);
 		// FlxG.watch.addQuick('VOLRight', vocals.amplitudeRight);
 
-		iconP1.setGraphicSize(Std.int(FlxMath.lerp(150, iconP1.width, 0.50)));
-		iconP2.setGraphicSize(Std.int(FlxMath.lerp(150, iconP2.width, 0.50)));
-
-		iconP1.updateHitbox();
-		iconP2.updateHitbox();
+		iconBop.update(elapsed);
+		iconBop.apply(iconP1);
+		iconBop.apply(iconP2);
 
 		var iconOffset:Int = 26;
 
@@ -1505,15 +1561,9 @@ class PlayState extends MusicBeatState
 		if (health > 2)
 			health = 2;
 
-		if (healthBar.percent < 20)
-			iconP1.animation.curAnim.curFrame = 1;
-		else
-			iconP1.animation.curAnim.curFrame = 0;
-
-		if (healthBar.percent > 80)
-			iconP2.animation.curAnim.curFrame = 1;
-		else
-			iconP2.animation.curAnim.curFrame = 0;
+		// faces: losing below 20%, winning (3-face icons) above 80%
+		iconP1.setMood(healthBar.percent / 50);
+		iconP2.setMood(2 - healthBar.percent / 50);
 
 		/* if (FlxG.keys.justPressed.NINE)
 			FlxG.switchState(new Charting()); */
@@ -2187,9 +2237,13 @@ class PlayState extends MusicBeatState
 		}
 
 		rating.loadGraphic(Paths.image('' + pixelShitPart1 + daRating + pixelShitPart2));
+		var ratingP = hud.HudLayout.piece(hudLayout, "rating");
+		var comboP = hud.HudLayout.piece(hudLayout, "combo");
 		rating.screenCenter();
-		rating.x = coolText.x - 40;
-		rating.y -= 60;
+		rating.x = coolText.x - 40 + hud.HudLayout.num(ratingP.x, 0);
+		rating.y -= 60 - hud.HudLayout.dy(ratingP);
+		rating.visible = hud.HudLayout.shown(ratingP);
+		rating.alpha = hud.HudLayout.num(ratingP.alpha, 1);
 		rating.acceleration.y = 550;
 		rating.velocity.y -= FlxG.random.int(140, 175);
 		rating.velocity.x -= FlxG.random.int(0, 10);
@@ -2205,14 +2259,14 @@ class PlayState extends MusicBeatState
 
 		if (!isPixelStage)
 		{
-			rating.setGraphicSize(Std.int(rating.width * 0.7));
+			rating.setGraphicSize(Std.int(rating.width * 0.7 * hud.HudLayout.num(ratingP.scale, 1)));
 			rating.antialiasing = true;
 			comboSpr.setGraphicSize(Std.int(comboSpr.width * 0.7));
 			comboSpr.antialiasing = true;
 		}
 		else
 		{
-			rating.setGraphicSize(Std.int(rating.width * daPixelZoom * 0.7));
+			rating.setGraphicSize(Std.int(rating.width * daPixelZoom * 0.7 * hud.HudLayout.num(ratingP.scale, 1)));
 			comboSpr.setGraphicSize(Std.int(comboSpr.width * daPixelZoom * 0.7));
 		}
 
@@ -2230,17 +2284,19 @@ class PlayState extends MusicBeatState
 		{
 			var numScore:FlxSprite = new FlxSprite().loadGraphic(Paths.image('' + pixelShitPart1 + 'num' + Std.int(i) + pixelShitPart2));
 			numScore.screenCenter();
-			numScore.x = coolText.x + (43 * daLoop) - 90;
-			numScore.y += 80;
+			var cs = hud.HudLayout.num(comboP.scale, 1);
+			numScore.x = coolText.x + (43 * daLoop * cs) - 90 + hud.HudLayout.num(comboP.x, 0);
+			numScore.y += 80 + hud.HudLayout.dy(comboP);
+			numScore.alpha = hud.HudLayout.num(comboP.alpha, 1);
 
 			if (!isPixelStage)
 			{
 				numScore.antialiasing = true;
-				numScore.setGraphicSize(Std.int(numScore.width * 0.5));
+				numScore.setGraphicSize(Std.int(numScore.width * 0.5 * cs));
 			}
 			else
 			{
-				numScore.setGraphicSize(Std.int(numScore.width * daPixelZoom));
+				numScore.setGraphicSize(Std.int(numScore.width * daPixelZoom * cs));
 			}
 			numScore.updateHitbox();
 
@@ -2248,7 +2304,7 @@ class PlayState extends MusicBeatState
 			numScore.velocity.y -= FlxG.random.int(140, 160);
 			numScore.velocity.x = FlxG.random.float(-5, 5);
 
-			if (combo >= 10 || combo == 0)
+			if ((combo >= 10 || combo == 0) && hud.HudLayout.shown(comboP))
 				add(numScore);
 
 			FlxTween.tween(numScore, {alpha: 0}, 0.2, {
@@ -2378,17 +2434,69 @@ class PlayState extends MusicBeatState
 	}
 
 	/** "Score: 1234 | Misses: 2 | Accuracy: 95.12% (Great) - GFC" **/
+	/** Place and style the HUD pieces from the layout (positions are offsets from the normal places). **/
+	function applyHudLayout():Void
+	{
+		var L = hud.HudLayout;
+		var hp = L.piece(hudLayout, "healthBar");
+		for (o in [healthBarBG, healthBar, iconP1, iconP2])
+		{
+			o.visible = L.shown(hp);
+			o.alpha = L.num(hp.alpha, 1);
+		}
+		function styleText(t:FlxText, name:String, baseSize:Int):Void
+		{
+			var p = L.piece(hudLayout, name);
+			t.x += L.num(p.x, 0);
+			t.y += L.dy(p);
+			t.size = Std.int(Math.max(6, baseSize * L.num(p.scale, 1)));
+			if (p.color != null && p.color != "")
+				t.color = NoteTypes.colorOf(p.color, t.color);
+			t.alpha = L.num(p.alpha, 1);
+			t.visible = t.visible && L.shown(p);
+		}
+		styleText(scoreTxt, "score", 20);
+		styleText(judgeTxt, "judge", 20);
+		styleText(modeTxt, "mode", 22);
+		// time bar: the bar, its back and the text move together; size = bar length and text size
+		var tp = L.piece(hudLayout, "time");
+		var ts = L.num(tp.scale, 1);
+		if (ts != 1)
+		{
+			timeBarBG.setGraphicSize(Std.int(408 * ts), 22);
+			timeBarBG.updateHitbox();
+			timeBarBG.screenCenter(X);
+			timeBar.setGraphicSize(Std.int(400 * ts), 14);
+			timeBar.updateHitbox();
+			timeBar.x = timeBarBG.x + 4 * ts;
+			timeTxt.size = Std.int(Math.max(6, 24 * ts));
+		}
+		for (o in [timeBarBG, timeBar])
+		{
+			o.x += L.num(tp.x, 0);
+			o.y += L.dy(tp);
+		}
+		timeTxt.x += L.num(tp.x, 0);
+		timeTxt.y += L.dy(tp);
+		if (tp.color != null && tp.color != "")
+			timeTxt.color = NoteTypes.colorOf(tp.color, timeTxt.color);
+		var timeOn = L.shown(tp) && hudLayout.timeMode != "hidden";
+		for (o in [timeBarBG, timeBar, timeTxt])
+			o.visible = timeOn;
+		for (w in L.warnings)
+			hudWarn(w);
+	}
+
 	function hudText():String
 	{
-		var t = "Score: " + songScore + " | Misses: " + misses + " | Accuracy: ";
 		if (notesPlayed == 0)
-			return t + "?";
+			return hud.HudLayout.scoreLine(hudLayout, songScore, misses, "?", "", "");
 		var pct = notesHitValue / notesPlayed;
 		var shown = Math.floor(pct * 10000) / 100;
 		var name = if (pct >= 1) "Perfect!!" else if (pct < 0.2) "You Suck!" else if (pct < 0.4) "Shit" else if (pct < 0.5) "Bad" else if (pct < 0.6)
 			"Bruh" else if (pct < 0.69) "Meh" else if (pct < 0.7) "Nice" else if (pct < 0.8) "Good" else if (pct < 0.9) "Great" else "Sick!";
 		var fc = if (misses == 0) (bads > 0 || shits > 0 ? "FC" : (goods > 0 ? "GFC" : "SFC")) else if (misses < 10) "SDCB" else "Clear";
-		return t + shown + "% (" + name + ") - " + fc;
+		return hud.HudLayout.scoreLine(hudLayout, songScore, misses, shown + "%", name, fc);
 	}
 
 	function noteMiss(direction:Int = 1):Void
@@ -2719,11 +2827,9 @@ class PlayState extends MusicBeatState
 
 		scene.beatZoom(curBeat);
 
-		iconP1.setGraphicSize(Std.int(iconP1.width + 30));
-		iconP2.setGraphicSize(Std.int(iconP2.width + 30));
-
-		iconP1.updateHitbox();
-		iconP2.updateHitbox();
+		iconBop.beat(curBeat);
+		iconBop.apply(iconP1);
+		iconBop.apply(iconP2);
 
 		// Characters' beat (Dad doesn't interrupt his own notes)
 		var sec = SONG.notes[curSectionIndex()];

@@ -261,6 +261,83 @@ class OptionsState extends MusicBeatState
 						choices: [{label: "OFF", value: false}, {label: "ON", value: true}],
 						get: function() return Settings.judgementCounter,
 						set: function(v) Settings.judgementCounter = v
+					},
+					{
+						name: "Icon bop",
+						desc: "How the health icons bounce on the beat. Psych: a smooth bounce. Classic: the original game's quick bump. Custom: the settings below.",
+						kind: CHOICE,
+						choices: [
+							{label: "PSYCH", value: "psych"},
+							{label: "CLASSIC", value: "classic"},
+							{label: "NONE", value: "none"},
+							{label: "CUSTOM", value: "custom"}
+						],
+						get: function() return hud.IconBop.style(),
+						set: function(v) Settings.iconBop = v
+					},
+					{
+						name: "Custom bop size",
+						desc: "Custom icon bop: how much bigger the icons get on the beat (%).",
+						kind: NUMBER,
+						step: 5,
+						min: 0,
+						max: 100,
+						get: function() return Settings.bopSize,
+						set: function(v) Settings.bopSize = Std.int(v)
+					},
+					{
+						name: "Custom bop every",
+						desc: "Custom icon bop: bop every how many beats (1 = every beat, 2 = every other beat...).",
+						kind: NUMBER,
+						step: 1,
+						min: 1,
+						max: 8,
+						get: function() return Settings.bopEvery,
+						set: function(v) Settings.bopEvery = Std.int(v)
+					},
+					{
+						name: "Custom bop speed",
+						desc: "Custom icon bop: how fast the icons shrink back (1 = slow, 20 = very fast).",
+						kind: NUMBER,
+						step: 1,
+						min: 1,
+						max: 20,
+						get: function() return Settings.bopSpeed,
+						set: function(v) Settings.bopSpeed = Std.int(v)
+					},
+					{
+						name: "Custom bop tilt",
+						desc: "Custom icon bop: the icons tilt left and right by this many degrees on each bop (0 = no tilt).",
+						kind: NUMBER,
+						step: 5,
+						min: 0,
+						max: 45,
+						get: function() return Settings.bopTilt,
+						set: function(v) Settings.bopTilt = Std.int(v)
+					},
+					{
+						name: "Always use my HUD",
+						desc: "On: mods' and songs' own HUD layouts are ignored and your layout is always used.",
+						kind: CHOICE,
+						choices: [{label: "OFF", value: false}, {label: "ON", value: true}],
+						get: function() return Settings.alwaysMyHud,
+						set: function(v) Settings.alwaysMyHud = v
+					},
+					{
+						name: "Song credit card",
+						desc: "Shows the song's name, artist and charter when a song starts.",
+						kind: CHOICE,
+						choices: [{label: "ON", value: true}, {label: "OFF", value: false}],
+						get: function() return Settings.songCard,
+						set: function(v) Settings.songCard = v
+					},
+					{
+						name: "HUD layout",
+						desc: "Open the HUD Layout Editor: move and resize the health bar, score, time bar and the rest, with a live preview.",
+						kind: ACTION,
+						get: null,
+						set: function(v) {},
+						open: function() FlxG.switchState(new editors.hud.HudEditorState("options"))
 					}
 				]
 			},
@@ -282,10 +359,14 @@ class OptionsState extends MusicBeatState
 	var startCat:Int;
 
 	/** startCat: open this category straight away (-1 = the category list). **/
-	public function new(startCat:Int = -1)
+	var startName:String = null;
+
+	/** startCat: a category's number, or open one by name with startName (e.g. "HUD"). **/
+	public function new(startCat:Int = -1, ?startName:String)
 	{
 		super();
 		this.startCat = startCat;
+		this.startName = startName;
 	}
 
 	override function create()
@@ -324,6 +405,10 @@ class OptionsState extends MusicBeatState
 		add(descText);
 
 		showCategories();
+		if (startName != null)
+			for (i in 0...cats.length)
+				if (cats[i].name == startName)
+					startCat = i;
 		if (startCat >= 0 && startCat < cats.length)
 			openCategory(startCat);
 		super.create();
@@ -338,6 +423,8 @@ class OptionsState extends MusicBeatState
 		titleText.text = "OPTIONS";
 		changeSel(0);
 	}
+
+	static inline var VISIBLE = 9;
 
 	function openCategory(i:Int):Void
 	{
@@ -398,8 +485,13 @@ class OptionsState extends MusicBeatState
 		else
 		{
 			var opts = cats[curCat].options;
+			// long pages scroll: at most VISIBLE rows, the chosen one kept in view
+			var top = Std.int(Math.max(0, Math.min(curSel - Std.int(VISIBLE / 2), rows.length - VISIBLE)));
 			for (k in 0...rows.length)
 			{
+				var shown = k >= top && k < top + VISIBLE;
+				rows[k].name.visible = rows[k].value.visible = shown;
+				rows[k].name.y = rows[k].value.y = 130 + (k - top) * 56;
 				rows[k].value.text = valueText(opts[k]);
 				var c = k == curSel ? FlxColor.YELLOW : FlxColor.WHITE;
 				rows[k].name.color = c;

@@ -52,3 +52,5 @@ Tap tempo, Find (line up the first beat) and the audio offset are explained in `
 MIDI import, Copy last section and the countdown options: see [midi-import.md](midi-import.md).
 
 Note types (special notes) and the Note Type Editor: see [note-types.md](note-types.md).
+
+HUD layout, countdown styles, health icons and the song credit card: see [hud.md](hud.md).
