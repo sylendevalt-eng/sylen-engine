@@ -40,6 +40,8 @@ class NoteSkinEditorState extends MusicBeatState
 	var splashField:UITextField;
 	var pixelField:UITextField;
 	var pixelEndsField:UITextField;
+	var recolorCheck:UICheckbox;
+	var refreshing:Bool = false;
 	var dirButtons:Array<UIButton> = [];
 	var partFields:Array<UITextField> = [];
 	var partCounts:Array<FlxText> = [];
@@ -169,6 +171,13 @@ class NoteSkinEditorState extends MusicBeatState
 		pixelEndsField = new UITextField(x + 90, y - 2, 270, "", function(v) edit(function() setOrDelete("pixelEnds", v)), "Pixel holds (4 columns x 2 rows of 7 x 6 px)");
 		add(pixelEndsField);
 		add(new UIButton(x + 364, y - 2, 30, 22, "…", function() pickAsset("image", function(v) edit(function() data.pixelEnds = v))));
+		y += 30;
+		recolorCheck = new UICheckbox(x, y, "Follows your note colours", false, function(v)
+		{
+			if (!refreshing)
+				edit(function() if (v) data.recolor = true else Reflect.deleteField(data, "recolor"));
+		}, "Tick if the arrows are drawn in the normal FNF colours (purple, blue, green, red): your note colours then apply to this skin");
+		add(recolorCheck);
 
 		add(UI.text(PX + 10, 40, 600, "Preview (4 keys and 7 keys; your colours apply if the skin is recoloured)", 12, UI.TEXT_QUIET));
 		preview = new FlxTypedGroup<FlxSprite>();
@@ -326,6 +335,9 @@ class NoteSkinEditorState extends MusicBeatState
 		splashField.text = data.splash != null ? data.splash : "";
 		pixelField.text = data.pixelImage != null ? data.pixelImage : "";
 		pixelEndsField.text = data.pixelEnds != null ? data.pixelEnds : "";
+		refreshing = true;
+		recolorCheck.checked = data.recolor == true;
+		refreshing = false;
 		for (d in 0...5)
 			dirButtons[d].toggled = d == dir;
 		var names:Dynamic = NoteSkins.partNames(skinData(), dir);

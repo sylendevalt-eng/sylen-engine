@@ -29,6 +29,8 @@ typedef NoteSkinData =
 	@:optional var image:String;
 	/** The skin is pixel-style everywhere (like Week 6). **/
 	@:optional var pixel:Bool;
+	/** The art is drawn in the normal FNF colours, so your note colours apply to it (like the default skin). **/
+	@:optional var recolor:Bool;
 	/** Pixel version for pixel stages: 4 columns x 5 rows of 17 px (static, note, pressed, confirm 1, confirm 2). **/
 	@:optional var pixelImage:String;
 	/** Pixel holds: 4 columns x 2 rows of 7 x 6 px (hold, end). **/
@@ -135,7 +137,7 @@ class NoteSkins
 
 	/** Your colours apply to this skin's arrows (always for the default / pixel skins). **/
 	public static function recolors(s:NoteSkinData):Bool
-		return isDefault(s) || s.pixel == true || options.Settings.recolorAllSkins;
+		return isDefault(s) || s.pixel == true || s.recolor == true || options.Settings.recolorAllSkins;
 
 	public static function scale(s:NoteSkinData):Float
 		return s.scale != null && s.scale > 0 ? s.scale : 1;

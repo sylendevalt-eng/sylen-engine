@@ -2,5 +2,6 @@
 	"image": "noteskins/bars",
 	"pixelImage": "noteskins/bars-pixel",
 	"pixelEnds": "noteskins/bars-pixel-ends",
-	"scale": 1
+	"scale": 1,
+	"recolor": true
 }

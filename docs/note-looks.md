@@ -27,8 +27,9 @@ Options → Notes:
 - **Note skin**: Default, Pixel, Circles (from the OS Engine build in the bin folder, with its pixel version),
   Bars (made by `tools/make_bars_skin.py`), and every `images/noteskins/<name>.json` in the game or mods.
 - **Always use my skin**: off = a song that sets its own skin (Psych `"arrowSkin"`, and `"splashSkin"`) uses it.
-- **Recolour all skins**: off = your colours change only the Default and Pixel skins; other skins keep their own
-  colours (lanes beyond the first four are always recoloured so they can be told apart).
+- **Recolour all skins**: off = your colours change the Default and Pixel skins, and skins marked
+  **Follows your note colours** (Note Skin Editor; on for Circles and Bars, which are drawn in the normal colours).
+  Other skins keep their own colours (lanes beyond the first four are always recoloured so they can be told apart).
 
 Both sides use the same skin. Hurt notes keep their dark red look. A character's own splash (character file)
 beats the skin's splash.
