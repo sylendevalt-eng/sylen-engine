@@ -1,0 +1,23 @@
+How to make a note skin with the template
+=========================================
+
+1. Open note-skin-template.png (or note-skin-pixel-template.png for pixel art) in any drawing program.
+   note-skin-example.png shows the game's own arrows in the boxes, so you can see what goes where.
+
+2. Draw your notes inside the boxes. Rows: Left, Down, Up, Right, Middle (only for 5, 7 and 9 keys).
+   Columns:
+     Resting  - the arrow waiting at the top of the screen (usually grey)
+     Pressed  - the arrow while you hold the key but nothing is hit
+     Lit up   - the arrow when you hit a note (often brighter and bigger)
+     Note     - the note that scrolls up to the arrow
+     Hold     - one piece of a hold trail (it is repeated)
+     Hold end - the end of a hold trail
+   Only the Note box of Left, Down, Up and Right is needed. Empty boxes are made for you.
+   Keep the box backgrounds see-through, or fill them with one plain colour (it is removed).
+   Pixel template: every small square is one pixel of the game's pixel art.
+
+3. Save it as a PNG (keep the picture's size exactly the same).
+
+4. In the game: Editors -> Notes -> From pictures -> "Use a template drawing..." -> pick your PNG.
+   Check the boxes it filled, then press "Build skin...", give it a name, and adjust it in the Skins tab.
+   The skin is saved in the mod you are working on.

@@ -55,6 +55,8 @@ class NoteImportState extends MusicBeatState
 		add(new UIButton(FlxG.width - 96, 4, 88, 22, "Back (Esc)", back));
 		add(new UIButton(FlxG.width - 236, 4, 136, 22, "Build skin…", buildPrompt, "Make the skin (sheet + data) and open it in the Note Skin Editor"));
 		add(new UIButton(FlxG.width - 360, 4, 120, 22, "Pick many…", pickMany, "Choose many pictures; they are sorted by the words in their names"));
+		add(new UIButton(FlxG.width - 626, 4, 172, 22, "Use a template drawing…", useTemplate,
+			"A drawing made on templates/note-skin-template.png (or the pixel one): its boxes fill the cells below"));
 		add(new UIButton(FlxG.width - 450, 4, 86, 22, "Clear all", function()
 		{
 			picked = [for (d in 0...5) [for (p in 0...6) []]];
@@ -88,6 +90,16 @@ class NoteImportState extends MusicBeatState
 			"Only the Note pictures are needed. Missing parts are made for you: Resting = a grey copy, Pressed = a darker copy, Lit up = a brighter copy, Hold / Hold end = a strip in the note's colour. Middle is only used for 5, 7 and 9 keys (empty = the Up arrow, recoloured).",
 			11, UI.TEXT_QUIET));
 
+		#if sys
+		// tests: CLAUDE_TEMPLATE=<drawing.png> fills the cells from a template drawing
+		var tt = Sys.getEnv("CLAUDE_TEMPLATE");
+		if (tt != null && tt != "")
+		{
+			var img = load(tt);
+			if (img != null)
+				cutTemplate(img, img.width == 1490);
+		}
+		#end
 		toast = new UIToast();
 		add(toast);
 		add(new UITooltip());
@@ -165,6 +177,91 @@ class NoteImportState extends MusicBeatState
 		});
 		fd.browse(lime.ui.FileDialogType.OPEN_MULTIPLE, "png", null, "Pictures for " + DIR_LABELS[d] + " · " + PART_LABELS[p]);
 		#end
+	}
+
+	// ---- the drawing template (templates/note-skin-template.png, made by tools/note_template.py) ----
+	// Box sizes per column (Resting, Pressed, Lit up, Note, Hold, Hold end); must match tools/note_template.py.
+	static var T_BOXES = [[160, 160], [160, 160], [240, 240], [160, 160], [50, 44], [50, 64]];
+	static var T_PIXEL_BOXES = [[17, 17], [17, 17], [17, 17], [17, 17], [7, 6], [7, 6]];
+
+	function useTemplate():Void
+	{
+		#if desktop
+		var fd = new lime.ui.FileDialog();
+		fd.onSelect.add(function(path:String)
+		{
+			var img = load(path.replace("\\", "/"));
+			if (img == null)
+				return;
+			var pixel = img.width == 1490 && img.height == 1240;
+			if (!pixel && !(img.width == 1730 && img.height == 1440))
+			{
+				UIDialog.message("Not a template drawing",
+					"This picture isn't the size of the note skin template (" + img.width + " × " + img.height
+					+ "). Draw on templates/note-skin-template.png or note-skin-pixel-template.png and keep their size.");
+				return;
+			}
+			var n = cutTemplate(img, pixel);
+			refresh();
+			toast.show(n == 0 ? "Nothing was drawn in the boxes" : n + " boxes used" + (pixel ? " (pixel art, made bigger)" : "") + ". Check them, then Build skin…",
+				n == 0 ? UI.DANGER : UI.GOOD, 4);
+		});
+		fd.browse(lime.ui.FileDialogType.OPEN, "png", null, "Choose your drawing on the note skin template");
+		#end
+	}
+
+	/** Cut each box of a template drawing into its own picture and put them in the cells. Returns how many had something. **/
+	function cutTemplate(img:BitmapData, pixel:Bool):Int
+	{
+		var used = 0;
+		#if sys
+		var slot = pixel ? 220 : 260, zoom = pixel ? 10 : 1, left = 150, top = 80;
+		var dir = "cache/template-parts/" + DateTools.format(Date.now(), "%Y%m%d-%H%M%S") + "/";
+		sys.FileSystem.createDirectory(dir);
+		for (r in 0...5)
+			for (c in 0...6)
+			{
+				var bw = (pixel ? T_PIXEL_BOXES : T_BOXES)[c][0], bh = (pixel ? T_PIXEL_BOXES : T_BOXES)[c][1];
+				var w = bw * zoom, h = bh * zoom;
+				var x0 = left + c * slot + Std.int((slot - w) / 2), y0 = top + r * slot + Std.int((slot - h) / 2);
+				// read the box (pixel art: the middle of each square)
+				var part = new BitmapData(bw, bh, true, 0);
+				for (y in 0...bh)
+					for (x in 0...bw)
+						part.setPixel32(x, y, img.getPixel32(x0 + x * zoom + Std.int(zoom / 2), y0 + y * zoom + Std.int(zoom / 2)));
+				// a plain background colour (the corners) is removed
+				var bg:FlxColor = part.getPixel32(0, 0);
+				if (bg.alpha > 0)
+					for (y in 0...bh)
+						for (x in 0...bw)
+						{
+							var p:FlxColor = part.getPixel32(x, y);
+							if (Math.abs(p.red - bg.red) + Math.abs(p.green - bg.green) + Math.abs(p.blue - bg.blue) < 40)
+								part.setPixel32(x, y, 0);
+						}
+				// trim the empty edges; an empty box stays empty (made for you)
+				var b = part.getColorBoundsRect(0xFF000000, 0x00000000, false);
+				if (b.width < 1 || b.height < 1)
+					continue;
+				var cut = new BitmapData(Std.int(b.width), Std.int(b.height), true, 0);
+				cut.copyPixels(part, b, new Point(0, 0));
+				if (pixel)
+				{
+					// pixel art at the size of the normal arrows, without blurring
+					var k = 9;
+					var big = new BitmapData(cut.width * k, cut.height * k, true, 0);
+					for (y in 0...cut.height)
+						for (x in 0...cut.width)
+							big.fillRect(new Rectangle(x * k, y * k, k, k), cut.getPixel32(x, y));
+					cut = big;
+				}
+				var file = dir + DIRS[r] + "-" + PARTS[c] + ".png";
+				sys.io.File.saveBytes(file, cut.encode(cut.rect, new PNGEncoderOptions()));
+				picked[r][c] = [file];
+				used++;
+			}
+		#end
+		return used;
 	}
 
 	function pickMany():Void

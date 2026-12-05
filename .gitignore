@@ -2,3 +2,4 @@ export/
 .vscode/
 .haxelib/
 libs/
+cache/

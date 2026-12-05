@@ -134,9 +134,9 @@ class MenuData
 			{beat: 9, action: "show", text: "{random1}"},
 			{beat: 11, action: "add", text: "{random2}"},
 			{beat: 12, action: "clear"},
-			{beat: 13, action: "add", text: "Sylen"},
-			{beat: 14, action: "add", text: "Engine"},
-			{beat: 15, action: "add", text: "by SylenPaws"},
+			{beat: 13, action: "add", text: "Friday"},
+			{beat: 14, action: "add", text: "Night"},
+			{beat: 15, action: "add", text: "Funkin"},
 			{beat: 16, action: "end"}
 		];
 	}
