@@ -90,8 +90,16 @@ class EditorHubState extends MusicBeatState
 				desc: "Main menu, title screen, credits and game over styles.",
 				open: function() FlxG.switchState(new editors.menus.MenusEditorState())
 			},
-			{name: "Cutscenes", desc: "Cutscenes on a timeline: animations, camera, sounds, dialogue, fades, videos; before or after songs.", soon: "this build"},
-			{name: "Modcharts", desc: "Arrows and strum lines moving during songs: keyframes and ready-made effects.", soon: "this build"}
+			{
+				name: "Cutscenes",
+				desc: "Cutscenes on a timeline: animations, camera, sounds, dialogue, fades, videos; before or after songs.",
+				open: function() FlxG.switchState(new editors.cutscene.CutsceneEditorState())
+			},
+			{
+				name: "Modcharts",
+				desc: "Arrows and strum lines moving during songs: keyframes and ready-made effects.",
+				open: function() FlxG.switchState(new editors.modchart.ModchartEditorState())
+			}
 		];
 	}
 

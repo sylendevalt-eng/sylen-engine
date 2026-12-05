@@ -170,6 +170,10 @@ class TitleState extends MusicBeatState
 					FlxG.switchState(new editors.hud.HudEditorState(parts.length > 1 ? parts[1] : null));
 				case "hub":
 					FlxG.switchState(new editors.EditorHubState());
+				case "modchart":
+					FlxG.switchState(new editors.modchart.ModchartEditorState(parts.length > 1 ? parts[1] : null));
+				case "cutscene":
+					FlxG.switchState(new editors.cutscene.CutsceneEditorState(parts.length > 1 ? parts[1] : null, parts.length > 2 && parts[2] == "end"));
 				case "video":
 					cutscenes.VideoCutscene.play(parts[1], function() FlxG.switchState(new MainMenuState()));
 				case "menus":

@@ -230,7 +230,7 @@ class PlayState extends MusicBeatState
 		return scene.triggers;
 
 	/** F5 hot reload: song time to continue from after reloading (-1 = start normally). **/
-	static var hotReloadAt:Float = -1;
+	public static var hotReloadAt:Float = -1;
 	var resuming:Bool = false;
 
 	/** F5: reload the chart, characters, stage and pictures from disk, then carry on from here. **/
@@ -356,6 +356,8 @@ class PlayState extends MusicBeatState
 		if (resuming)
 			testStart = hotReloadAt;
 		hotReloadAt = -1;
+		modTest = modchartTest;
+		modchartTest = null;
 		if (jumpCarry != null)
 		{
 			// Jumped from the pause menu: keep the score and stats so far
@@ -630,6 +632,30 @@ class PlayState extends MusicBeatState
 		// cameras = [FlxG.cameras.list[1]];
 		startingSong = true;
 
+		// A cutscene made with the Cutscene editor plays first (same rules as dialogue)
+		var cut = (dialogueAllowed() && !resuming) ? cutscenes.CutsceneData.forSong(songFolder(), false) : null;
+		if (cutsceneTest != null)
+		{
+			// Cutscene editor's "Test in game": play it, then go back to the editor
+			var t = cutsceneTest;
+			cutsceneTest = null;
+			cutsceneTestBack = t;
+			playCutscene(t.file, function() editors.cutscene.CutsceneEditorState.backFromTest(t));
+		}
+		else if (cut != null)
+			playCutscene(cut, function() startOpening(introBox));
+		else
+			startOpening(introBox);
+
+		if (options.Settings.lowEnd)
+			lowEndPass();
+		super.create();
+	}
+
+
+	/** The opening before the countdown: the base game's week openings, dialogue, or straight to the countdown. **/
+	function startOpening(introBox:flixel.group.FlxSpriteGroup):Void
+	{
 		if (isStoryMode && !resuming)
 		{
 			switch (curSong.toLowerCase())
@@ -689,10 +715,94 @@ class PlayState extends MusicBeatState
 		}
 		else
 			startCountdown();
+	}
 
-		if (options.Settings.lowEnd)
-			lowEndPass();
-		super.create();
+	/** Set by the Cutscene editor's "Test in game". **/
+	public static var cutsceneTest:Dynamic = null;
+	var cutsceneTestBack:Dynamic = null;
+
+	var camCutscene:FlxCamera;
+	var cutscenePlaying:Bool = false;
+
+	/** Play a cutscene on the stage, then carry on. **/
+	function playCutscene(file:cutscenes.CutsceneData.CutsceneFile, then:Void->Void):Void
+	{
+		if (camCutscene == null)
+		{
+			camCutscene = new FlxCamera();
+			camCutscene.bgColor.alpha = 0;
+			FlxG.cameras.add(camCutscene, false);
+		}
+		inCutscene = true;
+		cutscenePlaying = true;
+		var p = new cutscenes.CutscenePlayer(file, scene, camCutscene, songFolder(), false, camHUD);
+		p.onDone = function()
+		{
+			cutscenePlaying = false;
+			remove(p, true);
+			then();
+		};
+		add(p);
+		p.begin();
+	}
+
+	// ---- Modcharts (data/<song>/modchart.json, made with the Modchart editor) ----
+	public var modchartFile:modchart.Modchart.ModchartFile = null;
+	/** Set by the Modchart editor's "Test in game": {file, song, beat, botplay}. **/
+	public static var modchartTest:Dynamic = null;
+	var modTest:Dynamic = null;
+	var modBeat:Float = 0;
+	var noteMod:modchart.Modchart.ModState = new modchart.Modchart.ModState();
+
+	function loadModchart():Void
+	{
+		modchartFile = null;
+		if (options.Settings.modcharts || modTest != null)
+			modchartFile = modTest != null ? modTest.file : modchart.Modchart.forSong(songFolder());
+	}
+
+	/** Every frame: how each arrow is moved, turned, sized and faded. **/
+	function applyModchart():Void
+	{
+		if (modchartFile == null)
+			return;
+		modBeat = modchart.Modchart.beatAt(Conductor.songPosition);
+		var spacing = NoteLayout.spacing(keyCount);
+		var gap = NoteLayout.strumX(keyCount, 0, 1) - NoteLayout.strumX(keyCount, 0, 0);
+		for (side in 0...2)
+		{
+			var group = side == 0 ? opponentStrums : playerStrums;
+			for (i in 0...group.members.length)
+			{
+				var st:StrumNote = cast group.members[i];
+				if (st == null)
+					continue;
+				if (st.mod == null)
+					st.mod = new modchart.Modchart.ModState();
+				modchart.Modchart.strum(modchartFile, modBeat, side, i, keyCount, spacing, gap, options.Settings.downscroll, options.Settings.lowEnd,
+					st.mod);
+			}
+		}
+	}
+
+	function modNote(n:Note, strum:FlxSprite, dist:Float):Void
+	{
+		if (n.mod == null)
+			n.mod = new modchart.Modchart.ModState();
+		var side = n.mustPress ? 1 : 0;
+		modchart.Modchart.note(modchartFile, modBeat, side, n.noteData, -dist, options.Settings.lowEnd, noteMod);
+		var sm:modchart.Modchart.ModState = strum != null ? (cast strum : StrumNote).mod : null;
+		var m = n.mod;
+		m.copyFrom(noteMod);
+		if (sm != null)
+		{
+			m.x += sm.x;
+			m.y += sm.y;
+			m.scale *= sm.scale;
+			m.alpha *= sm.alpha;
+			if (!n.isSustainNote)
+				m.angle += sm.angle;
+		}
 	}
 
 	/** Song dialogue plays in story mode, and in Freeplay when the option is on (never in editor tests). **/
@@ -719,6 +829,7 @@ class PlayState extends MusicBeatState
 	}
 
 	var endDialogueDone:Bool = false;
+	var endCutsceneDone:Bool = false;
 	var endDialogueShowing:Bool = false;
 
 	function schoolIntro(?dialogueBox:flixel.group.FlxSpriteGroup):Void
@@ -814,6 +925,7 @@ class PlayState extends MusicBeatState
 
 		generateStaticArrows(0);
 		generateStaticArrows(1);
+		loadModchart();
 		for (spr in playerStrums.members)
 		{
 			triggers.addSprite("playerStrums", spr);
@@ -1513,6 +1625,19 @@ class PlayState extends MusicBeatState
 			backToCharacterEditor();
 			return;
 		}
+		if (modTest != null && FlxG.keys.justPressed.ESCAPE)
+		{
+			FlxG.sound.music.stop();
+			for (t in voiceTracks)
+				t.snd.stop();
+			editors.modchart.ModchartEditorState.backFromTest(modTest);
+			return;
+		}
+		if (cutsceneTestBack != null && FlxG.keys.justPressed.ESCAPE)
+		{
+			editors.cutscene.CutsceneEditorState.backFromTest(cutsceneTestBack);
+			return;
+		}
 		if (stageTest && (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.SEVEN))
 		{
 			backToStageEditor();
@@ -1749,6 +1874,7 @@ class PlayState extends MusicBeatState
 
 		if (generatedMusic)
 		{
+			applyModchart();
 			notes.forEachAlive(function(daNote:Note)
 			{
 				var down = options.Settings.downscroll;
@@ -1767,6 +1893,8 @@ class PlayState extends MusicBeatState
 				var laneStrum = (daNote.mustPress ? playerStrums : opponentStrums).members[daNote.noteData];
 				if (laneStrum != null)
 					daNote.x = laneStrum.x + daNote.offsetX;
+				if (modchartFile != null)
+					modNote(daNote, laneStrum, dist);
 				if (daNote.fades)
 				{
 					// Ghost notes: fully seen far away, gone a little before the arrows
@@ -1909,6 +2037,11 @@ class PlayState extends MusicBeatState
 
 	function endSong():Void
 	{
+		if (modTest != null)
+		{
+			editors.modchart.ModchartEditorState.backFromTest(modTest);
+			return;
+		}
 		if (editorTest)
 		{
 			returnToEditor();
@@ -1954,6 +2087,22 @@ class PlayState extends MusicBeatState
 			}
 		}
 		endDialogueDone = true;
+		// Cutscene after the song (cutsceneEnd.json): after the end dialogue, same rules
+		if (!endCutsceneDone && dialogueAllowed())
+		{
+			endCutsceneDone = true;
+			var cut = cutscenes.CutsceneData.forSong(songFolder(), true);
+			if (cut != null)
+			{
+				for (t in voiceTracks)
+					t.snd.pause();
+				camZooming = false;
+				playCutscene(cut, endSong);
+				return;
+			}
+		}
+		if (cutscenePlaying)
+			return;
 		if (resultsShown)
 			return;
 		resultsShown = true;

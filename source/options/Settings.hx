@@ -37,6 +37,8 @@ class Settings
 	public static var middlescroll:Bool = false;
 	/** Song dialogue also plays in Freeplay (it always plays in story mode). **/
 	public static var freeplayDialogue:Bool = false;
+	/** Songs' modcharts (moving / spinning arrows and effects) play. **/
+	public static var modcharts:Bool = true;
 	/** Show the Sick / Good / Bad / Shit / Misses counter on the left during songs. **/
 	public static var judgementCounter:Bool = false;
 
@@ -80,7 +82,7 @@ class Settings
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
 		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter", "noteSkin", "alwaysMySkin",
-		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard", "workingMod"
+		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard", "workingMod", "modcharts"
 	];
 
 	static var save:FlxSave;

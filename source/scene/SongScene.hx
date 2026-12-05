@@ -326,6 +326,58 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		}
 	}
 
+	// ---- Cutscenes take the camera over (cutscenes.CutscenePlayer) ----
+	public var cutsceneCam(default, null):Bool = false;
+
+	/** Look at (x, y) at this zoom right now (a cutscene drives these every frame while it moves the camera). **/
+	public function cutsceneLook(x:Float, y:Float, zoom:Float):Void
+	{
+		if (!cutsceneCam)
+		{
+			cutsceneCam = true;
+			camMoving = false;
+			camForced = true;
+			cam.follow(camMover, LOCKON, 1);
+		}
+		camMover.setPosition(x, y);
+		cam.focusOn(camMover.getPosition());
+		camZoom = zoom;
+	}
+
+	/** Where the camera looks now, and its zoom (game units). **/
+	public function cameraNow():Array<Float>
+		return [cam.scroll.x + cam.width / 2, cam.scroll.y + cam.height / 2, camZoom];
+
+	/** Give the camera back to the song after a cutscene. **/
+	public function endCutsceneCamera(instant:Bool = false):Void
+	{
+		if (!cutsceneCam)
+			return;
+		cutsceneCam = false;
+		camForced = false;
+		defaultCamZoom = stageZoom;
+		cam.follow(camFollow, LOCKON, 0.04);
+		if (camTarget >= 0)
+			focusOn(camTarget, activeCam, instant);
+	}
+
+	/** A character, a stage object, or null. **/
+	public function findTarget(name:String):flixel.FlxSprite
+	{
+		if (name == null)
+			return null;
+		switch (name.trim().toLowerCase())
+		{
+			case "bf" | "boyfriend" | "player":
+				return boyfriend;
+			case "gf" | "girlfriend":
+				return gf;
+			case "dad" | "opponent":
+				return dad;
+		}
+		return stageObjects.get(name.trim());
+	}
+
 	/** Re-aim at the current character with its current settings (after a character moves, etc.). **/
 	public inline function refocus():Void
 		if (camTarget >= 0)
@@ -390,6 +442,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	/** Every frame: custom moves, leaning toward notes, zoom easing back after beat zooms. **/
 	public function updateCamera(elapsed:Float):Void
 	{
+		if (cutsceneCam)
+			return;
 		// A character the camera is on moved (Position Swap, Move Group…): the camera spot moves with it
 		if (focusChar != null)
 		{

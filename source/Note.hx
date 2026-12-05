@@ -47,6 +47,22 @@ class Note extends FlxSprite
 	public static var BLUE_NOTE:Int = 1;
 	public static var RED_NOTE:Int = 3;
 
+
+	/** Modchart change, applied only while drawing (see modchart.Modchart). **/
+	public var mod:modchart.Modchart.ModState = null;
+
+	override public function draw():Void
+	{
+		if (mod == null || mod.isPlain())
+		{
+			super.draw();
+			return;
+		}
+		var saved = modchart.Modchart.push(this, mod);
+		super.draw();
+		modchart.Modchart.pop(this, saved);
+	}
+
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?keys:Int = -1, ?type:String = "")
 	{
 		super();

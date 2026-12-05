@@ -99,8 +99,15 @@ class OptionsState extends MusicBeatState
 						set: function(v) Settings.middlescroll = v
 					},
 					{
-						name: "Dialogue in Freeplay",
-						desc: "Song dialogue (before and after songs) also plays in Freeplay. It always plays in story mode.",
+						name: "Modcharts",
+						desc: "Songs can move, spin and hide your arrows (modcharts). Turn off to always play with still arrows.",
+						kind: TOGGLE,
+						get: function() return Settings.modcharts,
+						set: function(v) Settings.modcharts = v
+					},
+					{
+						name: "Dialogue & cutscenes in Freeplay",
+						desc: "Song dialogue and cutscenes (before and after songs) also play in Freeplay. They always play in story mode.",
 						kind: TOGGLE,
 						get: function() return Settings.freeplayDialogue,
 						set: function(v) Settings.freeplayDialogue = v
