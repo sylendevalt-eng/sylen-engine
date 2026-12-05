@@ -45,6 +45,16 @@ jobs:
           haxelib git polymod https://github.com/larsiusprime/polymod.git v1.3.1 --quiet --always
           haxelib list
 
+      - name: Video library (hxCodec, pinned) with only the parts the game needs
+        shell: cmd
+        run: |
+          if not exist libs\hxCodec git clone https://github.com/polybiusproxy/hxCodec.git libs\hxCodec
+          cd libs\hxCodec
+          git checkout 0a51aed
+          cd ..\..
+          python tools\prune_vlc.py libs\hxCodec\project\vlc\dll\Windows
+          haxelib dev hxCodec libs\hxCodec
+
       - name: Cache compiled code
         uses: actions/cache@v4
         with:

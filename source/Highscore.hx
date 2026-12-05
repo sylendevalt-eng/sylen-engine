@@ -88,6 +88,27 @@ class Highscore
 		return songScores.get(formatSong('week' + week, diff));
 	}
 
+	/** Week scores by week file and difficulty name (the game's weeks keep their old save names). **/
+	static function weekKey(file:String, diffName:String):String
+	{
+		var base = file == "tutorial" ? "week0" : file;
+		var d = diffName == null ? "normal" : diffName.toLowerCase();
+		return base + (d == "normal" ? "" : "-" + Paths.formatSong(d));
+	}
+
+	public static function saveWeekScoreNamed(file:String, score:Int, diffName:String):Void
+	{
+		var k = weekKey(file, diffName);
+		if (!songScores.exists(k) || songScores.get(k) < score)
+			setScore(k, score);
+	}
+
+	public static function getWeekScoreNamed(file:String, diffName:String):Int
+	{
+		var k = weekKey(file, diffName);
+		return songScores.exists(k) ? songScores.get(k) : 0;
+	}
+
 	public static function load():Void
 	{
 		if (FlxG.save.data.songScores != null)

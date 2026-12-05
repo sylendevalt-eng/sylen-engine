@@ -68,7 +68,9 @@ class SongInfoEditorState extends MusicBeatState
 	{
 		panel.add(UI.rect(0, 0, PW, FlxG.height, 0xEE1B1E24));
 		var x = 14.0, y = 10.0, fx = 140.0;
-		titleTxt = UI.text(x, y, PW - 20, "Song Info Editor", 15, UI.TEXT, true);
+		var tx = editors.EditorTabs.add(panel, editors.EditorTabs.HUD, 1, editors.EditorTabs.openHud, function(go) confirmDiscard(function() confirmDiscardStyle(go)), 8,
+			8, 104);
+		titleTxt = UI.text(tx, y + 2, PW - tx - 8, "", 12, 0xFFFFC060);
 		panel.add(titleTxt);
 		y += 34;
 		panel.add(UI.text(x, y, PW - 20, "This song", 13, UI.TEXT, true));
@@ -240,7 +242,7 @@ class SongInfoEditorState extends MusicBeatState
 	function refresh():Void
 	{
 		refreshing = true;
-		titleTxt.text = "Song Info Editor" + (Json.stringify(info) != infoSaved || (!styleReadOnly && Json.stringify(style) != styleSaved) ? "  (not saved)" : "");
+		titleTxt.text = (Json.stringify(info) != infoSaved || (!styleReadOnly && Json.stringify(style) != styleSaved) ? "(not saved)" : "");
 		roTxt.visible = styleReadOnly;
 		for (b in binds)
 			b();
@@ -320,7 +322,7 @@ class SongInfoEditorState extends MusicBeatState
 			return;
 		}
 		var src = Paths.resolve('data/songcards/' + styleName + '.json');
-		var p = src != null && src.startsWith("mods/") ? src : "mods/data/songcards/" + styleName + ".json";
+		var p = Paths.saveTarget(src, "data/songcards/" + styleName + ".json");
 		SongCard.saveStyle(style, p);
 		styleSaved = Json.stringify(style);
 		styleDrop.setOptions(SongCard.styles());

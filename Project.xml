@@ -81,6 +81,8 @@
 	<haxelib name="newgrounds"/>
 	<haxelib name="faxe" if='switch'/>
 	<haxelib name="polymod"/>
+	<!-- Video cutscenes (libVLC). Windows: its DLLs are copied next to the game; Linux: needs libvlc installed. -->
+	<haxelib name="hxCodec" if="desktop" />
 
 	<!-- <haxelib name="markdown" /> -->
 	<!-- <haxelib name="HtmlParser" /> -->

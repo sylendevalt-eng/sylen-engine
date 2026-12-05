@@ -59,7 +59,8 @@ class CountdownEditorState extends MusicBeatState
 		stageBack.setPosition(PX, 40);
 		add(stageBack);
 		add(UI.rect(0, 0, FlxG.width, 30, UI.PANEL));
-		titleTxt = UI.text(12, 7, 500, "", 13, UI.TEXT, true);
+		var tx = editors.EditorTabs.add(this, editors.EditorTabs.HUD, 0, editors.EditorTabs.openHud, confirmDiscard);
+		titleTxt = UI.text(tx, 7, 400, "", 13, UI.TEXT, true);
 		add(titleTxt);
 		var bx = FlxG.width - 96;
 		add(new UIButton(bx, 4, 88, 22, "Back (Esc)", back));
@@ -253,7 +254,7 @@ class CountdownEditorState extends MusicBeatState
 	function refresh():Void
 	{
 		refreshing = true;
-		titleTxt.text = "Countdown Editor  ·  " + name + (readOnly ? "  (built in)" : "") + (isDirty() ? "  (not saved)" : "");
+		titleTxt.text = name + (readOnly ? "  (built in)" : "") + (isDirty() ? "  (not saved)" : "");
 		roTxt.visible = readOnly;
 		for (b in binds)
 			b();
@@ -349,7 +350,7 @@ class CountdownEditorState extends MusicBeatState
 			toast.show("Built-in styles can't be saved: press \"Make a copy\"", UI.DANGER, 3);
 			return;
 		}
-		var p = filePath != null ? filePath : "mods/data/countdowns/" + name + ".json";
+		var p = Paths.saveTarget(filePath, "data/countdowns/" + name + ".json");
 		#if sys
 		if (sys.FileSystem.exists(p))
 		{

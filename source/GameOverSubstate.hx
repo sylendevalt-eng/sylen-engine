@@ -14,14 +14,13 @@ class GameOverSubstate extends MusicBeatSubstate
 
 	var stageSuffix:String = "";
 
+	var style:MenuData.GameOverStyle;
+
 	public function new(x:Float, y:Float)
 	{
-		var daBf:String = 'bf';
-		if (PlayState.isPixelStage)
-		{
-			stageSuffix = '-pixel';
-			daBf = 'bf-pixel-dead';
-		}
+		var song = PlayState.SONG;
+		style = MenuData.pickStyle(song != null ? song.song : "", song != null ? song.player1 : "bf", PlayState.isPixelStage, song);
+		var daBf:String = style.character;
 
 		super();
 
@@ -33,13 +32,14 @@ class GameOverSubstate extends MusicBeatSubstate
 		camFollow = new FlxObject(bf.getGraphicMidpoint().x, bf.getGraphicMidpoint().y, 1, 1);
 		add(camFollow);
 
-		FlxG.sound.play(Paths.sound('fnf_loss_sfx' + stageSuffix));
-		Conductor.changeBPM(100);
+		if (style.deathSound != "")
+			FlxG.sound.play(Paths.sound(style.deathSound));
+		Conductor.changeBPM(style.bpm);
 
-		// FlxG.camera.followLerp = 1;
-		// FlxG.camera.focusOn(FlxPoint.get(FlxG.width / 2, FlxG.height / 2));
 		FlxG.camera.scroll.set();
 		FlxG.camera.target = null;
+		if (style.zoom != null && style.zoom > 0)
+			flixel.tweens.FlxTween.tween(FlxG.camera, {zoom: style.zoom}, 1.2, {ease: flixel.tweens.FlxEase.quadOut});
 
 		bf.playAnim('firstDeath');
 	}
@@ -63,17 +63,18 @@ class GameOverSubstate extends MusicBeatSubstate
 				FlxG.switchState(new FreeplayState());
 		}
 
-		if (bf.animation.curAnim.name == 'firstDeath' && bf.animation.curAnim.curFrame == 12)
+		if (bf.animation.curAnim != null && bf.animation.curAnim.name == 'firstDeath' && bf.animation.curAnim.curFrame == 12)
 		{
 			FlxG.camera.follow(camFollow, LOCKON, 0.01);
 		}
 
-		if (bf.animation.curAnim.name == 'firstDeath' && bf.animation.curAnim.finished)
+		if (bf.animation.curAnim != null && bf.animation.curAnim.name == 'firstDeath' && bf.animation.curAnim.finished)
 		{
-			FlxG.sound.playMusic(Paths.music('gameOver' + stageSuffix));
+			if (style.loopMusic != "")
+				FlxG.sound.playMusic(Paths.music(style.loopMusic));
 		}
 
-		if (FlxG.sound.music.playing)
+		if (FlxG.sound.music != null && FlxG.sound.music.playing)
 		{
 			Conductor.songPosition = FlxG.sound.music.time;
 		}
@@ -94,8 +95,10 @@ class GameOverSubstate extends MusicBeatSubstate
 		{
 			isEnding = true;
 			bf.playAnim('deathConfirm', true);
-			FlxG.sound.music.stop();
-			FlxG.sound.play(Paths.music('gameOverEnd' + stageSuffix));
+			if (FlxG.sound.music != null)
+				FlxG.sound.music.stop();
+			if (style.retrySound != "")
+				FlxG.sound.play(Paths.music(style.retrySound));
 			new FlxTimer().start(0.7, function(tmr:FlxTimer)
 			{
 				FlxG.camera.fade(FlxColor.BLACK, 2, false, function()

@@ -426,7 +426,7 @@ class PoseImportPopup extends UIPopup
 		#if sys
 		try
 		{
-			var dir = "mods/images/characters/";
+			var dir = Paths.savePath("images/characters/");
 			if (!sys.FileSystem.exists(dir))
 				sys.FileSystem.createDirectory(dir);
 			var png = sheet.encode(sheet.rect, new openfl.display.PNGEncoderOptions());

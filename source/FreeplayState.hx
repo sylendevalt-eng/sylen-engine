@@ -198,7 +198,8 @@ class FreeplayState extends MusicBeatState
 		lines.push(keys + (keys == 1 ? " KEY" : " KEYS"));
 		if (s.mod != "")
 			lines.push(s.mod == "mods" ? "MOD" : "MOD: " + s.mod.toUpperCase());
-		infoText.text = lines.join("   ");
+		var info = hud.SongCard.info(s.name);
+		infoText.text = (info.artist != null && info.artist != "" ? "BY " + info.artist.toUpperCase() + "\n" : "") + lines.join("   ");
 	}
 
 	function changeSelection(change:Int = 0)

@@ -251,11 +251,11 @@ class CharacterEditorState extends MusicBeatState
 
 	function buildPanels():Void
 	{
-		var names = ["Character", "Animation", "Look"];
+		var names = ["Character", "Animation", "Look", "Icon"];
 		for (i in 0...names.length)
 		{
 			var idx = i;
-			var b = new UIButton(14 + i * 97, PY + 6, 95, 24, names[i], function() selectTab(idx));
+			var b = new UIButton(14 + i * 73, PY + 6, 71, 24, names[i], function() selectTab(idx));
 			tabButtons.push(b);
 			add(b);
 			var g = new FlxSpriteGroup();
@@ -265,6 +265,7 @@ class CharacterEditorState extends MusicBeatState
 		buildCharTab(tabGroups[0]);
 		buildAnimTab(tabGroups[1]);
 		buildLookTab(tabGroups[2]);
+		buildIconTab(tabGroups[3]);
 		selectTab(1);
 	}
 
@@ -455,20 +456,6 @@ class CharacterEditorState extends MusicBeatState
 	function buildLookTab(g:FlxSpriteGroup):Void
 	{
 		var x = 18, y = PY + 40;
-		label(g, x, y, "Health icon");
-		iconDrop = new UIDropdown(x + 100, y - 2, 152, listIcons(), "face", function(v) change("Health icon", function() doc.data.healthicon = v),
-			"Icon from images/icons (icon-<name>.png)");
-		g.add(iconDrop);
-		g.add(new UIButton(x + 256, y - 2, 26, 22, "…", function() AssetPickerPopup.show("icon", doc.data.healthicon, AssetLists.forKind("icon"),
-			function(v) change("Health icon", function() doc.data.healthicon = v), FlxG.mouse.screenX - 170, FlxG.mouse.screenY - 40),
-			"Search the health icons (base game and mods)"));
-		y += 28;
-		iconPreview = new FlxSprite(x, y);
-		g.add(iconPreview);
-		iconPreviewLose = new FlxSprite(x + 100, y);
-		g.add(iconPreviewLose);
-		g.add(new UIButton(x + 196, y + 30, 86, 24, "Import…", importIcon, "Add a PNG as this character's icon (300×150 with a losing face, or 150×150)"));
-		y += 96;
 		g.add(UI.rect(x, y - 6, 280, 1, UI.BORDER));
 		label(g, x, y, "Health bar colour", false);
 		y += 22;
@@ -480,7 +467,7 @@ class CharacterEditorState extends MusicBeatState
 		g.add(colR);
 		g.add(colG);
 		g.add(colB);
-		g.add(new UIButton(x + 170, y - 2, 112, 24, "From icon", autoColor, "Pick the icon's main colour automatically"));
+		g.add(new UIButton(x + 170, y - 2, 112, 24, "From icon", autoColor, "Pick the icon's main colour automatically (Icon tab)"));
 		y += 76;
 		label(g, x, y, "Bar preview (opponent | player)");
 		y += 18;
@@ -769,6 +756,7 @@ class CharacterEditorState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
+		updateIconPreview(elapsed);
 		UI.beginFrame();
 		var wasTyping = UI.typing;
 		super.update(elapsed);
@@ -1268,6 +1256,196 @@ class CharacterEditorState extends MusicBeatState
 
 	// ----- Colours, icons -----
 
+	// ---------------------------------------------------------------------
+	// Icon tab (health icon faces; was the Health Icon Editor)
+	// ---------------------------------------------------------------------
+
+	var iconFaces:hud.IconFaces = new hud.IconFaces();
+	var faceSprites:Array<FlxSprite> = [];
+	var faceNotes:Array<FlxText> = [];
+	var iconPixelCheck:UICheckbox;
+	var iconDirty:Bool = false;
+	var loadedIcon:String = null;
+	var iconBarL:FlxSprite;
+	var iconBarR:FlxSprite;
+	var iconBopSpr:FlxSprite;
+	var iconOther:HealthIcon;
+	var iconBop:hud.IconBop = new hud.IconBop();
+	var iconClock:Float = 0;
+	var iconBeat:Int = -1;
+
+	function buildIconTab(g:FlxSpriteGroup):Void
+	{
+		var x = 18, y = PY + 40;
+		label(g, x, y, "Health icon");
+		iconDrop = new UIDropdown(x + 100, y - 2, 152, listIcons(), "face", function(v)
+		{
+			change("Health icon", function() doc.data.healthicon = v);
+			loadIconFaces();
+		}, "Icon from images/icons (icon-<name>.png)");
+		g.add(iconDrop);
+		g.add(new UIButton(x + 256, y - 2, 26, 22, "…", function() AssetPickerPopup.show("icon", doc.data.healthicon, AssetLists.forKind("icon"), function(v)
+		{
+			change("Health icon", function() doc.data.healthicon = v);
+			loadIconFaces();
+		}, FlxG.mouse.screenX - 170, FlxG.mouse.screenY - 40), "Search the health icons (base game and mods)"));
+		y += 30;
+		var names = ["Normal", "Losing", "Winning"];
+		var tips = ["The usual face", "Health below 20% (empty = the normal face)", "Health above 80% (optional)"];
+		for (i in 0...3)
+		{
+			var ii = i;
+			var fx = x + i * 95;
+			label(g, fx, y, names[i], false, 90);
+			g.add(UI.box(fx, y + 18, 90, 90, 0xFF101114, UI.BORDER));
+			var spr = new FlxSprite(fx + 1, y + 19);
+			faceSprites.push(spr);
+			g.add(spr);
+			var note = label(g, fx + 4, y + 54, "", true, 82);
+			faceNotes.push(note);
+			g.add(new UIButton(fx, y + 112, 58, 22, "PNG…", function() importFace(ii), tips[i] + ". Any picture: it is fitted into 150 x 150"));
+			if (i > 0)
+				g.add(new UIButton(fx + 60, y + 112, 30, 22, "✕", function()
+				{
+					iconFaces.faces[ii] = null;
+					iconDirty = true;
+					showFaces();
+				}, "Remove this face"));
+		}
+		y += 142;
+		iconPixelCheck = new UICheckbox(x, y, "Pixel art (sharp pixels)", false, function(v)
+		{
+			iconFaces.pixel = v;
+			iconDirty = true;
+			showFaces();
+		});
+		g.add(iconPixelCheck);
+		y += 28;
+		g.add(new UIButton(x, y, 282, 24, "Save icon (as this character's icon)", saveIconFaces,
+			"Saves icon-<character>.png in the mod you are working on and makes it this character's icon"));
+		y += 30;
+		g.add(new UIButton(x, y, 282, 24, "Use icon colour for the health bar", autoColor, "The bar colour is taken from the icon"));
+		y += 40;
+		label(g, x, y, "Preview (opponent | this character)");
+		y += 30;
+		iconBarL = new FlxSprite(x + 46, y + 40).makeGraphic(95, 14, 0xFFFFFFFF);
+		iconBarR = new FlxSprite(x + 141, y + 40).makeGraphic(95, 14, 0xFFFFFFFF);
+		g.add(iconBarL);
+		g.add(iconBarR);
+		iconOther = new HealthIcon('dad', false);
+		iconOther.scale.set(0.6, 0.6);
+		g.add(iconOther);
+		iconBopSpr = new FlxSprite();
+		g.add(iconBopSpr);
+	}
+
+	function loadIconFaces():Void
+	{
+		iconFaces.load(doc.data.healthicon != null ? doc.data.healthicon : "face");
+		iconDirty = false;
+		showFaces();
+	}
+
+	function showFaces():Void
+	{
+		if (iconPixelCheck == null)
+			return;
+		iconPixelCheck.checked = iconFaces.pixel;
+		for (i in 0...3)
+		{
+			var f = iconFaces.faces[i];
+			// (a hidden sprite in a tab is shown again with the tab, so empty faces get an empty picture)
+			if (f == null)
+				faceSprites[i].makeGraphic(1, 1, 0x00000000);
+			else
+			{
+				faceSprites[i].loadGraphic(f);
+				faceSprites[i].setGraphicSize(88);
+				faceSprites[i].updateHitbox();
+				faceSprites[i].antialiasing = !iconFaces.pixel;
+			}
+			faceNotes[i].text = f == null ? (i == 1 ? "(normal face)" : (i == 2 ? "(none)" : "(empty)")) : "";
+		}
+		if (iconFaces.faces[0] != null)
+		{
+			var count = iconFaces.faces[2] != null ? 3 : 2;
+			iconBopSpr.loadGraphic(iconFaces.sheet(), true, hud.IconFaces.FACE, hud.IconFaces.FACE);
+			iconBopSpr.animation.add("i", count == 3 ? [0, 1, 2] : [0, 1], 0, false, true);
+			iconBopSpr.animation.play("i");
+			iconBopSpr.antialiasing = !iconFaces.pixel;
+		}
+		else
+			iconBopSpr.makeGraphic(1, 1, 0x00000000);
+	}
+
+	function importFace(i:Int):Void
+	{
+		#if desktop
+		var fd = new lime.ui.FileDialog();
+		fd.onSelect.add(function(path:String)
+		{
+			var bmp = openfl.display.BitmapData.fromFile(path);
+			if (bmp == null)
+			{
+				toast.show("Could not read that picture", UI.WARN);
+				return;
+			}
+			iconFaces.setFace(i, bmp);
+			iconDirty = true;
+			showFaces();
+			toast.show("Face added: press \"Save icon\" to keep it", UI.GOOD);
+		});
+		fd.browse(lime.ui.FileDialogType.OPEN, "png", null, "Choose a PNG for this face");
+		#end
+	}
+
+	function saveIconFaces():Void
+	{
+		var p = iconFaces.save(doc.name);
+		if (p == null)
+		{
+			toast.show("Add a normal face first", UI.WARN);
+			return;
+		}
+		iconDirty = false;
+		shownIcon = null;
+		change("Health icon", function() doc.data.healthicon = doc.name);
+		iconDrop.setOptions(listIcons());
+		iconDrop.setSelected(doc.name);
+		toast.show("Icon saved (" + p + ") and set as " + doc.name + "'s icon", UI.GOOD, 3);
+	}
+
+	/** Bar preview with the icon bopping (called every frame). **/
+	function updateIconPreview(elapsed:Float):Void
+	{
+		if (iconBarL == null || curTab != 3)
+			return;
+		iconClock += elapsed;
+		var b = Std.int(iconClock / 0.6);
+		if (b != iconBeat)
+		{
+			iconBeat = b;
+			iconBop.beat(b);
+		}
+		iconBop.update(elapsed);
+		var c:Array<Int> = doc.data.healthbar_colors;
+		iconBarR.color = FlxColor.fromRGB(c[0], c[1], c[2]);
+		iconBarL.color = 0xFFAF66CE;
+		var health = 1 + Math.sin(iconClock * 0.8) * 0.95;
+		for (spr in [(iconOther : FlxSprite), iconBopSpr])
+		{
+			spr.scale.set(0.5 * iconBop.mult, 0.5 * iconBop.mult);
+			spr.updateHitbox();
+			spr.angle = iconBop.angle;
+			spr.y = iconBarL.y + 7 - spr.height / 2;
+		}
+		iconOther.x = iconBarL.x - iconOther.width / 2;
+		iconBopSpr.x = iconBarR.x + iconBarR.width - iconBopSpr.width / 2;
+		iconOther.setMood(2 - health);
+		if (iconBopSpr.animation.curAnim != null)
+			iconBopSpr.animation.curAnim.curFrame = if (health < 0.4) 1 else if (health > 1.6 && iconFaces.faces[2] != null) 2 else 0;
+	}
+
 	function setColor(channel:Int, v:Float):Void
 	{
 		doc.record("Health bar colour");
@@ -1309,7 +1487,7 @@ class CharacterEditorState extends MusicBeatState
 		var otherCol:FlxColor = other != null ? other.healthColor : 0xFF31B0D1;
 		barPreviewL.color = slot == "player" ? otherCol : col;
 		barPreviewR.color = slot == "player" ? col : otherCol;
-		if (shownIcon != doc.data.healthicon)
+		if (shownIcon != doc.data.healthicon && iconPreview != null)
 		{
 			shownIcon = doc.data.healthicon;
 			var key = Paths.exists('images/icons/icon-' + shownIcon + '.png') ? 'icons/icon-' + shownIcon : (Paths.exists('images/icons/' + shownIcon
@@ -1404,6 +1582,11 @@ class CharacterEditorState extends MusicBeatState
 
 		iconDrop.setOptions(listIcons());
 		iconDrop.setSelected(d.healthicon);
+		if (loadedIcon != d.healthicon && !iconDirty)
+		{
+			loadedIcon = d.healthicon;
+			loadIconFaces();
+		}
 		var c:Array<Int> = d.healthbar_colors;
 		colR.setValue(c[0]);
 		colG.setValue(c[1]);
@@ -1595,6 +1778,10 @@ class CharacterEditorState extends MusicBeatState
 			saveAsPrompt();
 			return;
 		}
+		// the game's own files are never changed: saved into the mod you are working on
+		var target = Paths.saveTarget(doc.path, "characters/" + doc.name + ".json");
+		if (target != doc.path)
+			doc.path = target;
 		writeTo(doc.path);
 	}
 
@@ -1636,7 +1823,7 @@ class CharacterEditorState extends MusicBeatState
 			v = v.trim().toLowerCase().replace(" ", "-");
 			if (v == "")
 				return;
-			var path = "mods/characters/" + v + ".json";
+			var path = Paths.savePath("characters/" + v + ".json");
 			var doIt = function()
 			{
 				doc.name = v;
@@ -1699,7 +1886,7 @@ class CharacterEditorState extends MusicBeatState
 			copy.costume_of = base;
 			var name = base + "-" + v;
 			doc = new CharDoc(name, copy, null);
-			writeTo("mods/characters/" + name + ".json");
+			writeTo(Paths.savePath("characters/" + name + ".json"));
 			rebuildWorld();
 			toast.show('Costume "$name" created. Pick its spritesheet in the Character tab.', UI.GOOD, 4);
 		});
@@ -1744,14 +1931,14 @@ class CharacterEditorState extends MusicBeatState
 			return null;
 		var cwd = Sys.getCwd().replace("\\", "/");
 		var rel = path.startsWith(cwd) ? path.substr(cwd.length) : path;
-		for (root in ["assets/images/", "mods/images/"])
+		for (root in ["assets/images/"].concat([for (d in Paths.modDirs) d + "images/"]))
 		{
 			var i = rel.indexOf(root);
 			if (i >= 0)
 				return rel.substring(i + root.length, rel.length - 4);
 		}
 		var file = base.substr(base.lastIndexOf("/") + 1);
-		var dest = "mods/images/characters/";
+		var dest = Paths.savePath("images/characters/");
 		if (!sys.FileSystem.exists(dest))
 			sys.FileSystem.createDirectory(dest);
 		sys.io.File.copy(path, dest + file + ".png");
@@ -1769,7 +1956,7 @@ class CharacterEditorState extends MusicBeatState
 		fd.onSelect.add(function(path:String)
 		{
 			path = path.replace("\\", "/");
-			var dest = "mods/images/icons/";
+			var dest = Paths.savePath("images/icons/");
 			if (!sys.FileSystem.exists(dest))
 				sys.FileSystem.createDirectory(dest);
 			sys.io.File.copy(path, dest + "icon-" + doc.name + ".png");

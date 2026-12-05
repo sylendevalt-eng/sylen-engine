@@ -68,6 +68,8 @@ class PlayState extends MusicBeatState
 	public static var SONG:SwagSong;
 	public static var isStoryMode:Bool = false;
 	public static var storyWeek:Int = 0;
+	/** The week file being played in story mode. **/
+	public static var storyWeekFile:String = "";
 	public static var storyPlaylist:Array<String> = [];
 	public static var storyDifficulty:Int = 1;
 
@@ -2073,31 +2075,18 @@ class PlayState extends MusicBeatState
 
 				FlxG.switchState(new StoryMenuState());
 
-				// if ()
-				StoryMenuState.weekUnlocked[Std.int(Math.min(storyWeek + 1, StoryMenuState.weekUnlocked.length - 1))] = true;
-
 				if (SONG.validScore && (campaignStats == null || campaignStats.unsaved != true))
 				{
 					NGio.unlockMedal(60961);
-					Highscore.saveWeekScore(storyWeek, campaignScore, storyDifficulty);
+					Highscore.saveWeekScoreNamed(storyWeekFile, campaignScore, difficultyName != null ? difficultyName : "Normal");
+					// beating a week unlocks the weeks that need it (weekBefore)
+					WeekData.markDone(storyWeekFile);
 				}
 				campaignStats = null;
-
-				FlxG.save.data.weekUnlocked = StoryMenuState.weekUnlocked;
-				FlxG.save.flush();
 			}
 			else
 			{
-				var difficulty:String = "";
-
-				if (storyDifficulty == 0)
-					difficulty = '-easy';
-
-				if (storyDifficulty == 2)
-					difficulty = '-hard';
-
-				trace('LOADING NEXT SONG');
-				trace(PlayState.storyPlaylist[0].toLowerCase() + difficulty);
+				var nextDiff = difficultyName != null ? difficultyName : ["Easy", "Normal", "Hard"][Std.int(Math.max(0, Math.min(2, storyDifficulty)))];
 
 				if (SONG.song.toLowerCase() == 'eggnog')
 				{
@@ -2114,7 +2103,7 @@ class PlayState extends MusicBeatState
 				FlxTransitionableState.skipNextTransOut = true;
 				prevCamFollow = camFollow;
 
-				PlayState.SONG = Song.loadFromJson(PlayState.storyPlaylist[0].toLowerCase() + difficulty, PlayState.storyPlaylist[0]);
+				PlayState.SONG = Song.loadFromJson(WeekData.chartName(PlayState.storyPlaylist[0], nextDiff), Paths.formatSong(PlayState.storyPlaylist[0]));
 				FlxG.sound.music.stop();
 
 				FlxG.switchState(new PlayState());

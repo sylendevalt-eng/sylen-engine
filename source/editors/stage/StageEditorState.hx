@@ -888,8 +888,8 @@ class StageEditorState extends MusicBeatState
 	function stagePath():String
 	{
 		if (path != null && path.endsWith("/" + stageName + ".json"))
-			return path;
-		return "mods/stages/" + stageName + ".json";
+			return Paths.saveTarget(path, "stages/" + stageName + ".json");
+		return Paths.savePath("stages/" + stageName + ".json");
 	}
 
 	function save():Void

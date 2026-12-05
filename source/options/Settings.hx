@@ -72,13 +72,15 @@ class Settings
 	public static var bopEvery:Int = 1;
 	public static var bopSpeed:Int = 9;
 	public static var bopTilt:Int = 0;
+	/** The mod folder the editors save into ("" = the mods folder itself). **/
+	public static var workingMod:String = "";
 	/** The song credit card at the start of songs. **/
 	public static var songCard:Bool = true;
 
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
 		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter", "noteSkin", "alwaysMySkin",
-		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard"
+		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard", "workingMod"
 	];
 
 	static var save:FlxSave;

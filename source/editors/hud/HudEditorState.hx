@@ -66,6 +66,11 @@ class HudEditorState extends MusicBeatState
 
 	static var lastFrom:String = null;
 
+	/** "mine" (Options -> HUD: your own HUD and icon bop) or "mod" (the HUD editor's tab: a mod's or song's HUD file). **/
+	var mode:String = "mine";
+	/** Mod mode: which file is being edited (null = every song). **/
+	static var modSong:String = null;
+
 	public function new(?from:String)
 	{
 		super();
@@ -74,6 +79,25 @@ class HudEditorState extends MusicBeatState
 		this.from = from != null ? from : (draft != null ? lastFrom : null);
 		if (from == null && draft == null)
 			lastFrom = null;
+		mode = this.from == "mod" ? "mod" : "mine";
+	}
+
+	/** Mod mode: the file in the mod you are working on. **/
+	function modFile():String
+		return Paths.savePath(modSong == null ? "data/hud.json" : "data/" + Paths.formatSong(modSong) + "/hud.json");
+
+	function loadModLayout():HudLayoutData
+	{
+		#if sys
+		var p = modFile();
+		if (sys.FileSystem.exists(p))
+		{
+			try
+				return Json.parse(chart.ChartIO.cleanJson(sys.io.File.getContent(p)))
+			catch (e:Dynamic) {}
+		}
+		#end
+		return HudLayout.empty();
 	}
 
 	override function create()
@@ -108,13 +132,18 @@ class HudEditorState extends MusicBeatState
 		selBox.alpha = 0.18;
 		add(selBox);
 
-		layout = HudLayout.mine();
+		var start = mode == "mod" ? loadModLayout() : HudLayout.mine();
+		layout = start;
 		if (draft != null)
 		{
 			layout = Json.parse(draft);
 			draft = null;
 		}
-		savedText = editors.notes.NoteTypeEditorState.canon(clean(HudLayout.mine()));
+		if (layout.pieces == null)
+			layout.pieces = {};
+		if (layout.scoreParts == null)
+			layout.scoreParts = {};
+		savedText = editors.notes.NoteTypeEditorState.canon(clean(start));
 
 		panel = new FlxSpriteGroup();
 		add(panel);
@@ -154,7 +183,10 @@ class HudEditorState extends MusicBeatState
 	{
 		panel.add(UI.rect(0, 0, PW, FlxG.height, 0xEE1B1E24));
 		var x = 12.0, y = 10.0;
-		panel.add(UI.text(x, y, PW - 20, "HUD Layout Editor", 15, UI.TEXT, true));
+		if (mode == "mod")
+			editors.EditorTabs.add(panel, editors.EditorTabs.HUD, 2, editors.EditorTabs.openHud, leave, 6, 8, 94);
+		else
+			panel.add(UI.text(x, y, PW - 20, "My HUD layout", 15, UI.TEXT, true));
 		y += 28;
 		var names = [for (p in HudLayout.PIECES) HudLayout.PIECE_NAMES.get(p)];
 		var drop:UIDropdown = null;
@@ -361,11 +393,69 @@ class HudEditorState extends MusicBeatState
 		}, "See the layout as it looks with downscroll (it flips by itself)");
 		panel.add(dc);
 		y += 28;
-		panel.add(new UIButton(x, y, PW - 24, 24, "Icon bop options…", function() leave(function() FlxG.switchState(new options.OptionsState(-1, "HUD"))),
-			"The bop is your own setting in Options -> HUD"));
-		y += 40;
-		panel.add(new UIButton(x, y, 140, 26, "Save (my HUD)", saveMine, "Ctrl+S: your HUD, used in every song"));
-		panel.add(new UIButton(x + 146, y, 140, 26, "Save as file…", saveFile, "A mod's HUD (every song) or one song's HUD"));
+		if (mode == "mine")
+		{
+			// icon bop (your own setting)
+			panel.add(UI.text(x, y + 3, 100, "Icon bop", 12, UI.TEXT));
+			var styles = ["psych", "classic", "none", "custom"];
+			var styleNames = ["Psych (smooth)", "Classic", "None", "Custom"];
+			var bd:UIDropdown = null;
+			bd = new UIDropdown(x + 100, y, 186, styleNames, styleNames[0], function(v)
+			{
+				if (refreshing)
+					return;
+				options.Settings.iconBop = styles[styleNames.indexOf(v)];
+				refresh();
+			}, "How the health icons bounce on the beat (saved straight away)");
+			panel.add(bd);
+			bind(function() bd.setSelected(styleNames[Std.int(Math.max(0, styles.indexOf(IconBop.style())))]));
+			y += 28;
+			function bopStep(label:String, bx:Float, by:Float, min:Int, max:Int, stepV:Int, get:Void->Int, set:Int->Void, tip:String)
+			{
+				panel.add(UI.text(bx, by + 3, 50, label, 11, UI.TEXT_QUIET));
+				var st = new UIStepper(bx + 46, by, 92, get(), stepV, min, max, 0, function(v)
+				{
+					if (!refreshing)
+					{
+						set(Std.int(v));
+						options.Settings.iconBop = "custom";
+						refresh();
+					}
+				}, tip);
+				panel.add(st);
+				bind(function() st.setValue(get()));
+			}
+			bopStep("size %", x, y, 0, 100, 5, function() return options.Settings.bopSize, function(v) options.Settings.bopSize = v, "How much bigger on the beat");
+			bopStep("every", x + 146, y, 1, 8, 1, function() return options.Settings.bopEvery, function(v) options.Settings.bopEvery = v, "Every how many beats");
+			y += 26;
+			bopStep("speed", x, y, 1, 20, 1, function() return options.Settings.bopSpeed, function(v) options.Settings.bopSpeed = v, "How fast it shrinks back");
+			bopStep("tilt °", x + 146, y, 0, 45, 5, function() return options.Settings.bopTilt, function(v) options.Settings.bopTilt = v, "Tilt left / right on each bop");
+			y += 34;
+			panel.add(new UIButton(x, y, 140, 26, "Save (my HUD)", saveMine, "Ctrl+S: your HUD, used in every song"));
+		}
+		else
+		{
+			var files = ["Every song"].concat(editors.chart.ChartEditorState.listGameSongs());
+			panel.add(UI.text(x, y + 3, 100, "HUD file for", 12, UI.TEXT));
+			var fd:UIDropdown = null;
+			fd = new UIDropdown(x + 100, y, 186, files, modSong == null ? "Every song" : modSong, function(v)
+			{
+				if (refreshing)
+					return;
+				leave(function()
+				{
+					modSong = v == "Every song" ? null : v;
+					layout = loadModLayout();
+					savedText = editors.notes.NoteTypeEditorState.canon(clean(layout));
+					changed();
+				});
+				refresh();
+			}, "Every song of the mod (data/hud.json) or one song (data/<song>/hud.json)");
+			panel.add(fd);
+			bind(function() fd.setSelected(modSong == null ? "Every song" : modSong));
+			y += 34;
+			panel.add(new UIButton(x, y, 140, 26, "Save", saveFile, "Ctrl+S: saves the HUD file in the mod you are working on"));
+		}
 		y += 32;
 		panel.add(new UIButton(x, y, 140, 26, "Test in a song", testInSong));
 		panel.add(new UIButton(x + 146, y, 140, 26, "Back (Esc)", back));
@@ -656,7 +746,12 @@ class HudEditorState extends MusicBeatState
 		if (FlxG.keys.justPressed.TAB)
 			panel.visible = panel.active = !panel.visible;
 		if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S)
-			saveMine();
+		{
+			if (mode == "mine")
+				saveMine();
+			else
+				saveFile();
+		}
 		else if (FlxG.keys.justPressed.ESCAPE)
 			back();
 	}
@@ -682,22 +777,19 @@ class HudEditorState extends MusicBeatState
 
 	function saveFile():Void
 	{
-		var songs = ["(every song: mods/data/hud.json)"].concat(editors.chart.ChartEditorState.listGameSongs());
-		new UIListPopup(PW + 20, 60, 320, songs, songs[0], function(v)
+		var path = modFile();
+		#if sys
+		if (sys.FileSystem.exists(path))
 		{
-			var path = v == songs[0] ? "mods/data/hud.json" : "mods/data/" + Paths.formatSong(v) + "/hud.json";
-			#if sys
-			if (sys.FileSystem.exists(path))
-			{
-				if (!sys.FileSystem.exists("backups/hud"))
-					sys.FileSystem.createDirectory("backups/hud");
-				sys.io.File.copy(path, "backups/hud/" + Paths.formatSong(v == songs[0] ? "all-songs" : v) + "-"
-					+ DateTools.format(Date.now(), "%Y%m%d-%H%M%S") + ".json");
-			}
-			#end
-			HudLayout.save(clean(), path);
-			toast.show("Saved " + path + (options.Settings.alwaysMyHud ? " (you have \"Always use my HUD\" on)" : ""), UI.GOOD, 4);
-		}).open();
+			if (!sys.FileSystem.exists("backups/hud"))
+				sys.FileSystem.createDirectory("backups/hud");
+			sys.io.File.copy(path, "backups/hud/" + (modSong == null ? "all-songs" : Paths.formatSong(modSong)) + "-"
+				+ DateTools.format(Date.now(), "%Y%m%d-%H%M%S") + ".json");
+		}
+		#end
+		HudLayout.save(clean(), path);
+		savedText = editors.notes.NoteTypeEditorState.canon(clean(layout));
+		toast.show("Saved " + path + (options.Settings.alwaysMyHud ? " (you have \"Always use my HUD\" on)" : ""), UI.GOOD, 4);
 	}
 
 	function testInSong():Void
@@ -739,7 +831,8 @@ class HudEditorState extends MusicBeatState
 	{
 		leave(function()
 		{
-			if (from == "options")
+			options.Settings.flush();
+			if (from == "options" || mode == "mine")
 				FlxG.switchState(new options.OptionsState(-1, "HUD"));
 			else
 				FlxG.switchState(new editors.EditorHubState());

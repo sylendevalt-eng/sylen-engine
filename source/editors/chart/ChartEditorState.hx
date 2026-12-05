@@ -3004,6 +3004,22 @@ class ChartEditorState extends MusicBeatState
 	function doSave():Void
 	{
 		#if sys
+		// The game's own files are never changed: a song from the game (or another mod) is saved into the mod you
+		// are working on, every difficulty, so the copy is complete
+		var target = Paths.saveTarget(s.chartDir + "/" + chartFileName(s.songId, s.curDiff), "data/" + s.songId + "/x");
+		var targetDir = target.substr(0, target.lastIndexOf("/"));
+		if (targetDir != s.chartDir)
+		{
+			var oldEvents = s.chartDir + "/events.json";
+			s.chartDir = targetDir;
+			for (d in s.diffs)
+				s.savedVersions.set(d, -1);
+			if (!sys.FileSystem.exists(targetDir))
+				sys.FileSystem.createDirectory(targetDir);
+			if (sys.FileSystem.exists(oldEvents) && !sys.FileSystem.exists(targetDir + "/events.json"))
+				sys.io.File.copy(oldEvents, targetDir + "/events.json");
+			toast.show("Saved as a copy in " + targetDir + " (the original is not changed)", UI.TEXT, 4);
+		}
 		var saved = 0;
 		for (d in s.diffs)
 		{
