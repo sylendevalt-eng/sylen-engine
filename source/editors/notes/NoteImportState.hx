@@ -309,7 +309,7 @@ class NoteImportState extends MusicBeatState
 			var b = boxes.get(anim);
 			boxes.set(anim, {w: Std.int(Math.max(b == null ? 0 : b.w, f.bmp.width)), h: Std.int(Math.max(b == null ? 0 : b.h, f.bmp.height))});
 		}
-		var xml = ['<?xml version="1.0" encoding="utf-8"?>', '<TextureAtlas imagePath="$n.png">', '\t<!-- Made with the Claude Engine Note Editor -->'];
+		var xml = ['<?xml version="1.0" encoding="utf-8"?>', '<TextureAtlas imagePath="$n.png">', '\t<!-- Made with the SylenEngine Note Editor -->'];
 		for (i in 0...frames.length)
 		{
 			var f = frames[i], s = spots[i];

@@ -160,7 +160,7 @@ class ChartChecker
 			if (n.type != "" && ChartDefs.NOTE_TYPES.indexOf(n.type) < 0)
 				unknownTypes.set(n.type, true);
 		for (t in unknownTypes.keys())
-			out.push({level: INFO, message: 'Note type "$t" is custom. It is kept in the chart, but plays as a normal note in Claude Engine.', time: -1, notes: []});
+			out.push({level: INFO, message: 'Note type "$t" is custom. It is kept in the chart, but plays as a normal note in SylenEngine.', time: -1, notes: []});
 
 		var unknownEvents:Map<String, Bool> = new Map();
 		for (e in chart.events)
@@ -169,7 +169,7 @@ class ChartChecker
 		for (n in unknownEvents.keys())
 			out.push({
 				level: INFO,
-				message: 'Event "$n" is saved with the chart, but Claude Engine\'s gameplay does not act on it yet.',
+				message: 'Event "$n" is saved with the chart, but SylenEngine\'s gameplay does not act on it yet.',
 				time: -1,
 				notes: []
 			});

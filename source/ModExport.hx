@@ -7,7 +7,7 @@ using StringTools;
 
 /**
 	Stage 1.5 Phase 8: export one mod as a .zip that works when unpacked into another
-	Claude Engine's mods/ folder.
+	SylenEngine's mods/ folder.
 
 	A mod folder (mods/<Name>/) is packed whole. Files its songs use that sit in the shared
 	mods/ folder instead (characters, pictures, stages, audio…) are added too, so the zip is

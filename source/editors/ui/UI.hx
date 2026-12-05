@@ -12,7 +12,7 @@ import flixel.util.FlxColor;
 using StringTools;
 
 /**
-	Claude Engine editor UI kit.
+	SylenEngine editor UI kit.
 
 	Small, consistent widgets shared by every editor (chart, character, stage,
 	dialogue...). Everything is drawn in screen space with the default camera.

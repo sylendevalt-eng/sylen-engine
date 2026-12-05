@@ -216,6 +216,12 @@ class EventForms
 			{label: "Sings", slot: "v2:sing", kind: "choice", options: ["Along with its side=along", "Only notes marked for it=marked"], tip: "Marked: notes with the note type \"Sing: name\"."}
 		],
 		"Remove Character" => [{label: "Name (id)", slot: "v1", kind: "text", tip: "Blank = every added character."}],
+		"Change Key Amount" => [
+			{label: "Keys (both sides)", slot: "v1", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Off = set each side below instead."},
+			{label: "Opponent keys", slot: "v2:opponent", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Only the opponent's side (off = as above / unchanged)."},
+			{label: "Player keys", slot: "v2:player", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Only your side (off = as above / unchanged)."},
+			{label: "Change time (s)", slot: "v2:time", kind: "opt", def: 0.4, step: 0.1, min: 0, max: 5, decimals: 2, tip: "How long the old arrows take to fade and the new ones to slide in."}
+		],
 		"Follow Group" => [
 			who("Who follows"),
 			{label: "Stop following", slot: "v2!stop", kind: "check", tip: "Tick to make these groups stop following."},

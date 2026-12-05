@@ -1,4 +1,4 @@
-# Claude Engine – Files, folders and mods
+# SylenEngine – Files, folders and mods
 
 ## Where things live
 The game's own files are in `assets/`. Mods go in `mods/` next to the game. Both use the same layout (the same idea as Psych Engine):
@@ -40,7 +40,7 @@ So a mod replaces a base file just by having the same path. Mod folders are used
 
 - `objects` are drawn in order. Types: `sprite`, `animatedSprite`, `square`, plus the layer markers `gfGroup`, `dadGroup`, `boyfriendGroup` (where each character is drawn).
 - **Every object has a `name`.** The base stages' moving parts are found by name: `halloweenBG` (lightning), `win0`–`win4` and `train` (Philly), `dancer0`–`dancer4`, `fastCar`, `limo` (limo), `upperBoppers`, `bottomBoppers`, `santa` (mall), `bgGirls` (school). A custom stage that uses these names gets the same animations.
-- Claude Engine extra (Psych ignores it): `"visible": false` hides an object at the start.
+- SylenEngine extra (Psych ignores it): `"visible": false` hides an object at the start.
 - The stage comes from the chart's `stage` field; if empty, the base-game song decides (like Psych).
 
 ## Code map (for future features)

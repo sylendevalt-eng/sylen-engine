@@ -466,7 +466,15 @@ class NoteTypeEditorState extends MusicBeatState
 		if (hit)
 		{
 			row(g, y, "Who");
-			dropField(g, x, y, 150, p + "who", ["The singer", "Girlfriend", "Singer + Girlfriend"], [null, "gf", "both"], "Who animates");
+			var whoLabels:Array<String> = ["The singer", "Girlfriend", "Singer + Girlfriend"];
+			var whoValues:Array<Dynamic> = [null, "gf", "both"];
+			// an added character (Add Character trigger) by its name
+			for (c in editors.AssetPicker.AssetLists.files("characters", ".json"))
+			{
+				whoLabels.push(c.name);
+				whoValues.push(c.name);
+			}
+			dropField(g, x, y, 150, p + "who", whoLabels, whoValues, "Who animates: the side's singer, Girlfriend, or a character added with Add Character (by its name)");
 			y += 30;
 		}
 		row(g, y, "Camera shake");

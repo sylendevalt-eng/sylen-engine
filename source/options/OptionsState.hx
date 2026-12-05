@@ -99,6 +99,13 @@ class OptionsState extends MusicBeatState
 						set: function(v) Settings.middlescroll = v
 					},
 					{
+						name: "Key hints on key changes",
+						desc: "When a song changes how many arrows you play, show which keys play them for a moment.",
+						kind: TOGGLE,
+						get: function() return Settings.keyHints,
+						set: function(v) Settings.keyHints = v
+					},
+					{
 						name: "Modcharts",
 						desc: "Songs can move, spin and hide your arrows (modcharts). Turn off to always play with still arrows.",
 						kind: TOGGLE,

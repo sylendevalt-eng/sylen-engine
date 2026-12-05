@@ -17,7 +17,7 @@ import stages.StageData;
 using StringTools;
 
 /**
-	Claude Engine character editor.
+	SylenEngine character editor.
 
 	Left: settings in three tabs (Character, Animation, Look).
 	Middle: a live preview of the character on a stage, next to the other characters,
@@ -487,7 +487,7 @@ class CharacterEditorState extends MusicBeatState
 				else
 					doc.data.note_splash = v == "None" ? "none" : v;
 			});
-		}, "Splash shown when this character hits a note (Claude Engine only)");
+		}, "Splash shown when this character hits a note (SylenEngine only)");
 		g.add(splashDrop);
 		y += 34;
 		g.add(UI.rect(x, y - 6, 280, 1, UI.BORDER));

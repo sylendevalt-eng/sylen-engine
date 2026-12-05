@@ -68,7 +68,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var camForced:Bool = false;
 	/** -1 none yet, 0 Boyfriend, 1 opponent, 2 Girlfriend **/
 	public var camTarget:Int = -1;
-	/** Song-wide settings of older charts (Claude Engine 2026-11-28 build). Not used with Character Camera triggers. **/
+	/** Song-wide settings of older charts (SylenEngine 2026-11-28 build). Not used with Character Camera triggers. **/
 	public var camSettings:CameraSettings;
 	/** The chart has Character Camera triggers: they decide where the camera looks. **/
 	public var useCharTriggers:Bool = false;
@@ -724,7 +724,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 					}
 				}
 			case "Camera Settings":
-				// Older Claude Engine charts (song-wide camera settings, changed from here on)
+				// Older SylenEngine charts (song-wide camera settings, changed from here on)
 				var cs = camSettings.side(v1);
 				cs.applyText(v2);
 				var isBf = cs == camSettings.bf;

@@ -69,5 +69,5 @@ jobs:
       - name: Upload game
         uses: actions/upload-artifact@v4
         with:
-          name: ClaudeEngine-Windows
+          name: SylenEngine-Windows
           path: export/release/windows/bin

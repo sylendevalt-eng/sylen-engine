@@ -47,7 +47,7 @@ class CameraSide
 		y = 0;
 	}
 
-	/** True if the move should be animated by Claude Engine rather than the original follow. **/
+	/** True if the move should be animated by SylenEngine rather than the original follow. **/
 	public inline function customMove():Bool
 		return ease != "default" || time >= 0;
 

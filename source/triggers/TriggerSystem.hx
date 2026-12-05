@@ -255,6 +255,20 @@ class TriggerSystem
 			groups.get(g).push(t);
 	}
 
+	/** Take a sprite out of every group (it is going away). **/
+	public function removeSprite(spr:FlxSprite):Void
+	{
+		var t = byObject.get(spr);
+		if (t == null)
+			return;
+		for (g in groups)
+			g.remove(t);
+		byObject.remove(spr);
+		changes = changes.filter(function(c) return c.t != t);
+		for (r in repeats)
+			r.targets.remove(t);
+	}
+
 	public function addCamera(group:String, cam:FlxCamera):Void
 	{
 		var g = group.toLowerCase();

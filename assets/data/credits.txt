@@ -1,4 +1,4 @@
-Claude Engine
+SylenEngine
 SylenPaws::bf::Made by SylenPaws::::FF9271FD
 Claude::face::Coded with Claude (Anthropic)::https://www.anthropic.com::FFD97757
 The Funkin' Crew
@@ -7,6 +7,6 @@ PhantomArcade::::Animator of Friday Night Funkin'::https://twitter.com/PhantomAr
 evilsk8r::::Artist of Friday Night Funkin'::https://twitter.com/evilsk8r::FF53E52C
 Kawai Sprite::::Composer of Friday Night Funkin'::https://twitter.com/kawaisprite::FF6475F3
 Thanks to
-Psych Engine Team::::Chart, week and mod formats Claude Engine works with::https://github.com/ShadowMario/FNF-PsychEngine::FFC30085
+Psych Engine Team::::Chart, week and mod formats SylenEngine works with::https://github.com/ShadowMario/FNF-PsychEngine::FFC30085
 Kade Engine::::Ideas for options and gameplay::https://github.com/KadeDev/Kade-Engine::FF4DB6FF
-HaxeFlixel::::The game framework Claude Engine is built on::https://haxeflixel.com::FF3B7CC8
+HaxeFlixel::::The game framework SylenEngine is built on::https://haxeflixel.com::FF3B7CC8

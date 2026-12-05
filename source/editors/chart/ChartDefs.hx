@@ -3,10 +3,10 @@ package editors.chart;
 /**
 	Built-in event and note type names. Names match Psych Engine 1.0 exactly so
 	charts move between the two engines without changes. Descriptions are
-	Claude Engine's own and show in the editor's Event panel.
+	SylenEngine's own and show in the editor's Event panel.
 
 	Custom events and note types can be typed in by name; the editor keeps them
-	even if Claude Engine does not know what they do yet.
+	even if SylenEngine does not know what they do yet.
 **/
 class ChartDefs
 {
@@ -176,6 +176,12 @@ class ChartDefs
 			v2: "(unused)"
 		},
 		{
+			name: "Change Key Amount",
+			info: "From here on, the arrows change to a different number of lanes (both sides, or each its own). The old arrows fade while the new ones slide in; the grid's lanes change from this point. Give the player a moment without notes around it.",
+			v1: "Keys for both sides (1-9)",
+			v2: "opponent=N player=N time=0.4"
+		},
+		{
 			name: "Alt Idle Animation",
 			info: "Add a suffix to a character's idle animation (e.g. '-alt').",
 			v1: "Character: Dad, BF or GF",
@@ -261,7 +267,7 @@ class ChartDefs
 
 	public static inline var PSYCH_ENTRY:String = "Psych events…";
 
-	/** Claude Engine's events (the main list). **/
+	/** SylenEngine's events (the main list). **/
 	public static function mainEventNames():Array<String>
 		return [for (e in EVENTS) if (PSYCH.indexOf(e.name) < 0) e.name];
 
@@ -282,8 +288,8 @@ class ChartDefs
 		};
 	}
 
-	/** Event names that Claude Engine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
+	/** Event names that SylenEngine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
 	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Position Swap", "Stage Effect", "Countdown", "Move Group", "Rotate Group",
 		"Scale Group", "Fade Group", "Colour Group", "Follow Group", "Screen Flash", "Cinematic Bars", "Character Float", "Health Drain", "Window", "Subtitles",
-		"Add Character", "Remove Character"];
+		"Add Character", "Remove Character", "Change Key Amount"];
 }

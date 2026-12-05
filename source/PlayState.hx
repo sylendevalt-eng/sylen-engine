@@ -137,7 +137,7 @@ class PlayState extends MusicBeatState
 	private var generatedMusic:Bool = false;
 	private var startingSong:Bool = false;
 
-	// ---- Claude Engine: chart editor playtests, events, note types ----
+	// ---- SylenEngine: chart editor playtests, events, note types ----
 	/** Set by the character editor before a test song: the character to go back to. **/
 	public static var charEditorReturn:String = null;
 	var charTest:String = null;
@@ -387,6 +387,14 @@ class PlayState extends MusicBeatState
 		songEvents.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		baseScrollSpeed = SONG.speed;
 		keyCount = NoteLayout.clampKeys(SONG.keys == null ? 4 : SONG.keys);
+		oppKeys = plrKeys = keyCount;
+		laneStride = SONG.stride != null && SONG.stride > keyCount ? NoteLayout.clampKeys(SONG.stride) : keyCount;
+		keyChanges = [];
+		if (Song.lastChart != null)
+			for (e in Song.lastChart.events)
+				if (e.name == chart.ChartData.Chart.KEY_CHANGE)
+					keyChanges.push({time: e.time, counts: chart.ChartData.Chart.keyChange(e)});
+		keyChanges.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		if (options.Settings.scrollSpeed > 0)
 			SONG.speed = baseScrollSpeed = options.Settings.scrollSpeed;
 		Conductor.safeZoneOffset = options.Settings.hitWindow;
@@ -1031,6 +1039,116 @@ class PlayState extends MusicBeatState
 		}
 	}
 
+	// ---- Change Key Amount ----
+	var oppKeys:Int = 4;
+	var plrKeys:Int = 4;
+	/** Lanes per side the chart numbers its notes with. **/
+	var laneStride:Int = 4;
+	var keyChanges:Array<{time:Float, counts:Array<Int>}> = [];
+	var keyHints:Array<FlxText> = [];
+
+	/** Lanes a side has at a song time. side: 0 opponent, 1 player. **/
+	function keysAt(time:Float, side:Int):Int
+	{
+		var k = NoteLayout.clampKeys(SONG.keys == null ? 4 : SONG.keys);
+		for (c in keyChanges)
+			if (c.time <= time + 0.5 && c.counts[side] > 0)
+				k = c.counts[side];
+		return k;
+	}
+
+	/** The arrows change: the old ones fade out while the new ones slide in. **/
+	function changeKeys(v1:String, v2:String, instant:Bool):Void
+	{
+		var counts = chart.ChartData.Chart.keyChange(new chart.ChartData.ChartEvent(0, "", v1, v2));
+		var p = TriggerSystem.params(v2);
+		var secs = p.exists("time") ? Std.parseFloat(p.get("time")) : 0.4;
+		if (Math.isNaN(secs) || instant)
+			secs = instant ? 0 : 0.4;
+		for (side in 0...2)
+		{
+			var k = counts[side];
+			if (k <= 0 || k == (side == 1 ? plrKeys : oppKeys))
+				continue;
+			var group = side == 1 ? playerStrums : opponentStrums;
+			for (old in group.members.copy())
+			{
+				if (old == null)
+					continue;
+				group.remove(old, true);
+				triggers.removeSprite(old);
+				var o = old;
+				if (secs <= 0)
+				{
+					strumLineNotes.remove(o, true);
+					o.destroy();
+				}
+				else
+					FlxTween.tween(o, {alpha: 0, y: o.y + (options.Settings.downscroll ? 30 : -30)}, secs, {
+						ease: FlxEase.quadIn,
+						onComplete: function(_)
+						{
+							strumLineNotes.remove(o, true);
+							o.destroy();
+						}
+					});
+			}
+			if (side == 1)
+				plrKeys = keyCount = k;
+			else
+				oppKeys = k;
+			for (i in 0...k)
+			{
+				var st = new StrumNote(strumXFor(k, i, side), strumLine.y, i, k, NoteSkins.usePixel());
+				st.cameras = [camHUD];
+				if (options.Settings.middlescroll && side == 0)
+					st.visible = false;
+				if (secs > 0)
+				{
+					var y = st.y;
+					st.y += options.Settings.downscroll ? -30 : 30;
+					st.alpha = 0;
+					FlxTween.tween(st, {alpha: 1, y: y}, secs, {ease: FlxEase.quadOut, startDelay: secs * 0.5});
+				}
+				group.add(st);
+				strumLineNotes.add(st);
+				triggers.addSprite(side == 1 ? "playerStrums" : "opponentStrums", st);
+				triggers.addSprite("strums", st);
+				triggers.addSprite((side == 1 ? "boyfriend arrow " : "opponent arrow ") + (i + 1), st);
+				if (side == 1)
+					triggers.addSprite("player arrow " + (i + 1), st);
+			}
+			if (side == 1)
+				showKeyHints(k);
+		}
+	}
+
+	/** Under your arrows: which keys play them now (Options can turn this off). **/
+	function showKeyHints(k:Int):Void
+	{
+		for (t in keyHints)
+		{
+			remove(t, true);
+			t.destroy();
+		}
+		keyHints = [];
+		if (!options.Settings.keyHints || botplayOn)
+			return;
+		for (i in 0...playerStrums.members.length)
+		{
+			var st = playerStrums.members[i];
+			var name = options.NoteKeybinds.prettyKey(options.NoteKeybinds.get(k, i, 0));
+			var t = new FlxText(0, 0, 80, name, 20);
+			t.setFormat("assets/fonts/vcr.ttf", 20, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+			t.cameras = [camHUD];
+			t.x = strumXFor(k, i, 1) + NoteLayout.spacing(k) / 2 - 40;
+			t.y = options.Settings.downscroll ? strumLine.y - 34 : strumLine.y + NoteLayout.spacing(k) + 6;
+			add(t);
+			keyHints.push(t);
+			FlxTween.tween(t, {alpha: 0}, 0.6, {startDelay: 2.2});
+		}
+	}
+
 	/** Song dialogue plays in story mode, and in Freeplay when the option is on (never in editor tests). **/
 	function dialogueAllowed():Bool
 		return (isStoryMode || options.Settings.freeplayDialogue) && !editorTest && charTest == null && !stageTest;
@@ -1149,6 +1267,9 @@ class PlayState extends MusicBeatState
 	{
 		inCutscene = false;
 
+		// starting mid-song: the key amount at that point
+		oppKeys = keysAt(testStart, 0);
+		plrKeys = keyCount = keysAt(testStart, 1);
 		generateStaticArrows(0);
 		generateStaticArrows(1);
 		loadModchart();
@@ -1357,17 +1478,21 @@ class PlayState extends MusicBeatState
 			for (songNotes in section.sectionNotes)
 			{
 				var daStrumTime:Float = songNotes[0];
-				var daNoteData:Int = Std.int(songNotes[1] % keyCount);
+				var daNoteData:Int = Std.int(songNotes[1] % laneStride);
 				if (daStrumTime < testStart - 1)
 					continue;
 				var daType:String = songNotes.length > 3 && songNotes[3] != null ? Std.string(songNotes[3]) : "";
 
 				var gottaHitNote:Bool = section.mustHitSection;
 
-				if (songNotes[1] >= keyCount)
+				if (songNotes[1] >= laneStride)
 				{
 					gottaHitNote = !section.mustHitSection;
 				}
+				// lanes the note's side has at that moment (Change Key Amount)
+				var noteKeys = keysAt(daStrumTime, gottaHitNote ? 1 : 0);
+				if (daNoteData >= noteKeys)
+					daNoteData = noteKeys - 1;
 
 				var oldNote:Note;
 				if (unspawnNotes.length > 0)
@@ -1375,7 +1500,7 @@ class PlayState extends MusicBeatState
 				else
 					oldNote = null;
 
-				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote, false, -1, daType);
+				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote, false, noteKeys, daType);
 				swagNote.sustainLength = songNotes[2];
 				if (swagNote.typeData != null)
 					typesInSong.set(daType, true);
@@ -1390,7 +1515,8 @@ class PlayState extends MusicBeatState
 				{
 					oldNote = unspawnNotes[Std.int(unspawnNotes.length - 1)];
 
-					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true, -1, daType);
+					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true, noteKeys,
+						daType);
 					sustainNote.scrollFactor.set();
 					unspawnNotes.push(sustainNote);
 
@@ -1415,17 +1541,24 @@ class PlayState extends MusicBeatState
 		return FlxSort.byValues(FlxSort.ASCENDING, Obj1.strumTime, Obj2.strumTime);
 	}
 
+	/** Where a side's arrow goes with k lanes (middlescroll: your arrows in the middle). **/
+	function strumXFor(k:Int, i:Int, player:Int):Float
+	{
+		var sx = NoteLayout.strumX(k, i, player);
+		if (options.Settings.middlescroll)
+		{
+			var first = NoteLayout.strumX(k, 0, 0), last = NoteLayout.strumX(k, k - 1, 0) + NoteLayout.spacing(k);
+			sx = NoteLayout.strumX(k, i, 0) + (FlxG.width / 2 - (first + last) / 2);
+		}
+		return sx;
+	}
+
 	private function generateStaticArrows(player:Int):Void
 	{
+		var keyCount = player == 1 ? plrKeys : oppKeys;
 		for (i in 0...keyCount)
 		{
-			var sx = NoteLayout.strumX(keyCount, i, player);
-			if (options.Settings.middlescroll)
-			{
-				// Your arrows in the middle; the opponent's are hidden
-				var first = NoteLayout.strumX(keyCount, 0, 0), last = NoteLayout.strumX(keyCount, keyCount - 1, 0) + NoteLayout.spacing(keyCount);
-				sx = NoteLayout.strumX(keyCount, i, 0) + (FlxG.width / 2 - (first + last) / 2);
-			}
+			var sx = strumXFor(keyCount, i, player);
 			var babyArrow = new StrumNote(sx, strumLine.y, i, keyCount, NoteSkins.usePixel());
 			if (options.Settings.middlescroll && player == 0)
 				babyArrow.visible = false;
@@ -1740,7 +1873,7 @@ class PlayState extends MusicBeatState
 			FlxG.switchState(editors.chart.ChartEditorState.openSong(SONG.song, diffs[storyDifficulty], Math.max(0, Conductor.songPosition)));
 	}
 
-	/** Run chart events (Psych 1.0 names) whose time has come. Events Claude Engine doesn't know are skipped. **/
+	/** Run chart events (Psych 1.0 names) whose time has come. Events SylenEngine doesn't know are skipped. **/
 	function processEvents():Void
 	{
 		while (songEvents.length > 0 && songEvents[0].time <= Conductor.songPosition)
@@ -1753,6 +1886,7 @@ class PlayState extends MusicBeatState
 					scene.runEvent(e.name, e.value1, e.value2, e.time, true);
 				else if (e.name == "Health Drain" || e.name == "Window")
 					runEvent(e.name, e.value1, e.value2);
+
 				continue;
 			}
 			try
@@ -1786,6 +1920,8 @@ class PlayState extends MusicBeatState
 			case "Countdown":
 				// v2 "nosound" = pictures only
 				playCountdown(v2 == null || v2.indexOf("nosound") < 0);
+			case "Change Key Amount":
+				changeKeys(v1, v2, false);
 			case "Health Drain":
 				var p = TriggerSystem.params(v2);
 				var a = v1 == null ? "" : v1.trim().toLowerCase();
@@ -2544,8 +2680,8 @@ class PlayState extends MusicBeatState
 		if (strum == null || options.Settings.lowEnd)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7,
-			color != null ? color : NoteArt.shownColor(keyCount, lane));
+		var k = strum.keys;
+		splash.setup(strum, NoteLayout.splashColor(k, lane), hurt, skin, NoteLayout.scale(k) / 0.7, color != null ? color : NoteArt.shownColor(k, lane));
 		grpNoteSplashes.add(splash);
 	}
 
@@ -3039,7 +3175,7 @@ class PlayState extends MusicBeatState
 		{
 			if (c == null)
 				continue;
-			var sing = NoteLayout.singAnim(keyCount, note.noteData);
+			var sing = NoteLayout.singAnim(note.keys, note.noteData);
 			switch (anim)
 			{
 				case "none":

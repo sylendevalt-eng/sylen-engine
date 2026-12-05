@@ -18,7 +18,7 @@ typedef HubEntry =
 }
 
 /**
-	All of Claude Engine's editors in one place (7 in the main menu). Editors return here when closed.
+	All of SylenEngine's editors in one place (7 in the main menu). Editors return here when closed.
 	To add an editor: add an entry to `entries()`.
 **/
 class EditorHubState extends MusicBeatState

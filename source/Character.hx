@@ -29,9 +29,9 @@ typedef CharacterFile =
 	@:optional var flip_x:Bool;
 	@:optional var no_antialiasing:Bool;
 	@:optional var healthbar_colors:Array<Int>;
-	/** Claude Engine: note splash for this character ("" = default, "none" = no splashes). **/
+	/** SylenEngine: note splash for this character ("" = default, "none" = no splashes). **/
 	@:optional var note_splash:String;
-	/** Claude Engine: this file is a costume of another character (editor grouping only). **/
+	/** SylenEngine: this file is a costume of another character (editor grouping only). **/
 	@:optional var costume_of:String;
 }
 

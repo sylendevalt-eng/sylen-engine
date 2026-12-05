@@ -116,7 +116,7 @@ class MenuData
 		if (d.flashColor == null || d.flashColor == "")
 			d.flashColor = "#FD719B";
 		if (d.versionText == null)
-			d.versionText = "Claude Engine v{engine}  (FNF v{fnf})";
+			d.versionText = "SylenEngine v{engine}  (FNF v{fnf})";
 		return d;
 	}
 
@@ -134,7 +134,7 @@ class MenuData
 			{beat: 9, action: "show", text: "{random1}"},
 			{beat: 11, action: "add", text: "{random2}"},
 			{beat: 12, action: "clear"},
-			{beat: 13, action: "add", text: "Claude"},
+			{beat: 13, action: "add", text: "Sylen"},
 			{beat: 14, action: "add", text: "Engine"},
 			{beat: 15, action: "add", text: "by SylenPaws"},
 			{beat: 16, action: "end"}

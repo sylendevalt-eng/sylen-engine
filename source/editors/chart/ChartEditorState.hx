@@ -81,7 +81,7 @@ typedef EditorTestInfo =
 }
 
 /**
-	Claude Engine chart editor.
+	SylenEngine chart editor.
 
 	Layout (1280×720): menu bar on top, settings panel on the left, the song
 	timeline in the middle (opponent lanes left, player lanes right, events
@@ -202,6 +202,7 @@ class ChartEditorState extends MusicBeatState
 	var noteFrames:FlxAtlasFrames;
 	var countdownCheck:UICheckbox;
 	var countdownStyleDrop:UIDropdown;
+	var startCoverCheck:UICheckbox;
 	var copyBackStep:UIStepper;
 	var copySideDrop:UIDropdown;
 	var copyEventsCheck:UICheckbox;
@@ -1013,6 +1014,21 @@ class ChartEditorState extends MusicBeatState
 		}), "The 3-2-1-Go look (empty = automatic: pixel on pixel stages). Make styles in the Countdown Editor.");
 		g.add(countdownStyleDrop);
 		y += 28;
+		startCoverCheck = new UICheckbox(x, y, "Start covered", false, function(v) setMeta("Start cover", function(m)
+		{
+			if (v)
+				m.extraFields.set("startCover", m.extraFields.exists("startCover") ? m.extraFields.get("startCover") : "000000");
+			else
+				m.extraFields.remove("startCover");
+		}), "The song starts behind a solid colour (Screen Flash layer 1) until the first flash on layer 1, e.g. in the pre-song lane.");
+		g.add(startCoverCheck);
+		g.add(new UIButton(x + 146, y - 2, 136, 22, "Cover colour…", function()
+		{
+			var cur = chart.meta.extraFields.exists("startCover") ? Std.string(chart.meta.extraFields.get("startCover")) : "000000";
+			new editors.notes.NoteTypeEditorState.ColorPopup(FlxColor.fromString("#" + cur), function(c) setMeta("Start cover", function(m)
+				m.extraFields.set("startCover", c.toHexString(false, false)))).open();
+		}));
+		y += 26;
 		audioInfo = label(g, x, y, "", true, 284);
 		y += 48;
 		g.add(new UIButton(x, y, 136, 24, "Choose audio…", chooseAudio, "Pick the instrumental (Inst) file. Vocals next to it are found automatically."));
@@ -1203,6 +1219,15 @@ class ChartEditorState extends MusicBeatState
 	function typeChoices():Array<String>
 	{
 		var out = [""].concat(notes.NoteTypes.NoteTypes.list());
+		// one for each character the song adds (Add Character): only that character sings these notes
+		for (e in chart.events)
+			if (e.name == "Add Character")
+			{
+				var p = triggers.TriggerSystem.params(e.value2);
+				var id = p.exists("id") && p.get("id") != "" ? p.get("id") : StringTools.trim(e.value1);
+				if (id != "" && out.indexOf("Sing: " + id) < 0)
+					out.push("Sing: " + id);
+			}
 		out.push("Custom…");
 		return out;
 	}
@@ -1518,11 +1543,11 @@ class ChartEditorState extends MusicBeatState
 			if (playing)
 				audio.play(songTime);
 		}
-		// Undo/redo or switching difficulty can change the key count: follow it.
-		if (chart.meta.keys != gridKeys)
+		// Undo/redo, switching difficulty or a Change Key Amount event can change the lanes: follow it.
+		if (chart.strideKeys() != gridKeys)
 		{
 			finishLiveInput();
-			relayout(chart.meta.keys);
+			relayout(chart.strideKeys());
 			refreshPanels();
 		}
 		draw_timeline();
@@ -2012,8 +2037,11 @@ class ChartEditorState extends MusicBeatState
 				if (at < loadLine() - 0.5)
 					at = preStart(); // the "at load" row
 				var ne = new ChartEvent(at, s.lastEventName, "", "");
+				if (ne.name == Chart.KEY_CHANGE)
+					ne.value1 = Std.string(Std.int(Math.min(NoteLayout.MAX_KEYS, chart.keysAt(at, Chart.PLAYER) + 1)));
 				e.addEvent(ne);
 				history.commit(e);
+				warnBusyKeyChange(ne);
 				selectedEvent = ne;
 				selectTab(3);
 			}
@@ -2066,6 +2094,11 @@ class ChartEditorState extends MusicBeatState
 		if (hoverTime < -0.5)
 		{
 			toast.show("The pre-song lane only takes events (the song starts at 0)", UI.DANGER);
+			return;
+		}
+		if (laneColumn(hoverLane) >= chart.keysAt(hoverTime, laneStrum(hoverLane)))
+		{
+			toast.show("This lane isn't used here (Change Key Amount: " + chart.keysAt(hoverTime, laneStrum(hoverLane)) + " keys)", UI.DANGER);
 			return;
 		}
 		clearSelection();
@@ -2799,7 +2832,8 @@ class ChartEditorState extends MusicBeatState
 		k = NoteLayout.clampKeys(k);
 		if (k == chart.meta.keys)
 			return;
-		var lost = [for (n in chart.notes) if (n.column >= k) n];
+		// notes in lanes the new starting count doesn't have (before any Change Key Amount for their side)
+		var lost = [for (n in chart.notes) if (n.column >= k && !keyChangedBefore(n.time, n.strum)) n];
 		function apply()
 		{
 			finishLiveInput();
@@ -2809,7 +2843,7 @@ class ChartEditorState extends MusicBeatState
 			e.modifyMeta();
 			chart.meta.keys = k;
 			history.commit(e);
-			relayout(k);
+			relayout(chart.strideKeys());
 			refreshAll();
 			toast.show('$k keys' + (lost.length > 0 ? ' (${lost.length} notes removed)' : ''), null, 1.5);
 		}
@@ -2819,6 +2853,26 @@ class ChartEditorState extends MusicBeatState
 				"Cancel").onClose = function() refreshPanels();
 		else
 			apply();
+	}
+
+	function keyChangedBefore(time:Float, strum:Int):Bool
+	{
+		var side = strum == Chart.PLAYER ? 1 : 0;
+		for (e in chart.events)
+			if (e.name == Chart.KEY_CHANGE && e.time <= time + 0.5 && Chart.keyChange(e)[side] > 0)
+				return true;
+		return false;
+	}
+
+	/** A Change Key Amount right next to notes is hard to play: say so. **/
+	function warnBusyKeyChange(ev:ChartEvent):Void
+	{
+		if (ev == null || ev.name != Chart.KEY_CHANGE)
+			return;
+		var beat = 60000 / chart.bpmAtTime(ev.time);
+		var near = [for (n in chart.notes) if (Math.abs(n.time - ev.time) < beat) n].length;
+		if (near > 0)
+			toast.show("Busy spot: " + near + " note" + (near == 1 ? "" : "s") + " within a beat of this key change. Leave the player a moment to adjust.", UI.WARN, 4);
 	}
 
 	function setMeta(label:String, f:ChartMeta->Void):Void
@@ -4022,7 +4076,7 @@ class ChartEditorState extends MusicBeatState
 			if (choice == null || choice == "")
 				return;
 			var r = ModExport.export(choice);
-			var msg = 'Saved ${r.zip} (${r.count} files).\nUnzip it into another Claude Engine\'s mods folder to play it.';
+			var msg = 'Saved ${r.zip} (${r.count} files).\nUnzip it into another SylenEngine\'s mods folder to play it.';
 			if (r.missing.length > 0)
 				msg += "\n\nThese are used by the songs but couldn't be found anywhere:\n• " + r.missing.slice(0, 10).join("\n• ")
 					+ (r.missing.length > 10 ? '\n…and ${r.missing.length - 10} more' : "");
@@ -4325,6 +4379,7 @@ class ChartEditorState extends MusicBeatState
 		voicesCheck.checked = m.needsVoices;
 		countdownCheck.checked = m.extraFields.get("countdown") != false;
 		countdownStyleDrop.setSelected(m.extraFields.exists("countdownStyle") ? Std.string(m.extraFields.get("countdownStyle")) : "");
+		startCoverCheck.checked = m.extraFields.exists("startCover");
 		var info = "Instrumental: " + shortPath(s.instPath);
 		if (s.vocalFiles.length == 0)
 			info += "\nVocals: none found";
@@ -4377,7 +4432,7 @@ class ChartEditorState extends MusicBeatState
 		// Event tab
 		evPlaceDrop.setSelected(s.lastEventName);
 		var info = ChartDefs.eventInfo(s.lastEventName);
-		evInfo.text = info.info + (ChartDefs.SUPPORTED_IN_GAME.indexOf(info.name) < 0 ? "\n(Saved for Psych; no effect in Claude Engine yet.)" : "");
+		evInfo.text = info.info + (ChartDefs.SUPPORTED_IN_GAME.indexOf(info.name) < 0 ? "\n(Saved for Psych; no effect in SylenEngine yet.)" : "");
 		if (selectedEvent == null)
 		{
 			evTitle.text = "No event selected (click one in the events lane)";
@@ -4597,6 +4652,33 @@ class ChartEditorState extends MusicBeatState
 			la.color = 0xFFCDB8F0;
 			la.x = GX + OPP_X + 6;
 			la.y = GY + ltop + Math.abs(yl - ya) / 2 - 8;
+		}
+
+		// Lanes a side doesn't have at that time (Change Key Amount) are greyed out
+		if (gridKeys > chart.meta.keys || Lambda.exists(chart.events, function(ev) return ev.name == Chart.KEY_CHANGE))
+		{
+			var cuts = [tStart];
+			for (ev in chart.events)
+				if (ev.name == Chart.KEY_CHANGE && ev.time > tStart && ev.time < tEnd)
+					cuts.push(ev.time);
+			cuts.push(tEnd);
+			for (ci in 0...cuts.length - 1)
+			{
+				var ya = yOfTime(cuts[ci]), yb = yOfTime(cuts[ci + 1]);
+				var top = Math.min(ya, yb), h = Math.abs(yb - ya);
+				for (strum in [Chart.OPPONENT, Chart.PLAYER])
+				{
+					var k = chart.keysAt(cuts[ci] + 0.6, strum);
+					if (k < gridKeys)
+						fill(px, laneX(strum, k), top, (gridKeys - k) * LANE, h, 0xFF101114);
+				}
+			}
+			for (ev in chart.events)
+				if (ev.name == Chart.KEY_CHANGE && ev.time >= tStart && ev.time <= tEnd)
+				{
+					var y = yOfTime(ev.time);
+					fill(px, OPP_X, y, PLR_X + gridKeys * LANE - OPP_X, 2, UI.WARN);
+				}
 		}
 
 		// Sections: shade, camera stripe, labels

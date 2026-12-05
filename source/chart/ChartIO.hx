@@ -15,7 +15,7 @@ using StringTools;
 	   events stored as notes with lane -1, trailing junk after the JSON)
 	 - a separate `events.json` (Psych) merged into a chart
 
-	Writes: Psych Engine 1.0 format, so charts made in Claude Engine also play in Psych.
+	Writes: Psych Engine 1.0 format, so charts made in SylenEngine also play in Psych.
 **/
 class ChartIO
 {
@@ -41,6 +41,8 @@ class ChartIO
 	}
 
 	/** Parse chart text of any supported format. Throws a readable message if it is not a chart. **/
+	static var stride:Int = 0;
+
 	public static function parse(raw:String, ?sourcePath:String):Chart
 	{
 		lastWarnings = [];
@@ -72,21 +74,26 @@ class ChartIO
 		chart.sourceFormat = isV1 ? "psych_v1" : "legacy";
 
 		readMeta(chart, song);
-		// The Claude Engine extra file (<chart>.claude.json) wins over anything in the chart itself.
+		// The SylenEngine extra file (<chart>.claude.json) wins over anything in the chart itself.
 		var extras = readExtras(sourcePath);
 		if (extras != null)
 		{
 			var k = toFloat(Reflect.field(extras, "keys"));
 			if (!Math.isNaN(k))
 				chart.meta.keys = Std.int(k);
+			var st = toFloat(Reflect.field(extras, "stride"));
+			if (!Math.isNaN(st) && st > 0)
+				stride = Std.int(st);
 			chart.meta.camera = CameraSettings.fromJson(Reflect.field(extras, "camera"));
 		}
 		if (chart.meta.keys < NoteLayout.MIN_KEYS || chart.meta.keys > NoteLayout.MAX_KEYS)
 		{
-			lastWarnings.push('The chart asks for ${chart.meta.keys} keys; Claude Engine supports 1 to 9. Using ${NoteLayout.clampKeys(chart.meta.keys)}.');
+			lastWarnings.push('The chart asks for ${chart.meta.keys} keys; SylenEngine supports 1 to 9. Using ${NoteLayout.clampKeys(chart.meta.keys)}.');
 			chart.meta.keys = NoteLayout.clampKeys(chart.meta.keys);
 		}
-		var K = chart.meta.keys;
+		// Lanes per side in the file: more than the starting count when the song changes key amount later
+		var K = stride > chart.meta.keys ? NoteLayout.clampKeys(stride) : chart.meta.keys;
+		stride = 0;
 
 		var sections:Array<Dynamic> = Reflect.field(song, "notes");
 		var secIndex = 0;
@@ -438,7 +445,7 @@ class ChartIO
 			var i = chart.sectionAtTime(n.time);
 			if (i >= secNotes.length)
 				i = secNotes.length - 1;
-			var lane = n.column + (n.strum == Chart.PLAYER ? 0 : chart.meta.keys);
+			var lane = n.column + (n.strum == Chart.PLAYER ? 0 : chart.strideKeys());
 			var parts = [num(n.time), Std.string(lane), num(n.length)];
 			if (n.type != null && n.type.length > 0)
 				parts.push(Json.stringify(n.type));
@@ -499,15 +506,17 @@ class ChartIO
 	/** What a chart's extra file holds (null when it needs none: 4 keys and default camera). **/
 	public static function extrasFor(chart:Chart):Dynamic
 	{
-		if (chart.meta.keys == 4 && chart.meta.camera.isDefault())
+		if (chart.meta.keys == 4 && chart.meta.camera.isDefault() && chart.strideKeys() == 4)
 			return null;
 		var d:Dynamic = {keys: chart.meta.keys};
+		if (chart.strideKeys() != chart.meta.keys)
+			d.stride = chart.strideKeys();
 		if (!chart.meta.camera.isDefault())
 			d.camera = chart.meta.camera.toJson();
 		return d;
 	}
 
-	/** Claude Engine's extra settings for a chart (key count…), or null if there is no extra file. **/
+	/** SylenEngine's extra settings for a chart (key count…), or null if there is no extra file. **/
 	public static function readExtras(chartPath:String):Dynamic
 	{
 		var p = extrasPath(chartPath);
@@ -551,9 +560,13 @@ class ChartIO
 			catch (e:Dynamic)
 				data = {};
 		}
-		else if (chart.meta.keys == 4 && chart.meta.camera.isDefault())
+		else if (chart.meta.keys == 4 && chart.meta.camera.isDefault() && chart.strideKeys() == 4)
 			return;
 		Reflect.setField(data, "keys", chart.meta.keys);
+		if (chart.strideKeys() != chart.meta.keys)
+			Reflect.setField(data, "stride", chart.strideKeys());
+		else
+			Reflect.deleteField(data, "stride");
 		if (chart.meta.camera.isDefault())
 			Reflect.deleteField(data, "camera");
 		else
@@ -630,7 +643,7 @@ class ChartIO
 				i = secs.length - 1;
 			var sec = secs[i];
 			var isPlayer = n.strum == Chart.PLAYER;
-			var lane = n.column + ((isPlayer == sec.mustHitSection) ? 0 : chart.meta.keys);
+			var lane = n.column + ((isPlayer == sec.mustHitSection) ? 0 : chart.strideKeys());
 			sec.sectionNotes.push([n.time, lane, n.length, n.type]);
 		}
 		return {
@@ -645,12 +658,14 @@ class ChartIO
 			stage: chart.meta.stage,
 			offset: chart.meta.offset,
 			keys: chart.meta.keys,
+			stride: chart.strideKeys(),
 			camera: chart.meta.camera.toJson(),
 			// Psych note skin fields (kept in extraFields, written back unchanged when saving)
 			arrowSkin: chart.meta.extraFields.exists("arrowSkin") ? Std.string(chart.meta.extraFields.get("arrowSkin")) : null,
 			splashSkin: chart.meta.extraFields.exists("splashSkin") ? Std.string(chart.meta.extraFields.get("splashSkin")) : null,
 			countdown: chart.meta.extraFields.get("countdown") != false,
 			countdownStyle: extraString(chart, "countdownStyle"),
+			startCover: extraString(chart, "startCover"),
 			artist: extraString(chart, "artist"),
 			charter: extraString(chart, "charter"),
 			validScore: true

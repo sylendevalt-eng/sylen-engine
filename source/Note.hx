@@ -25,7 +25,7 @@ class Note extends FlxSprite
 
 	public var noteScore:Float = 1;
 
-	/** Psych-style note type ("" = normal). Kept even when Claude Engine has no special behaviour for it. **/
+	/** Psych-style note type ("" = normal). Kept even when SylenEngine has no special behaviour for it. **/
 	public var noteType:String = "";
 
 	/** The note type's settings (null = normal note). **/

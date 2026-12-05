@@ -1,5 +1,5 @@
 #!/bin/bash
-# Drive the Linux build of Claude Engine under a virtual screen and take screenshots.
+# Drive the Linux build of SylenEngine under a virtual screen and take screenshots.
 # usage: run.sh <prefix> step...      (screenshots go to $OUT, default /tmp/ce-shots)
 #   steps: "sleep N" | "click X Y" | "rclick X Y" | "move X Y" | "wheel N" (N down, -N up) | "drag X1 Y1 X2 Y2" | "cdrag X1 Y1 X2 Y2"
 #          "key K" (K can be ctrl+z, shift+Up…) | "down K" / "up K" (hold, release) | "type TEXT" | "shot NAME"
@@ -7,7 +7,7 @@
 #      SET="downscroll=true,..." overrides settings, TRACE=1 logs audio sync once a second, CAM=1 logs the game camera 20×/s, BOT=1 plays the player's notes automatically, GDB=1 runs under gdb (crash backtrace in the log), BIN=<dir> EXE=<name> pick another build,
 #      WAIT=<sec> startup wait (default 6), POSES=<dir> opens the pose importer.
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-BIN=${BIN:-$REPO/export/release/linux/bin}; EXE=${EXE:-ClaudeEngine}; OUT=${OUT:-/tmp/ce-shots}
+BIN=${BIN:-$REPO/export/release/linux/bin}; EXE=${EXE:-SylenEngine}; OUT=${OUT:-/tmp/ce-shots}
 PRE=$1; shift; mkdir -p $OUT
 export SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null DISPLAY=:${DISP:-99}
 Xvfb $DISPLAY -screen 0 1280x720x24 >/dev/null 2>&1 & XP=$!

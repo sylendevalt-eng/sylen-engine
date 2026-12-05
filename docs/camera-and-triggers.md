@@ -24,7 +24,7 @@ Each trigger keeps its **own** settings, so two Boyfriend triggers can move diff
 Saved as an event: Value 1 = `BF`, `Dad` or `GF`, Value 2 = e.g. `time=0.5 ease=smooth zoom=0.9 x=20 y=-10`
 (blank = all default). Psych Engine keeps the event and ignores it.
 
-**Older Claude Engine charts** (song-wide Camera tab settings in `.claude.json`, and *Camera Settings* events):
+**Older SylenEngine charts** (song-wide Camera tab settings in `.claude.json`, and *Camera Settings* events):
 when such a chart opens in the editor, those values are copied into each trigger's own settings (a Camera Settings
 event that changed the camera of the character who had it at that moment becomes an extra trigger at that time),
 then removed. This is one undoable step; save to keep it. Until converted, the game still reads the old settings.
