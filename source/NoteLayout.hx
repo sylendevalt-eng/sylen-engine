@@ -151,9 +151,17 @@ class NoteLayout
 	public static function sheetFrames(sheet:String):FlxAtlasFrames
 	{
 		var f = frameCache.get(sheet);
-		if (f == null || f.parent == null || f.parent.bitmap == null)
+		if (f == null || deadGraphic(f.parent))
 		{
+			if (f != null && f.parent != null)
+				FlxG.bitmap.remove(f.parent);
 			f = Paths.exists('images/' + sheet + '.png') ? Paths.getSparrowAtlas(sheet) : null;
+			if (f != null && deadGraphic(f.parent))
+			{
+				// the game's picture store still had the thrown-away one: drop it and load again
+				FlxG.bitmap.remove(f.parent);
+				f = Paths.getSparrowAtlas(sheet);
+			}
 			if (f != null)
 			{
 				f.parent.persist = true;
@@ -163,6 +171,13 @@ class NoteLayout
 		}
 		return f;
 	}
+
+	/** A picture that was thrown away (its frames can't be used any more). **/
+	public static function deadGraphic(g:flixel.graphics.FlxGraphic):Bool
+		return g == null || g.bitmap == null || Reflect.field(g, "frameCollections") == null;
+
+	public static function forgetAllSheets():Void
+		frameCache = new Map();
 
 	/** Forget a loaded sheet (after it was changed on disk). **/
 	public static function forgetSheet(sheet:String):Void

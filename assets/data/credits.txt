@@ -1,6 +1,6 @@
 SylenEngine
-SylenPaws::bf::Made by SylenPaws::::FF9271FD
-Claude::face::Coded with Claude (Anthropic)::https://www.anthropic.com::FFD97757
+SylenPaws::::Made by SylenPaws::::FF9271FD
+Claude::::Coded with Claude (Anthropic)::https://www.anthropic.com::FFD97757
 The Funkin' Crew
 ninjamuffin99::::Programmer of Friday Night Funkin'::https://twitter.com/ninja_muffin99::FFF73838
 PhantomArcade::::Animator of Friday Night Funkin'::https://twitter.com/PhantomArcade3K::FFFFBB1B

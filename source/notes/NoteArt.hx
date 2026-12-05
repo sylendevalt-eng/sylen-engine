@@ -343,9 +343,20 @@ class NoteArt
 		var s = NoteSkins.current();
 		var key = s.name + "|" + keys + "|" + NoteColors.signature(keys) + "|" + NoteSkins.recolors(s) + "|" + version;
 		var c = cache.get(key);
-		if (c != null && c.parent != null && c.parent.bitmap != null)
+		if (c != null && !NoteLayout.deadGraphic(c.parent))
 			return c;
-		c = build(s, keys);
+		try
+		{
+			c = build(s, keys);
+		}
+		catch (e:Dynamic)
+		{
+			// a picture it was made from had been thrown away: load everything again once
+			trace("Note art: loading the pictures again (" + e + ")");
+			NoteLayout.forgetAllSheets();
+			clearCache();
+			c = build(s, keys);
+		}
 		cache.set(key, c);
 		return c;
 	}
