@@ -39,24 +39,40 @@ class ChartPreview extends FlxGroup
 	static var traceCam:Bool = #if sys Sys.getEnv("CLAUDE_TRACE_CAM") == "1" #else false #end;
 	var traceTimer:Float = 0;
 
+	/** Cameras over the preview for bars / flashes / subtitles (like the game's middle and top cameras). **/
+	var midCam:FlxCamera;
+	var topCam:FlxCamera;
+
 	public function new(x:Float, y:Float)
 	{
 		super();
 		cam = new FlxCamera(Std.int(x), Std.int(y), W, H);
 		cam.bgColor = 0xFF000000;
 		FlxG.cameras.add(cam, false); // draws only the preview scene, never the editor's own UI
+		midCam = new FlxCamera(Std.int(x), Std.int(y), W, H);
+		midCam.bgColor = 0;
+		midCam.zoom = SCALE;
+		FlxG.cameras.add(midCam, false);
+		topCam = new FlxCamera(Std.int(x), Std.int(y), W, H);
+		topCam.bgColor = 0;
+		topCam.zoom = SCALE;
+		FlxG.cameras.add(topCam, false);
 	}
 
 	public function setPosition(x:Float, y:Float):Void
 	{
-		cam.x = x;
-		cam.y = y;
+		for (c in [cam, midCam, topCam])
+		{
+			c.x = x;
+			c.y = y;
+		}
 	}
 
 	public function setShown(v:Bool):Void
 	{
 		visible = active = v;
 		cam.visible = v;
+		midCam.visible = topCam.visible = v;
 	}
 
 	static function keyFor(c:Chart):String
@@ -77,6 +93,7 @@ class ChartPreview extends FlxGroup
 		{
 			var song = ChartIO.toSwagSong(chart);
 			scene = new SongScene(song, cam, null, chart.events, false);
+			scene.extras.setCameras(midCam, topCam);
 			scene.viewScale = SCALE;
 			scene.cameraOnNote = options.Settings.cameraOnNote;
 			scene.zoomsAllowed = options.Settings.zoomsOn();
@@ -308,6 +325,9 @@ class ChartPreview extends FlxGroup
 	{
 		if (cam != null && FlxG.cameras.list.indexOf(cam) >= 0)
 			FlxG.cameras.remove(cam);
+		for (c in [midCam, topCam])
+			if (c != null && FlxG.cameras.list.indexOf(c) >= 0)
+				FlxG.cameras.remove(c);
 		super.destroy();
 	}
 }

@@ -27,6 +27,8 @@ typedef StageFile =
 	@:optional var camera_opponent_zoom:Null<Float>;
 	@:optional var camera_girlfriend_zoom:Null<Float>;
 	@:optional var objects:Array<Dynamic>;
+	/** Claude Engine: named spots for Add Character, {"name": [x, y]}. **/
+	@:optional var extra_spots:Dynamic;
 }
 
 class StageData

@@ -57,9 +57,9 @@ class ChartDefs
 		},
 		{
 			name: "Play Animation",
-			info: "Play any animation on a character, then return to idle.",
-			v1: "Animation name",
-			v2: "Character: Dad, BF or GF"
+			info: "Play any animation on one or more characters. \", seconds\" after the name = back to idle after that long.",
+			v1: "Animation name (, seconds)",
+			v2: "Characters: Dad, BF, GF or extra names, comma-separated"
 		},
 		{
 			name: "Camera Follow Pos",
@@ -69,15 +69,9 @@ class ChartDefs
 		},
 		{
 			name: "Character Camera",
-			info: "Points the camera at Boyfriend or the opponent with this trigger's own move time, curve, zoom and offset. Added for you at every turn change.",
-			v1: "BF or Dad",
+			info: "Points the camera at Boyfriend, the opponent, Girlfriend, an extra character or a spot (point: x / y are the spot), with this trigger's own move time, curve, zoom and offset. Added for you at every turn change.",
+			v1: "BF, Dad, GF, an extra character's name, or point",
 			v2: "time=0.5 ease=smooth zoom=0.9 x=20 y=-10 (blank = original camera)"
-		},
-		{
-			name: "Beat Zoom",
-			info: "Zoom on the beat from here on: on/off, how far each camera zooms, how often, and how fast it goes back.",
-			v1: "on, off or default",
-			v2: "game=0.015 hud=0.03 every=4 speed=1"
 		},
 		{
 			name: "Position Swap",
@@ -99,7 +93,7 @@ class ChartDefs
 		},
 		{
 			name: "Move Group",
-			info: "Trigger: move a group by X/Y pixels over time. Moves add up. Who: group numbers or names (bf, dad, gf, stage, strums, playerStrums, opponentStrums, hud, a stage object's name), comma-separated.",
+			info: "Trigger: move a group by X/Y pixels over time. Moves add up; \"back to start\" returns it. Who: group numbers or names (bf, dad, gf, stage, camera, hud, strums, playerStrums, opponentStrums, opponent arrow 1, boyfriend arrow 1, flash, bars, a stage object's or extra character's name), comma-separated.",
 			v1: "Who: e.g. 1, 2 or bf",
 			v2: "x=100 y=0 time=1 ease=smooth"
 		},
@@ -111,33 +105,21 @@ class ChartDefs
 		},
 		{
 			name: "Scale Group",
-			info: "Trigger: resize a group to a size (1 = its normal size) over time.",
-			v1: "Who: e.g. 1 or stage",
-			v2: "scale=1.5 time=1 ease=smooth"
+			info: "Trigger: resize a group to a size (1 = its normal size) over time. Bump = jump to the size and ease back. Repeat every N beats keeps bumping (on camera and hud this is the beat zoom; every=0 stops it). The camera group zooms on top of its normal zoom.",
+			v1: "Who: e.g. 1, stage, camera or hud",
+			v2: "scale=1.5 time=1 ease=smooth (bump every=4)"
 		},
 		{
 			name: "Fade Group",
-			info: "Trigger: change how see-through a group is (1 = solid, 0 = invisible) over time.",
+			info: "Trigger: change how see-through a group is (1 = solid, 0 = invisible, toggle = the other one) over time. Time 0 = at once. Fully invisible things aren't drawn at all.",
 			v1: "Who: e.g. 3 or hud",
 			v2: "alpha=0.5 time=1 ease=linear"
 		},
 		{
 			name: "Colour Group",
-			info: "Trigger: tint a group a colour over time. FFFFFF = normal colours.",
+			info: "Trigger: tint a group a colour over time. FFFFFF = normal colours. Bump = flash to the colour and fade back; repeat every N beats keeps doing it (every=0 stops).",
 			v1: "Who: e.g. stage",
-			v2: "color=FF0000 time=1 ease=smooth"
-		},
-		{
-			name: "Show/Hide Group",
-			info: "Trigger: show, hide or toggle a group instantly.",
-			v1: "Who: e.g. 2",
-			v2: "show, hide or toggle"
-		},
-		{
-			name: "Pulse Group",
-			info: "Trigger: flash a group a colour and back (seconds for in / hold / out).",
-			v1: "Who: e.g. bf",
-			v2: "color=FFFFFF in=0.05 hold=0 out=0.3"
+			v2: "color=FF0000 time=1 ease=smooth (bump every=4)"
 		},
 		{
 			name: "Follow Group",
@@ -146,10 +128,52 @@ class ChartDefs
 			v2: "target=bf x=1 y=1 time=5 (or: stop)"
 		},
 		{
-			name: "Camera Trigger",
-			info: "Trigger: camera zoom, move, shake, flash or reset (reset = back to normal following).",
-			v1: "zoom, move, shake, flash or reset",
-			v2: "zoom=1.2 / x=500 y=300 / shake=0.02 / color=FFFFFF, plus time=1 ease=smooth"
+			name: "Screen Flash",
+			info: "A colour or a picture over the screen that fades in, holds and fades out. Three layers (each its own flash, group flash / flash1-3). Place it behind the stage, behind the characters, in front of them (behind the HUD) or in front of everything.",
+			v1: "Layer 1-3",
+			v2: "color=FFFFFF alpha=1 in=0 hold=0 out=0.5 place=top blend=normal (image= fit= until move)"
+		},
+		{
+			name: "Cinematic Bars",
+			info: "Black (or coloured / picture) bars slide in at the top and bottom, behind the HUD. The arrows can slide in with them and the HUD can hide. Works before the song (pre-song lane).",
+			v1: "in or out",
+			v2: "size=12 time=1 ease=smooth side=both color=000000 (tilt= arrows hidehud image=)"
+		},
+		{
+			name: "Character Float",
+			info: "A character floats up and down (Dave & Bambi style), with an optional ghost trail. The camera keeps aiming at where the character stands unless \"camera follows\" is ticked.",
+			v1: "Who: BF, Dad, GF or an extra character's name",
+			v2: "amount=20 speed=1 (trail traillength=4 trailalpha=0.4 camfollow off)"
+		},
+		{
+			name: "Health Drain",
+			info: "Each opponent note takes some of your health (and/or some every second). It can be allowed to kill you. Off stops it.",
+			v1: "on or off",
+			v2: "note=1.5 second=0 (kill)"
+		},
+		{
+			name: "Window",
+			info: "Shake the game window or change its title (Windows; not in fullscreen or low-end mode). Reset = the normal title.",
+			v1: "shake, title or reset",
+			v2: "amount=10 time=0.5 / text=My_title"
+		},
+		{
+			name: "Subtitles",
+			info: "Text on the screen for some seconds (lyrics, captions). | starts a new line.",
+			v1: "The text",
+			v2: "time=3 size=28 color=FFFFFF pos=bottom"
+		},
+		{
+			name: "Add Character",
+			info: "Bring in another character (up to 30): beside its side's main character or on one of the stage's extra spots. It sings along with its side, or only notes marked for it (note type \"Sing: name\"). Its icon shows next to the side's icon.",
+			v1: "Character file",
+			v2: "id=name side=opponent spot= x=0 y=0 sing=along"
+		},
+		{
+			name: "Remove Character",
+			info: "Take away a character added with Add Character (blank = all of them).",
+			v1: "Its name (id)",
+			v2: "(unused)"
 		},
 		{
 			name: "Alt Idle Animation",
@@ -222,6 +246,29 @@ class ChartDefs
 	public static function eventNames():Array<String>
 		return [for (e in EVENTS) e.name];
 
+	/** Psych Engine's own events: kept as they are, shown in a folded "Psych events" list. **/
+	public static var PSYCH:Array<String> = [
+		"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Alt Idle Animation", "Screen Shake", "Change Character",
+		"Change Scroll Speed", "Set Property", "Play Sound", "Dadbattle Spotlight", "Philly Glow", "Kill Henchmen", "BG Freaks Expression",
+		"Trigger BG Ghouls"
+	];
+
+	/** Psych stage events only make sense on their own stage. **/
+	public static var STAGE_ONLY:Map<String, Array<String>> = [
+		"Dadbattle Spotlight" => ["stage"], "Philly Glow" => ["philly"], "Kill Henchmen" => ["limo"], "BG Freaks Expression" => ["school"],
+		"Trigger BG Ghouls" => ["schoolEvil"]
+	];
+
+	public static inline var PSYCH_ENTRY:String = "Psych events…";
+
+	/** Claude Engine's events (the main list). **/
+	public static function mainEventNames():Array<String>
+		return [for (e in EVENTS) if (PSYCH.indexOf(e.name) < 0) e.name];
+
+	/** Psych events that fit this stage. **/
+	public static function psychEventNames(stage:String):Array<String>
+		return [for (n in PSYCH) if (!STAGE_ONLY.exists(n) || STAGE_ONLY.get(n).indexOf(stage) >= 0) n];
+
 	public static function eventInfo(name:String):{name:String, info:String, v1:String, v2:String}
 	{
 		for (e in EVENTS)
@@ -237,5 +284,6 @@ class ChartDefs
 
 	/** Event names that Claude Engine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
 	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Position Swap", "Stage Effect", "Countdown", "Move Group", "Rotate Group",
-		"Scale Group", "Fade Group", "Colour Group", "Show/Hide Group", "Pulse Group", "Follow Group", "Camera Trigger"];
+		"Scale Group", "Fade Group", "Colour Group", "Follow Group", "Screen Flash", "Cinematic Bars", "Character Float", "Health Drain", "Window", "Subtitles",
+		"Add Character", "Remove Character"];
 }

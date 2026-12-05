@@ -125,6 +125,9 @@ class ChartSection
 
 	public var bpm:Float;
 
+	/** A name for the section (shown in the chart editor, with a quick-jump list). Not used by the game. **/
+	public var name:String = "";
+
 	public function new(beats:Float = 4, mustHit:Bool = true)
 	{
 		this.beats = beats;
@@ -142,6 +145,7 @@ class ChartSection
 		s.altAnim = altAnim;
 		s.changeBPM = changeBPM;
 		s.bpm = bpm;
+		s.name = name;
 		return s;
 	}
 }

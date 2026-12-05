@@ -123,7 +123,9 @@ class AssetLists
 		return out;
 	}
 
-	public static var GROUP_NAMES:Array<String> = ["bf", "dad", "gf", "stage", "strums", "playerStrums", "opponentStrums", "hud"];
+	public static var GROUP_NAMES:Array<String> = [
+		"bf", "dad", "gf", "stage", "camera", "hud", "strums", "playerStrums", "opponentStrums", "flash", "flash1", "flash2", "flash3", "bars", "extras"
+	];
 
 	/** Animations listed in a character's file. **/
 	public static function animations(character:String):Array<AssetItem>
@@ -170,6 +172,10 @@ class AssetLists
 				var l:Array<AssetItem> = [for (n in GROUP_NAMES) {name: n, from: "built in"}];
 				for (i in 1...10)
 					l.push({name: Std.string(i), from: "group number"});
+				for (i in 1...10)
+					l.push({name: "opponent arrow " + i, from: "one arrow"});
+				for (i in 1...10)
+					l.push({name: "boyfriend arrow " + i, from: "one arrow"});
 				l;
 			case "anim":
 				var l:Array<AssetItem> = [];

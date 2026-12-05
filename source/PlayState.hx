@@ -396,7 +396,15 @@ class PlayState extends MusicBeatState
 		camHUD.bgColor.alpha = 0;
 
 		FlxG.cameras.reset(camGame);
+		// between the stage and the HUD (cinematic bars, flashes in front of the characters)
+		camMid = new FlxCamera();
+		camMid.bgColor.alpha = 0;
+		FlxG.cameras.add(camMid, false);
 		FlxG.cameras.add(camHUD);
+		// above everything (flashes in front of everything, subtitles)
+		camTop = new FlxCamera();
+		camTop.bgColor.alpha = 0;
+		FlxG.cameras.add(camTop, false);
 
 		FlxCamera.defaultCameras = [camGame];
 
@@ -446,7 +454,25 @@ class PlayState extends MusicBeatState
 		scene.zoomsAllowed = options.Settings.zoomsOn();
 		scene.flashingLights = options.Settings.flashingLights;
 		scene.onFocus = onCameraFocus;
+		scene.extras.setCameras(camMid, camTop);
+		scene.extras.onBars = barsChanged;
+		scene.extras.onExtrasChanged = extrasChanged;
 		add(scene);
+		// Pre-song lane, top row: events "at load" (before cutscenes, dialogue and the countdown)
+		var loadCut = -Conductor.crochet * 5 - 0.5;
+		while (songEvents.length > 0 && songEvents[0].time < loadCut)
+		{
+			var e = songEvents.shift();
+			try
+			{
+				if (SongScene.handles(e.name))
+					scene.runEvent(e.name, e.value1, e.value2, Conductor.songPosition);
+				else
+					runEvent(e.name, e.value1, e.value2);
+			}
+			catch (err:Dynamic)
+				trace('Event "${e.name}" failed: $err');
+		}
 		curStage = scene.curStage;
 		isPixelStage = scene.isPixelStage;
 		halloweenLevel = isHalloween = curStage == 'spooky';
@@ -805,6 +831,206 @@ class PlayState extends MusicBeatState
 		}
 	}
 
+	// ---- Newer triggers handled by the game itself ----
+	var camMid:FlxCamera;
+	var camTop:FlxCamera;
+
+	// Health Drain
+	var drainOn:Bool = false;
+	var drainNote:Float = 0;
+	var drainSec:Float = 0;
+	var drainKill:Bool = false;
+
+	/** Take `percent` of the full health bar (never the last bit unless the trigger allows it). **/
+	function drain(percent:Float):Void
+	{
+		if (percent <= 0)
+			return;
+		var floor = drainKill ? -1.0 : 0.02;
+		if (health > floor)
+			health = Math.max(floor, health - percent / 100 * 2);
+	}
+
+	// Window shake / title
+	var winShake:Float = 0;
+	var winShakeEnd:Float = 0;
+	var winShakeDur:Float = 0;
+	var winBase:Array<Int> = null;
+	static var winTitle:String = null;
+
+	function windowEvent(v1:String, v2:String):Void
+	{
+		#if desktop
+		var w = lime.app.Application.current.window;
+		if (w == null)
+			return;
+		var p = TriggerSystem.params(v2);
+		var a = v1 == null ? "" : v1.trim().toLowerCase();
+		if (winTitle == null)
+			winTitle = w.title;
+		switch (a)
+		{
+			case "title":
+				w.title = p.exists("text") ? p.get("text").replace("_", " ") : (v2 != null ? v2 : winTitle);
+			case "reset":
+				w.title = winTitle;
+			default:
+				if (FlxG.fullscreen || options.Settings.lowEnd)
+					return;
+				winShake = p.exists("amount") ? Std.parseFloat(p.get("amount")) : 10;
+				winShakeDur = (p.exists("time") ? Std.parseFloat(p.get("time")) : 0.5) * 1000;
+				winShakeEnd = Conductor.songPosition + winShakeDur;
+				if (winBase == null)
+					winBase = [w.x, w.y];
+		}
+		#end
+	}
+
+	override function destroy()
+	{
+		#if desktop
+		var w = lime.app.Application.current.window;
+		if (w != null)
+		{
+			if (winBase != null)
+			{
+				w.x = winBase[0];
+				w.y = winBase[1];
+				winBase = null;
+			}
+			if (winTitle != null)
+				w.title = winTitle;
+		}
+		#end
+		super.destroy();
+	}
+
+	function updateWindow():Void
+	{
+		#if desktop
+		if (winBase == null)
+			return;
+		var w = lime.app.Application.current.window;
+		var left = winShakeEnd - Conductor.songPosition;
+		if (left <= 0 || FlxG.fullscreen)
+		{
+			w.x = winBase[0];
+			w.y = winBase[1];
+			winBase = null;
+			return;
+		}
+		var k = winShake * Math.min(1, left / Math.max(1, winShakeDur));
+		w.x = winBase[0] + Std.int((Math.random() * 2 - 1) * k);
+		w.y = winBase[1] + Std.int((Math.random() * 2 - 1) * k);
+		#end
+	}
+
+	// Cinematic bars: the arrows slide in with them, the HUD can hide
+	var barShift:Float = 0;
+
+	function barsChanged(h:Float):Void
+	{
+		var want = scene.extras.barArrows ? h : 0;
+		var d = want - barShift;
+		if (d != 0)
+		{
+			var dir = options.Settings.downscroll ? -1 : 1;
+			strumLine.y += d * dir;
+			for (st in strumLineNotes.members)
+				if (st != null)
+					st.y += d * dir;
+			barShift = want;
+		}
+		var hide = scene.extras.barHideHud && h > 1;
+		for (o in [healthBarBG, healthBar, iconP1, iconP2, scoreTxt, judgeTxt, timeBarBG, timeBar, timeTxt])
+			if (o != null)
+				o.alpha = hide ? Math.max(0, 1 - h / 40) : 1;
+		for (i in extraIcons)
+			i.alpha = hide ? 0 : 1;
+	}
+
+	// Extra characters' icons, side by side next to the main ones
+	var extraIcons:Array<HealthIcon> = [];
+	var extraIconSide:Array<Int> = [];
+	var moreLeft:FlxText;
+	var moreRight:FlxText;
+
+	function extrasChanged():Void
+	{
+		for (i in extraIcons)
+		{
+			remove(i, true);
+			i.destroy();
+		}
+		extraIcons = [];
+		extraIconSide = [];
+		for (e in scene.extras.extras)
+		{
+			if (e.side == 2)
+				continue;
+			var ic = new HealthIcon(e.ch.healthIcon, e.side == 1);
+			ic.cameras = [camHUD];
+			add(ic);
+			extraIcons.push(ic);
+			extraIconSide.push(e.side);
+		}
+		if (moreLeft == null)
+		{
+			moreLeft = new FlxText(0, 0, 0, "", 20);
+			moreRight = new FlxText(0, 0, 0, "", 20);
+			for (t in [moreLeft, moreRight])
+			{
+				t.setFormat("assets/fonts/vcr.ttf", 20, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
+				t.cameras = [camHUD];
+				add(t);
+			}
+		}
+	}
+
+	function placeExtraIcons():Void
+	{
+		if (extraIcons.length == 0 && moreLeft == null)
+			return;
+		var counts = [0, 0];
+		for (s in extraIconSide)
+			counts[s]++;
+		var shown = [0, 0];
+		for (i in 0...extraIcons.length)
+		{
+			var side = extraIconSide[i];
+			var ic = extraIcons[i];
+			var n = counts[side];
+			var k = Math.max(0.4, 0.75 - 0.04 * n);
+			ic.scale.set(k, k);
+			ic.updateHitbox();
+			ic.setMood(side == 1 ? healthBar.percent / 50 : 2 - healthBar.percent / 50);
+			if (shown[side] >= 8)
+			{
+				ic.visible = false;
+				continue;
+			}
+			ic.visible = true;
+			var step = 150 * k * 0.6; // they overlap a little
+			var main = side == 1 ? iconP1 : iconP2;
+			var j = shown[side] + 1;
+			ic.x = side == 1 ? main.x + main.width * 0.6 + (j - 1) * step : main.x - j * step;
+			ic.y = main.y + (main.height - ic.height) / 2;
+			shown[side]++;
+		}
+		for (side in 0...2)
+		{
+			var t = side == 1 ? moreRight : moreLeft;
+			if (t == null)
+				continue;
+			var extra = counts[side] - shown[side];
+			t.visible = extra > 0;
+			t.text = "+" + extra;
+			var main = side == 1 ? iconP1 : iconP2;
+			t.y = main.y + main.height - 24;
+			t.x = side == 1 ? main.x + main.width * 0.6 + 8 * 150 * 0.4 * 0.6 + 50 : main.x - 8 * 150 * 0.4 * 0.6 - 60;
+		}
+	}
+
 	/** Song dialogue plays in story mode, and in Freeplay when the option is on (never in editor tests). **/
 	function dialogueAllowed():Bool
 		return (isStoryMode || options.Settings.freeplayDialogue) && !editorTest && charTest == null && !stageTest;
@@ -926,15 +1152,20 @@ class PlayState extends MusicBeatState
 		generateStaticArrows(0);
 		generateStaticArrows(1);
 		loadModchart();
-		for (spr in playerStrums.members)
+		for (i in 0...playerStrums.members.length)
 		{
+			var spr = playerStrums.members[i];
 			triggers.addSprite("playerStrums", spr);
 			triggers.addSprite("strums", spr);
+			triggers.addSprite("boyfriend arrow " + (i + 1), spr);
+			triggers.addSprite("player arrow " + (i + 1), spr);
 		}
-		for (spr in opponentStrums.members)
+		for (i in 0...opponentStrums.members.length)
 		{
+			var spr = opponentStrums.members[i];
 			triggers.addSprite("opponentStrums", spr);
 			triggers.addSprite("strums", spr);
+			triggers.addSprite("opponent arrow " + (i + 1), spr);
 		}
 
 		talking = false;
@@ -1520,6 +1751,8 @@ class PlayState extends MusicBeatState
 				// Starting mid-song (editor test, hot reload): lasting effects still set the scene
 				if (SongScene.handles(e.name))
 					scene.runEvent(e.name, e.value1, e.value2, e.time, true);
+				else if (e.name == "Health Drain" || e.name == "Window")
+					runEvent(e.name, e.value1, e.value2);
 				continue;
 			}
 			try
@@ -1553,6 +1786,19 @@ class PlayState extends MusicBeatState
 			case "Countdown":
 				// v2 "nosound" = pictures only
 				playCountdown(v2 == null || v2.indexOf("nosound") < 0);
+			case "Health Drain":
+				var p = TriggerSystem.params(v2);
+				var a = v1 == null ? "" : v1.trim().toLowerCase();
+				drainOn = !(a == "off" || a == "0" || a == "false");
+				drainNote = p.exists("note") ? Std.parseFloat(p.get("note")) : 1;
+				drainSec = p.exists("second") ? Std.parseFloat(p.get("second")) : 0;
+				drainKill = p.exists("kill");
+				if (Math.isNaN(drainNote))
+					drainNote = 1;
+				if (Math.isNaN(drainSec))
+					drainSec = 0;
+			case "Window":
+				windowEvent(v1, v2);
 			case "Play Sound":
 				if (Paths.exists('sounds/' + v1.trim() + Paths.SOUND_EXT))
 					FlxG.sound.play(Paths.sound(v1.trim()), Math.isNaN(f2) ? 1 : f2);
@@ -1684,6 +1930,10 @@ class PlayState extends MusicBeatState
 		}
 
 		updateSwappedHealthBar();
+		placeExtraIcons();
+		updateWindow();
+		if (drainOn && drainSec > 0 && startedCountdown && !inCutscene && !paused)
+			drain(drainSec * elapsed);
 
 		if (health > 2)
 			health = 2;
@@ -1954,6 +2204,8 @@ class PlayState extends MusicBeatState
 					if (sec != null && sec.gfSection)
 						singer = gf;
 					singNote(daNote, singer, hitFx, altAnim);
+					if (drainOn && !daNote.isSustainNote)
+						drain(drainNote);
 
 					// The opponent's arrow lights up like the player's does (no splash). Purely visual.
 					var glow = opponentStrums.members[daNote.noteData];
@@ -2768,6 +3020,21 @@ class PlayState extends MusicBeatState
 			targets = [gf];
 		else if (fx != null && fx.who == "both")
 			targets = [singer, gf];
+		else if (fx != null && fx.who != null && fx.who != "")
+		{
+			// a note marked for an extra character (Add Character): only that one sings it
+			var ex = scene.extras.character(fx.who);
+			if (ex != null)
+				targets = [ex];
+		}
+		if (fx == null || fx.who == null || fx.who == "")
+		{
+			// extra characters that sing along with their side
+			var side = singer == boyfriend ? 1 : (singer == gf ? 2 : 0);
+			for (e in scene.extras.extras)
+				if (e.side == side && e.sing == "along")
+					targets.push(e.ch);
+		}
 		for (c in targets)
 		{
 			if (c == null)
