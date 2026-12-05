@@ -1,3 +1,22 @@
+# SylenEngine
+
+A Friday Night Funkin' engine made by **SylenPaws**, built on the FNF v0.2.7.1 source code.
+**It was coded with Claude (Anthropic), an AI assistant**: SylenPaws designed it, tested it and decided every
+feature; Claude wrote the code.
+
+- Editors for charts, characters, stages, dialogue, notes, HUD, weeks & Freeplay, menus, cutscenes and modcharts;
+  everything saves into a mod folder, and a mod can be exported as a ZIP.
+- Reads Psych Engine charts, characters, stages, weeks and credits.
+- Guides: see the `docs/` folder (start with `docs/folders-and-mods.md`, `docs/chart-editor.md`,
+  `docs/editors-final.md` and `docs/new-triggers.md`).
+
+Credits: Friday Night Funkin' by the Funkin' Crew (ninjamuffin99, PhantomArcade, evilsk8r, Kawai Sprite) — the
+game's code is under the Apache License 2.0 and its art and music belong to the Funkin' Crew. Ideas and file
+formats from Psych Engine (ShadowMario and team) and Kade Engine. Video cutscenes use hxCodec / libVLC.
+Source code: https://github.com/sylendevalt-eng/claude-engine
+
+---
+
 # Friday Night Funkin
 
 This is the repository for Friday Night Funkin, a game originally made for Ludum Dare 47 "Stuck In a Loop".
