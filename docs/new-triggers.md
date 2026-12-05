@@ -83,3 +83,15 @@ next to the zoom): stream (no jacks), stairs up / down, roll, trill, jackhammer,
 - It uses the lanes you drag across, on the side where the drag started, in the snap you picked.
 - It replaces the notes in that stretch, places taps only, uses *Place new notes as*, shows a preview while you
   drag, and is one undo step.
+
+## Shader
+A picture effect on a group (`camera`, `hud`, `bf`, `dad`, `gf`, a stage object, an added character…).
+- `shader=name` loads `shaders/name.frag` (your mod first). Psych Engine shader files work as they are.
+- Other `name=value` pairs set the shader's numbers (uniforms); `time=1 ease=smooth` eases them. A uniform
+  called `iTime` counts the song's seconds by itself.
+- `off` takes the shader off. Off in low-end mode. A shader with a mistake doesn't crash the game: it is turned
+  off and the mistake goes to `logs/warnings.log`.
+- Ready-made: **wave** (uAmount, uFrequency, uSpeed), **chromatic** (uAmount), **greyscale** (uAmount),
+  **invert** (uAmount), **glitch** (uAmount), **vhs** (uAmount), **pixelate** (uSize), **vignette** (uAmount, uSize).
+- In your own files, a line like `// default uAmount=0.5 uSpeed=2` gives the numbers a starting value.
+- Shaders on the whole camera cost more on slow graphics cards than ones on a single character.

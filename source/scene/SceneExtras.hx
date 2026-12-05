@@ -89,6 +89,10 @@ class SceneExtras
 	var subEnd:Float = -1;
 
 	public var extras:Array<ExtraChar> = [];
+
+	// Shader trigger
+	var shaderOn:Array<{t:triggers.TriggerSystem.TriggerTarget, sh:shaders.RuntimeShader}> = [];
+	var uniformTweens:Array<{sh:shaders.RuntimeShader, name:String, from:Float, to:Float, start:Float, dur:Float, ease:Float->Float}> = [];
 	/** Called when an extra character arrives or leaves (the game adds its health icon). **/
 	public var onExtrasChanged:Void->Void;
 
@@ -553,6 +557,86 @@ class SceneExtras
 		}
 	}
 
+	// ------------------------------------------------------------------ shaders
+
+	/**
+		"Shader": v1 = who (groups: camera, hud, bf, dad, stage objects…). v2: shader=name (shaders/name.frag) or off;
+		other name=value pairs set the shader's numbers (uniforms), eased over time= with ease=.
+		Psych Engine shader files work. Off in low-end mode.
+	**/
+	public function shader(v1:String, p:Map<String, String>, time:Float):Void
+	{
+		if (options.Settings.lowEnd)
+			return;
+		var targets = scene.triggers.resolve(v1);
+		if (p.exists("off"))
+		{
+			for (t in targets)
+				removeShader(t);
+			return;
+		}
+		var name = p.exists("shader") ? p.get("shader") : "";
+		if (name != "")
+		{
+			var sh = shaders.RuntimeShader.load(name);
+			if (sh == null)
+				return;
+			for (t in targets)
+			{
+				removeShader(t);
+				if (t.cam != null)
+					t.cam.setFilters([new openfl.filters.ShaderFilter(sh)]);
+				else if (t.spr == camProxy)
+					scene.cam.setFilters([new openfl.filters.ShaderFilter(sh)]);
+				else if (t.spr != null)
+					t.spr.shader = sh;
+				shaderOn.push({t: t, sh: sh});
+			}
+		}
+		// numbers: on the shaders these targets have now
+		var dur = p.exists("time") ? Math.max(0, num(p, "time", 0)) * 1000 : 0.0;
+		var ease = triggers.TriggerSystem.easeOf(p);
+		var done:Array<shaders.RuntimeShader> = [];
+		for (on in shaderOn)
+		{
+			if (targets.indexOf(on.t) < 0 || done.indexOf(on.sh) >= 0)
+				continue;
+			done.push(on.sh);
+			for (k in p.keys())
+			{
+				if (["shader", "time", "ease", "off"].indexOf(k) >= 0)
+					continue;
+				var nums = [for (n in p.get(k).split(",")) Std.parseFloat(n)].filter(function(f) return !Math.isNaN(f));
+				if (nums.length == 0)
+					continue;
+				if (nums.length == 1 && dur > 0)
+				{
+					var from = on.sh.values.exists(k) ? on.sh.values.get(k) : 0.0;
+					uniformTweens = uniformTweens.filter(function(u) return !(u.sh == on.sh && u.name == k));
+					uniformTweens.push({sh: on.sh, name: k, from: from, to: nums[0], start: time, dur: dur, ease: ease});
+				}
+				else
+					on.sh.set(k, nums);
+			}
+		}
+	}
+
+	function removeShader(t:triggers.TriggerSystem.TriggerTarget):Void
+	{
+		for (on in shaderOn.copy())
+			if (on.t == t)
+			{
+				if (t.cam != null)
+					t.cam.setFilters([]);
+				else if (t.spr == camProxy)
+					scene.cam.setFilters([]);
+				else if (t.spr != null)
+					t.spr.shader = null;
+				shaderOn.remove(on);
+				uniformTweens = uniformTweens.filter(function(u) return u.sh != on.sh);
+			}
+	}
+
 	// ------------------------------------------------------------------ every frame / reset
 
 	public function update(now:Float, elapsed:Float):Void
@@ -592,6 +676,20 @@ class SceneExtras
 			else
 				f.ch.floatY = off;
 		}
+		for (u in uniformTweens.copy())
+		{
+			var k = u.dur <= 0 ? 1.0 : Math.max(0, Math.min(1, (now - u.start) / u.dur));
+			u.sh.setFloat(u.name, u.from + (u.to - u.from) * u.ease(k));
+			if (k >= 1)
+				uniformTweens.remove(u);
+		}
+		var seen:Array<shaders.RuntimeShader> = [];
+		for (on in shaderOn)
+			if (seen.indexOf(on.sh) < 0)
+			{
+				seen.push(on.sh);
+				on.sh.setFloat("iTime", now / 1000);
+			}
 		if (subs != null)
 		{
 			var fade = 200;
@@ -619,6 +717,9 @@ class SceneExtras
 		subEnd = -1;
 		removeCharacter("");
 		camProxy.setPosition(0, 0);
+		for (on in shaderOn.copy())
+			removeShader(on.t);
+		uniformTweens = [];
 	}
 
 	/** The scene is going away: take out what was put on the screen outside it. **/

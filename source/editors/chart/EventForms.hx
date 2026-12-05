@@ -216,6 +216,14 @@ class EventForms
 			{label: "Sings", slot: "v2:sing", kind: "choice", options: ["Along with its side=along", "Only notes marked for it=marked"], tip: "Marked: notes with the note type \"Sing: name\"."}
 		],
 		"Remove Character" => [{label: "Name (id)", slot: "v1", kind: "text", tip: "Blank = every added character."}],
+		"Shader" => [
+			who(),
+			{label: "Shader", slot: "v2:shader", kind: "text", tip: "A file in shaders/ without .frag: wave, chromatic, greyscale, invert, glitch, vhs, pixelate, vignette, or your own (Psych Engine shaders work). Blank = only change the numbers of the shader it has."},
+			{label: "Turn it off", slot: "v2!off", kind: "check", tip: "Take the shader off these groups."},
+			{label: "Amount (uAmount)", slot: "v2:uAmount", kind: "opt", def: 1, step: 0.05, min: -100, max: 100, decimals: 3, tip: "Most ready-made shaders use uAmount. Other numbers: type name=value in the text below."},
+			{label: "Ease numbers over (s)", slot: "v2:time", kind: "opt", def: 1, step: 0.1, min: 0, max: 60, decimals: 2, tip: "Change the numbers smoothly over this time (off = at once)."},
+			ease()
+		],
 		"Change Key Amount" => [
 			{label: "Keys (both sides)", slot: "v1", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Off = set each side below instead."},
 			{label: "Opponent keys", slot: "v2:opponent", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Only the opponent's side (off = as above / unchanged)."},

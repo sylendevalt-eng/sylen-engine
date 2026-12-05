@@ -194,8 +194,11 @@ class ResultsSubState extends MusicBeatSubstate
 
 		var footY = py + 560;
 		var unsaved:Array<String> = data.unsaved;
+		var changers:String = data.changers;
 		if (unsaved.length > 0)
 			text(0, px + 30, footY - 36, 1040, "Score not saved: " + unsaved.join(", ") + " was used.", 22, 0xFFFF7A6A);
+		else if (changers != null && changers != "")
+			text(0, px + 30, footY - 36, 1040, "Gameplay changers: " + changers, 20, 0xFFFFD36A);
 		text(0, px + 30, footY, 1040, (data.week != null ? "Enter: week total" : "Enter: continue") + "   ·   R: play again", 22, 0xFFBBBBBB);
 	}
 

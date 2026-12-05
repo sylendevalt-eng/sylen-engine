@@ -176,6 +176,12 @@ class ChartDefs
 			v2: "(unused)"
 		},
 		{
+			name: "Shader",
+			info: "Put a shader (a picture effect: shaders/name.frag, the same files as Psych Engine) on a group: camera, hud, bf, dad, a stage object… Set its numbers (name=value), eased over time. Ready-made: wave, chromatic, greyscale, invert, glitch, vhs, pixelate, vignette. Off in low-end mode.",
+			v1: "Who: e.g. camera, hud, bf",
+			v2: "shader=wave uAmount=0.02 (time=1 ease=smooth / off)"
+		},
+		{
 			name: "Change Key Amount",
 			info: "From here on, the arrows change to a different number of lanes (both sides, or each its own). The old arrows fade while the new ones slide in; the grid's lanes change from this point. Give the player a moment without notes around it.",
 			v1: "Keys for both sides (1-9)",
@@ -291,5 +297,5 @@ class ChartDefs
 	/** Event names that SylenEngine's gameplay currently acts on. Others are kept but do nothing in-game yet. **/
 	public static var SUPPORTED_IN_GAME:Array<String> = ["Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Change Scroll Speed", "Play Sound", "Camera Settings", "Character Camera", "Beat Zoom", "Position Swap", "Stage Effect", "Countdown", "Move Group", "Rotate Group",
 		"Scale Group", "Fade Group", "Colour Group", "Follow Group", "Screen Flash", "Cinematic Bars", "Character Float", "Health Drain", "Window", "Subtitles",
-		"Add Character", "Remove Character", "Change Key Amount"];
+		"Add Character", "Remove Character", "Change Key Amount", "Shader"];
 }

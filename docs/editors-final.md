@@ -78,3 +78,17 @@ One modchart per song (`data/<song>/modchart.json`), shared by all difficulties.
 ## The name
 Claude Engine is now **SylenEngine**. The first time it starts it copies your old saves (settings, scores,
 keybinds) over; the old folder is kept.
+
+## Gameplay changers
+**Ctrl** in Freeplay, or **Gameplay Changers** in the pause menu (a change restarts the song):
+scroll speed (the chart's speed times N, or one fixed speed), song speed (0.5x - 2x; the music's pitch changes
+too), health gain, health loss, instakill on miss, practice mode, botplay. **R** puts the picked one back to normal.
+Botplay and practice mode don't save scores; with the others the score still saves and the results screen lists
+the changers that were on.
+
+## Reset score
+**R** in Freeplay (the picked song and difficulty) or in story mode (the picked week and difficulty), then Yes.
+
+## Moving the rating and combo numbers
+Options → **My HUD layout & icon bop**: drag the *Rating pop-up* and *Combo numbers* pieces. A mod's HUD
+layout (Editors → HUD → Mod HUD) can place them too.

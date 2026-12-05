@@ -397,6 +397,11 @@ class PlayState extends MusicBeatState
 		keyChanges.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		if (options.Settings.scrollSpeed > 0)
 			SONG.speed = baseScrollSpeed = options.Settings.scrollSpeed;
+		else if (options.Settings.scrollMult != 1)
+			SONG.speed = baseScrollSpeed = SONG.speed * options.Settings.scrollMult;
+		// Gameplay changers: song speed (everything in the song runs at that speed)
+		rate = Math.max(0.5, Math.min(2, options.Settings.playbackRate));
+		FlxG.timeScale = rate;
 		Conductor.safeZoneOffset = options.Settings.hitWindow;
 		// var gameCam:FlxCamera = FlxG.camera;
 		camGame = new FlxCamera();
@@ -896,6 +901,7 @@ class PlayState extends MusicBeatState
 
 	override function destroy()
 	{
+		FlxG.timeScale = 1;
 		#if desktop
 		var w = lime.app.Application.current.window;
 		if (w != null)
@@ -1408,6 +1414,7 @@ class PlayState extends MusicBeatState
 				t.snd.time = audioStart;
 			t.snd.play();
 		}
+		applyRate();
 		if (paused)
 		{
 			FlxG.sound.music.pause();
@@ -1664,12 +1671,16 @@ class PlayState extends MusicBeatState
 			{
 				t.snd.time = mt;
 				t.snd.play();
+				if (rate != 1)
+					AudioRate.apply(t.snd, rate);
 			}
 			else if (!music.playing && t.snd.playing)
 				t.snd.pause();
-			else if (music.playing && Math.abs(t.snd.time - mt) > 15)
+			else if (music.playing && Math.abs(t.snd.time - mt) > (rate == 1 ? 15 : 30))
 			{
 				t.snd.time = mt;
+				if (rate != 1)
+					AudioRate.apply(t.snd, rate);
 				voiceFixes++;
 			}
 		}
@@ -1691,6 +1702,31 @@ class PlayState extends MusicBeatState
 				t.snd.play();
 			}
 		}
+		applyRate();
+	}
+
+	/** Song speed changer: the music and voices play at that speed. **/
+	var rate:Float = 1;
+
+	function applyRate():Void
+	{
+		if (rate == 1)
+			return;
+		AudioRate.apply(FlxG.sound.music, rate);
+		for (t in voiceTracks)
+			if (t.snd != null)
+				AudioRate.apply(t.snd, rate);
+	}
+
+	/** Health up (gain changer) or down (loss changer). **/
+	inline function addHealth(v:Float):Void
+		health += v > 0 ? v * options.Settings.healthGain : v * options.Settings.healthLoss;
+
+	/** Instakill changer: a miss ends the song (not in practice mode). **/
+	function instakillCheck():Void
+	{
+		if (options.Settings.instakill && !practiceMode && !botplayOn)
+			health = -1;
 	}
 
 	private var paused:Bool = false;
@@ -2103,7 +2139,7 @@ class PlayState extends MusicBeatState
 			var nowStamp = haxe.Timer.stamp();
 			var realMs = lastClockStamp > 0 ? Math.min(100, (nowStamp - lastClockStamp) * 1000) : FlxG.elapsed * 1000;
 			lastClockStamp = nowStamp;
-			Conductor.songPosition += realMs;
+			Conductor.songPosition += realMs * rate;
 			if (FlxG.sound.music != null && FlxG.sound.music.playing && !paused)
 			{
 				var target = musicNow() + clockOffset;
@@ -2377,7 +2413,9 @@ class PlayState extends MusicBeatState
 						{
 							var missFx:NoteTypeEffect = daNote.typeData != null ? daNote.typeData.miss : null;
 							var counts = missFx == null || missFx.counts != false;
-							health += (missFx != null && missFx.health != null ? missFx.health / 50 / (daNote.isSustainNote ? 4 : 1) : -0.0475);
+							addHealth(missFx != null && missFx.health != null ? missFx.health / 50 / (daNote.isSustainNote ? 4 : 1) : -0.0475);
+							if (counts && !daNote.isSustainNote)
+								instakillCheck();
 							if (!daNote.isSustainNote)
 							{
 								if (counts)
@@ -2572,6 +2610,7 @@ class PlayState extends MusicBeatState
 			length: FlxG.sound.music != null ? FlxG.sound.music.length : 0,
 			safeZone: Conductor.safeZoneOffset,
 			unsaved: unsavedReasons(),
+			changers: options.Settings.changersText(),
 			story: isStoryMode,
 			week: null,
 			types: [
@@ -3029,7 +3068,8 @@ class PlayState extends MusicBeatState
 	{
 		if (!boyfriend.stunned)
 		{
-			health -= 0.04;
+			addHealth(-0.04);
+			instakillCheck();
 			misses++;
 			notesPlayed++;
 			hitLog.push([Conductor.songPosition, Math.NaN, -1]);
@@ -3104,11 +3144,11 @@ class PlayState extends MusicBeatState
 		}
 
 		if (fx != null && fx.health != null)
-			health += fx.health / 50 / (note.isSustainNote ? 4 : 1);
+			addHealth(fx.health / 50 / (note.isSustainNote ? 4 : 1));
 		else if (!note.isSustainNote)
-			health += 0.023;
+			addHealth(0.023);
 		else
-			health += 0.004;
+			addHealth(0.004);
 		if (fx != null && fx.score != null && !note.isSustainNote)
 			songScore += fx.score;
 

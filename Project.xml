@@ -47,6 +47,7 @@
 	<assets path="assets/stages" />
 	<assets path="assets/weeks" />
 	<assets path="assets/custom_notetypes" />
+	<assets path="assets/shaders" />
 	<!-- Mods live next to the game in mods/ (Psych-style). Not embedded: read from disk. -->
 	<assets path="mods" rename="mods" embed="false" />
 	<assets path='art/readme.txt' rename='do NOT readme.txt' />

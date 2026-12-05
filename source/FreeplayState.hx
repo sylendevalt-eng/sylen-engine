@@ -81,6 +81,11 @@ class FreeplayState extends MusicBeatState
 		infoText = new FlxText(FlxG.width * 0.7, 70, FlxG.width * 0.3 - 10, "", 16);
 		infoText.setFormat("assets/fonts/vcr.ttf", 16, 0xFFCCCCCC, CENTER);
 		add(infoText);
+		var keysBar = new FlxSprite(0, FlxG.height - 26).makeGraphic(FlxG.width, 26, 0x99000000);
+		add(keysBar);
+		var keysText = new FlxText(0, FlxG.height - 22, FlxG.width, "CTRL: gameplay changers   ·   R: reset score", 16);
+		keysText.setFormat("assets/fonts/vcr.ttf", 16, 0xFFDDDDDD, CENTER);
+		add(keysText);
 
 		if (songs.length == 0)
 		{
@@ -139,6 +144,27 @@ class FreeplayState extends MusicBeatState
 			changeDiff(-1);
 		if (controls.RIGHT_P)
 			changeDiff(1);
+
+		// Ctrl: gameplay changers
+		if (FlxG.keys.justPressed.CONTROL)
+		{
+			persistentUpdate = false;
+			openSubState(new GameplayChangersSubState());
+			return;
+		}
+
+		// R: reset this song's score on this difficulty
+		if (FlxG.keys.justPressed.R)
+		{
+			var s = songs[curSelected];
+			persistentUpdate = false;
+			openSubState(new ResetScoreSubState(s.name + " (" + s.difficulties[curDifficulty] + ")", function()
+			{
+				Highscore.resetScore(s.name, curDifficulty);
+				changeSelection(0);
+			}));
+			return;
+		}
 
 		if (controls.ACCEPT)
 		{

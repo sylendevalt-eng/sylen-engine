@@ -206,6 +206,18 @@ class StoryMenuState extends MusicBeatState
 			}
 			if (controls.ACCEPT)
 				selectWeek();
+			else if (FlxG.keys.justPressed.R && !selectedWeek)
+			{
+				// R: reset this week's score on this difficulty
+				var w = weeks[curWeek];
+				var diffName = w.difficulties()[curDifficulty];
+				var title:Dynamic = w.data.weekName;
+				openSubState(new ResetScoreSubState((title != null && title != "" ? Std.string(title) : w.file) + " (" + diffName + ")", function()
+				{
+					Highscore.resetWeekScoreNamed(w.file, diffName);
+					changeDifficulty(0);
+				}));
+			}
 		}
 		if (controls.BACK && !movedBack && !selectedWeek)
 		{

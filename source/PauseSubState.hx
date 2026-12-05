@@ -102,6 +102,7 @@ class PauseSubState extends MusicBeatSubstate
 			'Restart Song',
 			'Change Difficulty',
 			'Jump to Time',
+			'Gameplay Changers',
 			'Practice Mode ' + (PlayState.practiceMode ? 'ON' : 'OFF'),
 			'Botplay ' + (PlayState.botplayOn ? 'ON' : 'OFF'),
 			'Exit to menu'
@@ -114,6 +115,9 @@ class PauseSubState extends MusicBeatSubstate
 		var lines = [PlayState.SONG.song, PlayState.difficultyName != null ? PlayState.difficultyName.toUpperCase() : ""];
 		if (PlayState.practiceMode || PlayState.botplayOn)
 			lines.push("Score won't be saved");
+		var ch = options.Settings.changersText();
+		if (ch != "")
+			lines.push("Changers: " + ch);
 		infoTxt.text = lines.join("\n");
 	}
 
@@ -241,6 +245,15 @@ class PauseSubState extends MusicBeatSubstate
 					showDifficulties();
 				case "Jump to Time":
 					showJump(true);
+				case "Gameplay Changers":
+					// a change restarts the song (speed, health and scroll are set when it starts)
+					openSubState(new GameplayChangersSubState(function(changed)
+					{
+						if (changed)
+							FlxG.resetState();
+						else
+							showMain(curSelected);
+					}));
 				case "Exit to menu":
 					PlayState.campaignStats = null;
 					FlxG.switchState(new MainMenuState());

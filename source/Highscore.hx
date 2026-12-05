@@ -109,6 +109,14 @@ class Highscore
 		return songScores.exists(k) ? songScores.get(k) : 0;
 	}
 
+	/** Forget a song's best score on one difficulty (Freeplay: R). **/
+	public static function resetScore(song:String, diff:Int):Void
+		setScore(formatSong(song, diff), 0);
+
+	/** Forget a week's best score on one difficulty (story mode: R). **/
+	public static function resetWeekScoreNamed(file:String, diffName:String):Void
+		setScore(weekKey(file, diffName), 0);
+
 	public static function load():Void
 	{
 		if (FlxG.save.data.songScores != null)

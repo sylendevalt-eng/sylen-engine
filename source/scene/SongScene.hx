@@ -665,7 +665,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public static function handles(name:String):Bool
 		return TriggerSystem.isTrigger(name) || [
 			"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Camera Settings", CHAR_CAMERA, BEAT_ZOOM,
-			POSITION_SWAP, "Stage Effect", "Screen Flash", "Cinematic Bars", "Character Float", "Subtitles", "Add Character", "Remove Character"
+			POSITION_SWAP, "Stage Effect", "Screen Flash", "Cinematic Bars", "Character Float", "Subtitles", "Add Character", "Remove Character", "Shader"
 		].indexOf(name) >= 0;
 
 	/**
@@ -769,6 +769,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 				extras.addCharacter(v1, TriggerSystem.params(v2), stageSpots);
 			case "Remove Character":
 				extras.removeCharacter(v1);
+			case "Shader":
+				extras.shader(v1, TriggerSystem.params(v2), time);
 			case "Beat Zoom":
 				applyBeatZoom(v1, v2);
 			case "Position Swap":

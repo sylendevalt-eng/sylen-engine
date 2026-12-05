@@ -37,6 +37,35 @@ class Settings
 	public static var middlescroll:Bool = false;
 	/** Song dialogue also plays in Freeplay (it always plays in story mode). **/
 	public static var freeplayDialogue:Bool = false;
+	// ---- Gameplay changers (Freeplay: Ctrl, pause menu) ----
+	/** Chart's note speed times this (when "Scroll speed" isn't set to a fixed number). **/
+	public static var scrollMult:Float = 1;
+	/** Song speed (0.5 - 2). **/
+	public static var playbackRate:Float = 1;
+	public static var healthGain:Float = 1;
+	public static var healthLoss:Float = 1;
+	/** One miss = game over. **/
+	public static var instakill:Bool = false;
+
+	/** Which changers are on, in words ("" = none). **/
+	public static function changersText():String
+	{
+		var l = [];
+		if (scrollSpeed > 0)
+			l.push("scroll speed " + scrollSpeed);
+		else if (scrollMult != 1)
+			l.push("scroll speed x" + scrollMult);
+		if (playbackRate != 1)
+			l.push("song speed x" + playbackRate);
+		if (healthGain != 1)
+			l.push("health gain x" + healthGain);
+		if (healthLoss != 1)
+			l.push("health loss x" + healthLoss);
+		if (instakill)
+			l.push("instakill");
+		return l.join(", ");
+	}
+
 	/** Show which keys play your arrows when a song changes the key amount. **/
 	public static var keyHints:Bool = true;
 	/** Songs' modcharts (moving / spinning arrows and effects) play. **/
@@ -84,7 +113,8 @@ class Settings
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
 		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter", "noteSkin", "alwaysMySkin",
-		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard", "workingMod", "modcharts", "keyHints"
+		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard", "workingMod", "modcharts", "keyHints", "scrollMult", "playbackRate",
+		"healthGain", "healthLoss", "instakill"
 	];
 
 	static var save:FlxSave;
