@@ -43,7 +43,7 @@ typedef EventField =
 class EventForms
 {
 	static var TRIGGER_EASES = ["smooth", "linear", "snappy", "instant"];
-	static var WHO_TIP = "Who: group numbers or names (bf, dad, gf, stage, strums, playerStrums, opponentStrums, hud, or a stage object's name). Several = comma-separated.";
+	static var WHO_TIP = "Who: group numbers or names (bf, dad, gf, stage, camera, hud, strums, playerStrums, opponentStrums, opponent arrow 1, boyfriend arrow 1, flash, bars, extras, a stage object's or an added character's name). Several = comma-separated.";
 
 	static function time(?def:Float = 0):EventField
 		return {label: "Time (s)", slot: "v2:time", kind: "num", def: def, step: 0.1, min: 0, max: 60, decimals: 2, tip: "Seconds the change takes. 0 = instant."};
@@ -66,7 +66,7 @@ class EventForms
 	static var CHARS = ["Dad", "BF", "GF"];
 
 	public static var FORMS:Map<String, Array<EventField>> = [
-		"Character Camera" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad", "Girlfriend=GF"], tip: "Who the camera looks at. Girlfriend triggers are only added by you (the automatic ones follow who sings)."}].concat(camFields()),
+		"Character Camera" => [{label: "Look at", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad", "Girlfriend=GF", "A spot (x / y)=point"], tip: "Who the camera looks at (an extra character: type its name with Custom). A spot: the offsets below are the spot itself. Girlfriend triggers are only added by you (the automatic ones follow who sings)."}].concat(camFields()),
 		"Camera Settings" => [{label: "Character", slot: "v1", kind: "choice", options: ["Boyfriend=BF", "Opponent=Dad"]}].concat(camFields()),
 		"Position Swap" => [
 			{label: "What swaps", slot: "v1", kind: "choice", options: ["Characters and notes=both", "Characters only=characters", "Notes only=notes"],
@@ -111,8 +111,9 @@ class EventForms
 			{label: "HUD zoom", slot: "v2", kind: "opt", def: 0.03, step: 0.005, min: 0, max: 1, decimals: 3}
 		],
 		"Play Animation" => [
-			{label: "Animation", slot: "v1", kind: "anim", tip: "The animation's name in the character's file."},
-			{label: "Character", slot: "v2", kind: "choice", options: CHARS}
+			{label: "Animation", slot: "v1@0", kind: "anim", tip: "The animation's name in the character's file."},
+			{label: "Back to idle after (s)", slot: "v1@1", kind: "opt", def: 1, step: 0.1, min: 0, max: 60, decimals: 2, tip: "Off = it plays to its end (Psych's way)."},
+			{label: "Characters", slot: "v2", kind: "who", tip: "Dad, BF, GF or extra characters' names, comma-separated."}
 		],
 		"Camera Follow Pos" => [
 			{label: "X", slot: "v1", kind: "opt", def: 0, step: 10, min: -99999, max: 99999, decimals: 0, tip: "Turn both X and Y off to go back to normal following."},
@@ -120,22 +121,106 @@ class EventForms
 		],
 		"Move Group" => [
 			who(),
+			{label: "Back to start", slot: "v2!reset", kind: "check", tip: "Move back to where it started (ignores X / Y)."},
 			{label: "Move X", slot: "v2:x", kind: "num", def: 0, step: 10, min: -99999, max: 99999, decimals: 0},
 			{label: "Move Y", slot: "v2:y", kind: "num", def: 0, step: 10, min: -99999, max: 99999, decimals: 0},
 			time(),
 			ease()
 		],
 		"Rotate Group" => [who(), {label: "Turn (degrees)", slot: "v2:angle", kind: "num", def: 0, step: 15, min: -9999, max: 9999, decimals: 0}, time(), ease()],
-		"Scale Group" => [who(), {label: "Size", slot: "v2:scale", kind: "num", def: 1, step: 0.1, min: 0, max: 20, decimals: 2, tip: "1 = normal size."}, time(), ease()],
-		"Fade Group" => [who(), {label: "Opacity", slot: "v2:alpha", kind: "num", def: 1, step: 0.1, min: 0, max: 1, decimals: 2, tip: "1 = solid, 0 = invisible."}, time(), ease()],
-		"Colour Group" => [who(), {label: "Colour", slot: "v2:color", kind: "color", tip: "Hex colour, e.g. FF0000. FFFFFF = normal colours."}, time(), ease()],
-		"Show/Hide Group" => [who(), {label: "Action", slot: "v2", kind: "choice", options: ["Show=show", "Hide=hide", "Toggle=toggle"]}],
-		"Pulse Group" => [
+		"Scale Group" => [
 			who(),
+			{label: "Size", slot: "v2:scale", kind: "num", def: 1, step: 0.05, min: 0, max: 20, decimals: 3, tip: "1 = normal size. On the camera: 1.1 = 10% closer."},
+			{label: "Bump (and back)", slot: "v2!bump", kind: "check", tip: "Jump to the size at once, then ease back (Time = how long going back takes)."},
+			{label: "Repeat every N beats", slot: "v2:every", kind: "opt", def: 4, step: 1, min: 0, max: 64, decimals: 2, tip: "Keep bumping every this many beats. 0 = stop repeating. On camera and hud this is the beat zoom."},
+			{label: "Time (s)", slot: "v2:time", kind: "opt", def: 0.3, step: 0.05, min: 0, max: 60, decimals: 2, tip: "Seconds the change takes (bumps: going back). Off on a bump = 3/4 of a beat."},
+			ease()
+		],
+		"Fade Group" => [
+			who(),
+			{label: "Opacity", slot: "v2:alpha", kind: "choice", options: ["Solid=1", "Mostly solid=0.75", "Half=0.5", "Faint=0.25", "Invisible=0", "Toggle=toggle"], tip: "1 = solid, 0 = invisible (not drawn at all), toggle = the opposite of now."},
+			time(),
+			ease()
+		],
+		"Colour Group" => [
+			who(),
+			{label: "Colour", slot: "v2:color", kind: "color", tip: "Hex colour, e.g. FF0000. FFFFFF = normal colours."},
+			{label: "Bump (and back)", slot: "v2!bump", kind: "check", tip: "Flash to the colour, then fade back (Time = the fade back)."},
+			{label: "Repeat every N beats", slot: "v2:every", kind: "opt", def: 4, step: 1, min: 0, max: 64, decimals: 2, tip: "Keep doing it every this many beats. 0 = stop."},
+			time(),
+			ease()
+		],
+		"Screen Flash" => [
+			{label: "Layer", slot: "v1", kind: "choice", options: ["1=1", "2=2", "3=3"], tip: "Each layer is its own flash (group flash1-3); a new flash on a layer replaces that layer's last one."},
+			{label: "Colour", slot: "v2:color", kind: "color", tip: "The flash colour (when there's no picture)."},
+			{label: "Picture", slot: "v2:image", kind: "text", tip: "A picture in images/ instead of a colour (blank = colour)."},
+			{label: "Picture fit", slot: "v2:fit", kind: "choice", options: ["Stretched=stretch", "Fit, centred=fit"]},
+			{label: "Peak opacity", slot: "v2:alpha", kind: "num", def: 1, step: 0.1, min: 0, max: 1, decimals: 2},
+			{label: "Fade in (s)", slot: "v2:in", kind: "num", def: 0, step: 0.05, min: 0, max: 30, decimals: 2},
+			{label: "Hold (s)", slot: "v2:hold", kind: "num", def: 0, step: 0.05, min: 0, max: 60, decimals: 2},
+			{label: "Until the next flash", slot: "v2!until", kind: "check", tip: "Stays on until another flash on this layer."},
+			{label: "Fade out (s)", slot: "v2:out", kind: "num", def: 0.5, step: 0.05, min: 0, max: 30, decimals: 2},
+			ease(),
+			{label: "Place", slot: "v2:place", kind: "choice", options: ["In front of everything=top", "In front of characters, behind HUD=hud", "Behind the characters=chars", "Behind the whole stage=stage"]},
+			{label: "Blend", slot: "v2:blend", kind: "choice", options: ["Normal=normal", "Add (glow)=add", "Multiply (darken)=multiply"]},
+			{label: "Only move this layer", slot: "v2!move", kind: "check", tip: "Don't flash: just move the layer to the Place above (mid-song)."}
+		],
+		"Cinematic Bars" => [
+			{label: "Bars", slot: "v1", kind: "choice", options: ["Slide in=in", "Slide out=out"]},
+			{label: "Size (% each)", slot: "v2:size", kind: "num", def: 12, step: 1, min: 0, max: 50, decimals: 0, tip: "How much of the screen height each bar covers."},
+			time(1),
+			ease(),
+			{label: "Which", slot: "v2:side", kind: "choice", options: ["Top and bottom=both", "Top only=top", "Bottom only=bottom"]},
 			{label: "Colour", slot: "v2:color", kind: "color"},
-			{label: "Fade in (s)", slot: "v2:in", kind: "num", def: 0.05, step: 0.05, min: 0, max: 10, decimals: 2},
-			{label: "Hold (s)", slot: "v2:hold", kind: "num", def: 0, step: 0.05, min: 0, max: 10, decimals: 2},
-			{label: "Fade out (s)", slot: "v2:out", kind: "num", def: 0.3, step: 0.05, min: 0, max: 10, decimals: 2}
+			{label: "Picture", slot: "v2:image", kind: "text", tip: "A picture in images/ instead of a colour (blank = colour)."},
+			{label: "Tilt (degrees)", slot: "v2:tilt", kind: "num", def: 0, step: 1, min: -45, max: 45, decimals: 0},
+			{label: "Arrows slide in too", slot: "v2!arrows", kind: "check", tip: "The arrows move away from the bars so they aren't covered."},
+			{label: "Hide the HUD", slot: "v2!hidehud", kind: "check", tip: "Health bar, icons and score fade while the bars are in."}
+		],
+		"Character Float" => [
+			{label: "Who", slot: "v1", kind: "who", tip: "BF, Dad, GF or an extra character's name; several = comma-separated."},
+			{label: "Stop floating", slot: "v2!off", kind: "check"},
+			{label: "How far (px)", slot: "v2:amount", kind: "num", def: 20, step: 5, min: 0, max: 500, decimals: 0},
+			{label: "Speed", slot: "v2:speed", kind: "num", def: 1, step: 0.1, min: 0.05, max: 10, decimals: 2},
+			{label: "Ghost trail", slot: "v2!trail", kind: "check", tip: "Faded copies follow it (off in low-end mode)."},
+			{label: "Trail length", slot: "v2:traillength", kind: "num", def: 4, step: 1, min: 1, max: 10, decimals: 0},
+			{label: "Trail opacity", slot: "v2:trailalpha", kind: "num", def: 0.4, step: 0.05, min: 0, max: 1, decimals: 2},
+			{label: "Camera follows the float", slot: "v2!camfollow", kind: "check", tip: "Off (normal): the camera keeps aiming at where the character stands."}
+		],
+		"Health Drain" => [
+			{label: "Drain", slot: "v1", kind: "choice", options: ["On=on", "Off=off"]},
+			{label: "Per opponent note (%)", slot: "v2:note", kind: "num", def: 1.5, step: 0.5, min: 0, max: 100, decimals: 2, tip: "How much of the whole bar each opponent note takes."},
+			{label: "Per second (%)", slot: "v2:second", kind: "num", def: 0, step: 0.5, min: 0, max: 100, decimals: 2},
+			{label: "Can kill you", slot: "v2!kill", kind: "check", tip: "Off: it never takes your last bit of health."}
+		],
+		"Window" => [
+			{label: "Action", slot: "v1", kind: "choice", options: ["Shake=shake", "Change title=title", "Normal title=reset"]},
+			{label: "Shake (px)", slot: "v2:amount", kind: "num", def: 10, step: 1, min: 0, max: 200, decimals: 0, when: "v1=shake|"},
+			{label: "For (s)", slot: "v2:time", kind: "num", def: 0.5, step: 0.1, min: 0, max: 30, decimals: 2, when: "v1=shake|"},
+			{label: "Title (_ = space)", slot: "v2:text", kind: "text", when: "v1=title"}
+		],
+		"Subtitles" => [
+			{label: "Text (| = new line)", slot: "v1", kind: "text"},
+			{label: "For (s)", slot: "v2:time", kind: "num", def: 3, step: 0.5, min: 0.1, max: 120, decimals: 2},
+			{label: "Size", slot: "v2:size", kind: "num", def: 28, step: 2, min: 8, max: 96, decimals: 0},
+			{label: "Colour", slot: "v2:color", kind: "color"},
+			{label: "Where", slot: "v2:pos", kind: "choice", options: ["Bottom=bottom", "Middle=middle", "Top=top"]}
+		],
+		"Add Character" => [
+			{label: "Character", slot: "v1", kind: "char"},
+			{label: "Name (id)", slot: "v2:id", kind: "text", tip: "A name for it: used by triggers (as a group), Remove Character, Character Camera and its note type \"Sing: name\"."},
+			{label: "Side", slot: "v2:side", kind: "choice", options: ["Opponent=opponent", "Player=player", "With Girlfriend=gf"]},
+			{label: "Stage spot", slot: "v2:spot", kind: "text", tip: "One of the stage's extra spots (Stage editor). Blank = beside the side's main character."},
+			{label: "Nudge X", slot: "v2:x", kind: "num", def: 0, step: 10, min: -5000, max: 5000, decimals: 0},
+			{label: "Nudge Y", slot: "v2:y", kind: "num", def: 0, step: 10, min: -5000, max: 5000, decimals: 0},
+			{label: "Sings", slot: "v2:sing", kind: "choice", options: ["Along with its side=along", "Only notes marked for it=marked"], tip: "Marked: notes with the note type \"Sing: name\"."}
+		],
+		"Remove Character" => [{label: "Name (id)", slot: "v1", kind: "text", tip: "Blank = every added character."}],
+		"Change Key Amount" => [
+			{label: "Keys (both sides)", slot: "v1", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Off = set each side below instead."},
+			{label: "Opponent keys", slot: "v2:opponent", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Only the opponent's side (off = as above / unchanged)."},
+			{label: "Player keys", slot: "v2:player", kind: "opt", def: 4, step: 1, min: 1, max: 9, decimals: 0, tip: "Only your side (off = as above / unchanged)."},
+			{label: "Change time (s)", slot: "v2:time", kind: "opt", def: 0.4, step: 0.1, min: 0, max: 5, decimals: 2, tip: "How long the old arrows take to fade and the new ones to slide in."}
 		],
 		"Follow Group" => [
 			who("Who follows"),
@@ -145,7 +230,7 @@ class EventForms
 			{label: "Amount Y", slot: "v2:y", kind: "num", def: 1, step: 0.1, min: -10, max: 10, decimals: 2},
 			{label: "For (s)", slot: "v2:time", kind: "num", def: 0, step: 1, min: 0, max: 600, decimals: 1, tip: "0 = until stopped."}
 		],
-		"Camera Trigger" => [
+		"Camera Trigger (old)" => [
 			{label: "Action", slot: "v1", kind: "choice", options: ["Zoom=zoom", "Move=move", "Shake=shake", "Flash=flash", "Reset=reset"], tip: "Reset = back to normal character following and zoom."},
 			{label: "Zoom", slot: "v2:zoom", kind: "num", def: 1, step: 0.05, min: 0.1, max: 5, decimals: 2, when: "v1=zoom"},
 			{label: "Camera X", slot: "v2:x", kind: "num", def: 0, step: 10, min: -99999, max: 99999, decimals: 0, when: "v1=move"},

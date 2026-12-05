@@ -581,6 +581,12 @@ class StageEditorState extends MusicBeatState
 		dadField = charField(g, x, y, "Opponent", function(v) previewChars.dad = v);
 		y += 34;
 		label(g, x, y, "Drag the characters in the view to set where they stand. Their spots are saved in the stage.", true, 284);
+		y += 44;
+		g.add(new UIButton(x, y, 282, 24, "Extra spots (for Add Character)…", function()
+		{
+			var cx = camWorld.scroll.x + camWorld.width / 2, cy = camWorld.scroll.y + camWorld.height / 2;
+			new ExtraSpotsPopup(file, function(label, f) editStage(label, f), Math.round(cx), Math.round(cy)).open();
+		}, "Named places where the Add Character trigger can put more characters"));
 	}
 
 	function buildCameraTab(g:FlxSpriteGroup):Void
@@ -888,8 +894,8 @@ class StageEditorState extends MusicBeatState
 	function stagePath():String
 	{
 		if (path != null && path.endsWith("/" + stageName + ".json"))
-			return path;
-		return "mods/stages/" + stageName + ".json";
+			return Paths.saveTarget(path, "stages/" + stageName + ".json");
+		return Paths.savePath("stages/" + stageName + ".json");
 	}
 
 	function save():Void
@@ -2194,5 +2200,96 @@ class StageEditorState extends MusicBeatState
 				Main.fpsCounter.visible = options.Settings.showFPS;
 			editors.EditorHubState.back();
 		});
+	}
+}
+
+/** The stage's extra spots ("extra_spots": {"name": [x, y]}) for the Add Character trigger. **/
+class ExtraSpotsPopup extends UIPopup
+{
+	var file:Dynamic;
+	var edit:(String, Void->Void)->Void;
+	var made:Array<flixel.FlxSprite> = [];
+	var viewX:Float;
+	var viewY:Float;
+
+	public function new(file:Dynamic, edit:(String, Void->Void)->Void, viewX:Float, viewY:Float)
+	{
+		super();
+		this.file = file;
+		this.edit = edit;
+		this.viewX = viewX;
+		this.viewY = viewY;
+		pw = 520;
+		ph = 420;
+		px = (FlxG.width - pw) / 2;
+		py = (FlxG.height - ph) / 2;
+		add(UI.box(px, py, Std.int(pw), Std.int(ph), UI.PANEL, UI.BORDER));
+		add(UI.text(px + 14, py + 10, pw - 28, "Extra spots: where Add Character can put people (its \"Stage spot\" setting). X / Y are where the character's feet line starts, like the main spots.", 12, UI.TEXT));
+		add(new UIButton(px + 14, py + ph - 34, 160, 24, "Add a spot (view centre)", function()
+		{
+			var n = 1;
+			while (Reflect.field(spots(), "spot" + n) != null)
+				n++;
+			var name = "spot" + n;
+			edit("Add extra spot", function() Reflect.setField(spots(), name, [viewX, viewY]));
+			build();
+		}));
+		add(new UIButton(px + pw - 100, py + ph - 34, 86, 24, "Done", close));
+		build();
+	}
+
+	function spots():Dynamic
+	{
+		if (file.extra_spots == null)
+			file.extra_spots = {};
+		return file.extra_spots;
+	}
+
+	function build():Void
+	{
+		for (m in made)
+		{
+			remove(m, true);
+			m.destroy();
+		}
+		made = [];
+		var y = py + 56;
+		var names = Reflect.fields(spots());
+		names.sort(function(a, b) return a < b ? -1 : 1);
+		if (names.length == 0)
+			put(UI.text(px + 14, y, pw - 28, "No extra spots yet.", 12, UI.TEXT_QUIET));
+		for (n in names)
+		{
+			if (y > py + ph - 70)
+				break;
+			var name = n;
+			var xy:Array<Float> = Reflect.field(spots(), n);
+			put(new UITextField(px + 14, y, 150, name, function(v)
+			{
+				v = v.trim();
+				if (v == "" || v == name || Reflect.field(spots(), v) != null)
+					return;
+				edit("Rename extra spot", function()
+				{
+					Reflect.setField(spots(), v, Reflect.field(spots(), name));
+					Reflect.deleteField(spots(), name);
+				});
+				build();
+			}, "Its name (used in Add Character)"));
+			put(new UIStepper(px + 172, y, 130, xy[0], 10, -99999, 99999, 0, function(v) edit("Move extra spot", function() xy[0] = v), "X"));
+			put(new UIStepper(px + 308, y, 130, xy[1], 10, -99999, 99999, 0, function(v) edit("Move extra spot", function() xy[1] = v), "Y"));
+			put(new UIButton(px + 446, y, 30, 22, "✕", function()
+			{
+				edit("Remove extra spot", function() Reflect.deleteField(spots(), name));
+				build();
+			}));
+			y += 28;
+		}
+	}
+
+	function put(s:flixel.FlxSprite):Void
+	{
+		made.push(s);
+		add(s);
 	}
 }

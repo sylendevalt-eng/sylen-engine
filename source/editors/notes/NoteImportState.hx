@@ -50,7 +50,8 @@ class NoteImportState extends MusicBeatState
 		FlxG.camera.bgColor = UI.BG;
 
 		add(UI.rect(0, 0, FlxG.width, 30, UI.PANEL));
-		add(UI.text(12, 7, 500, "Note Editor  ·  build a skin from PNG pictures", 13, UI.TEXT, true));
+		var tx = editors.EditorTabs.add(this, editors.EditorTabs.NOTES, 1, editors.EditorTabs.openNotes, function(go) go());
+		add(UI.text(tx, 7, 400, "Build a skin from PNG pictures", 13, UI.TEXT, true));
 		add(new UIButton(FlxG.width - 96, 4, 88, 22, "Back (Esc)", back));
 		add(new UIButton(FlxG.width - 236, 4, 136, 22, "Build skin…", buildPrompt, "Make the skin (sheet + data) and open it in the Note Skin Editor"));
 		add(new UIButton(FlxG.width - 360, 4, 120, 22, "Pick many…", pickMany, "Choose many pictures; they are sorted by the words in their names"));
@@ -308,7 +309,7 @@ class NoteImportState extends MusicBeatState
 			var b = boxes.get(anim);
 			boxes.set(anim, {w: Std.int(Math.max(b == null ? 0 : b.w, f.bmp.width)), h: Std.int(Math.max(b == null ? 0 : b.h, f.bmp.height))});
 		}
-		var xml = ['<?xml version="1.0" encoding="utf-8"?>', '<TextureAtlas imagePath="$n.png">', '\t<!-- Made with the Claude Engine Note Editor -->'];
+		var xml = ['<?xml version="1.0" encoding="utf-8"?>', '<TextureAtlas imagePath="$n.png">', '\t<!-- Made with the SylenEngine Note Editor -->'];
 		for (i in 0...frames.length)
 		{
 			var f = frames[i], s = spots[i];
@@ -318,7 +319,7 @@ class NoteImportState extends MusicBeatState
 			xml.push('\t<SubTexture name="${f.name}" x="${s.x}" y="${s.y}" width="${f.bmp.width}" height="${f.bmp.height}" frameX="$fx" frameY="$fy" frameWidth="${box.w}" frameHeight="${box.h}"/>');
 		}
 		xml.push('</TextureAtlas>');
-		var dest = "mods/images/noteskins/";
+		var dest = Paths.savePath("images/noteskins/");
 		if (!sys.FileSystem.exists(dest))
 			sys.FileSystem.createDirectory(dest);
 		sys.io.File.saveBytes(dest + n + ".png", sheet.encode(sheet.rect, new PNGEncoderOptions()));

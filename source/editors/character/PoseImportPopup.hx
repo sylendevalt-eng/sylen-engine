@@ -407,7 +407,7 @@ class PoseImportPopup extends UIPopup
 		var sheet = new BitmapData(sheetW, sheetH, true, 0);
 		var xml = new StringBuf();
 		xml.add('<?xml version="1.0" encoding="utf-8"?>\n<TextureAtlas imagePath="' + charName + '.png">\n');
-		xml.add('\t<!-- Made by the Claude Engine character editor from ' + poses.length + ' pictures -->\n');
+		xml.add('\t<!-- Made by the SylenEngine character editor from ' + poses.length + ' pictures -->\n');
 		var counters:Map<String, Int> = new Map();
 		for (i in 0...poses.length)
 		{
@@ -426,7 +426,7 @@ class PoseImportPopup extends UIPopup
 		#if sys
 		try
 		{
-			var dir = "mods/images/characters/";
+			var dir = Paths.savePath("images/characters/");
 			if (!sys.FileSystem.exists(dir))
 				sys.FileSystem.createDirectory(dir);
 			var png = sheet.encode(sheet.rect, new openfl.display.PNGEncoderOptions());

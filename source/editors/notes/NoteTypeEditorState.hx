@@ -85,7 +85,8 @@ class NoteTypeEditorState extends MusicBeatState
 		NoteTypes.clearCache();
 
 		add(UI.rect(0, 0, FlxG.width, 30, UI.PANEL));
-		nameTxt = UI.text(12, 7, 520, "", 13, UI.TEXT, true);
+		var tx = editors.EditorTabs.add(this, editors.EditorTabs.NOTES, 2, editors.EditorTabs.openNotes, confirmDiscard);
+		nameTxt = UI.text(tx, 7, 360, "", 13, UI.TEXT, true);
 		add(nameTxt);
 		var bx = FlxG.width - 96;
 		add(new UIButton(bx, 4, 88, 22, "Back (Esc)", back));
@@ -465,7 +466,15 @@ class NoteTypeEditorState extends MusicBeatState
 		if (hit)
 		{
 			row(g, y, "Who");
-			dropField(g, x, y, 150, p + "who", ["The singer", "Girlfriend", "Singer + Girlfriend"], [null, "gf", "both"], "Who animates");
+			var whoLabels:Array<String> = ["The singer", "Girlfriend", "Singer + Girlfriend"];
+			var whoValues:Array<Dynamic> = [null, "gf", "both"];
+			// an added character (Add Character trigger) by its name
+			for (c in editors.AssetPicker.AssetLists.files("characters", ".json"))
+			{
+				whoLabels.push(c.name);
+				whoValues.push(c.name);
+			}
+			dropField(g, x, y, 150, p + "who", whoLabels, whoValues, "Who animates: the side's singer, Girlfriend, or a character added with Add Character (by its name)");
 			y += 30;
 		}
 		row(g, y, "Camera shake");
@@ -571,7 +580,7 @@ class NoteTypeEditorState extends MusicBeatState
 	function refresh():Void
 	{
 		refreshing = true;
-		nameTxt.text = "Note Type Editor  ·  " + name + (readOnly ? "  (built in)" : "") + (isDirty() ? "  (not saved)" : "");
+		nameTxt.text = name + (readOnly ? "  (built in)" : "") + (isDirty() ? "  (not saved)" : "");
 		roTxt.visible = readOnly;
 		for (b in binds)
 			b();
@@ -654,7 +663,7 @@ class NoteTypeEditorState extends MusicBeatState
 			return;
 		}
 		#if sys
-		var p = filePath != null ? filePath : "mods/custom_notetypes/" + name + ".json";
+		var p = Paths.saveTarget(filePath, "custom_notetypes/" + name + ".json");
 		if (sys.FileSystem.exists(p))
 		{
 			if (!sys.FileSystem.exists("backups/notetypes"))
@@ -728,7 +737,7 @@ class NoteTypeEditorState extends MusicBeatState
 			}
 			xml += "</TextureAtlas>\n";
 			var file = name.toLowerCase().replace(" ", "-");
-			var dest = "mods/images/notetypes/";
+			var dest = Paths.savePath("images/notetypes/");
 			if (!sys.FileSystem.exists(dest))
 				sys.FileSystem.createDirectory(dest);
 			sys.io.File.saveBytes(dest + file + ".png", sheet.encode(sheet.rect, new openfl.display.PNGEncoderOptions()));

@@ -47,6 +47,19 @@ class TriggerTarget
 		startVisible = visible;
 	}
 
+	/** How it was when the song started. **/
+	public function startOf(prop:String):Float
+	{
+		return switch (prop)
+		{
+			case "x": startX;
+			case "y": startY;
+			case "angle": startAngle;
+			case "alpha": startAlpha;
+			default: 1;
+		}
+	}
+
 	/** Back to how it was when the song started. **/
 	public function restore():Void
 	{
@@ -161,6 +174,18 @@ private typedef Change =
 	var isColor:Bool;
 }
 
+private typedef Repeat =
+{
+	var targets:Array<TriggerTarget>;
+	/** "scale" or "color" **/
+	var prop:String;
+	var value:Float;
+	var period:Float;
+	var next:Float;
+	var dur:Float;
+	var ease:Float->Float;
+}
+
 private typedef Follow =
 {
 	var followers:Array<TriggerTarget>;
@@ -197,6 +222,7 @@ class TriggerSystem
 	var byObject:Map<{}, TriggerTarget> = new Map();
 	var changes:Array<Change> = [];
 	var follows:Array<Follow> = [];
+	var repeats:Array<Repeat> = [];
 	/** Things to do at a song time (a Position Swap turning characters halfway, …). **/
 	var timed:Array<{time:Float, fn:Void->Void}> = [];
 
@@ -227,6 +253,20 @@ class TriggerSystem
 		var t = targetFor(spr);
 		if (groups.get(g).indexOf(t) < 0)
 			groups.get(g).push(t);
+	}
+
+	/** Take a sprite out of every group (it is going away). **/
+	public function removeSprite(spr:FlxSprite):Void
+	{
+		var t = byObject.get(spr);
+		if (t == null)
+			return;
+		for (g in groups)
+			g.remove(t);
+		byObject.remove(spr);
+		changes = changes.filter(function(c) return c.t != t);
+		for (r in repeats)
+			r.targets.remove(t);
 	}
 
 	public function addCamera(group:String, cam:FlxCamera):Void
@@ -307,6 +347,13 @@ class TriggerSystem
 			case "Move Group":
 				for (t in resolve(v1))
 				{
+					if (p.exists("reset"))
+					{
+						// back to where it started
+						change(t, "x", time, dur, ease, false, t.startOf("x"));
+						change(t, "y", time, dur, ease, false, t.startOf("y"));
+						continue;
+					}
 					change(t, "x", time, dur, ease, true, num(p, "x", 0));
 					change(t, "y", time, dur, ease, true, num(p, "y", 0));
 				}
@@ -314,15 +361,40 @@ class TriggerSystem
 				for (t in resolve(v1))
 					change(t, "angle", time, dur, ease, true, num(p, "angle", 0));
 			case "Scale Group":
-				for (t in resolve(v1))
-					change(t, "scale", time, dur, ease, false, num(p, "scale", 1));
+				var targets = resolve(v1);
+				var value = num(p, "scale", 1);
+				if (p.exists("stop") || (p.exists("every") && num(p, "every", 0) <= 0))
+					stopRepeats(targets, "scale");
+				else if (p.exists("every"))
+					addRepeat(targets, "scale", value, num(p, "every", 4), time, bumpDur(p, instant), ease);
+				else if (p.exists("bump"))
+					for (t in targets)
+						bump(t, "scale", value, time, bumpDur(p, instant), ease);
+				else
+					for (t in targets)
+						change(t, "scale", time, dur, ease, false, value);
 			case "Fade Group":
 				for (t in resolve(v1))
-					change(t, "alpha", time, dur, ease, false, Math.max(0, Math.min(1, num(p, "alpha", 1))));
+				{
+					var a = p.get("alpha");
+					var to = a != null && a.toLowerCase() == "toggle" ? (t.get("alpha") > 0.001 && t.visible ? 0.0 : 1.0) : Math.max(0, Math.min(1, num(p, "alpha", 1)));
+					if (to > 0)
+						t.visible = true;
+					change(t, "alpha", time, dur, ease, false, to);
+				}
 			case "Colour Group":
 				var c = colorOf(p.get("color") != null ? p.get("color") : p.get("colour"), FlxColor.WHITE);
-				for (t in resolve(v1))
-					colorChange(t, time, dur, ease, c);
+				var targets = resolve(v1);
+				if (p.exists("stop") || (p.exists("every") && num(p, "every", 0) <= 0))
+					stopRepeats(targets, "color");
+				else if (p.exists("every"))
+					addRepeat(targets, "color", c, num(p, "every", 4), time, bumpDur(p, instant), ease);
+				else if (p.exists("bump"))
+					for (t in targets)
+						colorBump(t, c, time, bumpDur(p, instant), ease);
+				else
+					for (t in targets)
+						colorChange(t, time, dur, ease, c);
 			case "Show/Hide Group":
 				var mode = v2 == null ? "toggle" : v2.trim().toLowerCase();
 				for (t in resolve(v1))
@@ -360,6 +432,54 @@ class TriggerSystem
 				if (onCamera != null)
 					onCamera(v1 == null ? "" : v1.trim().toLowerCase(), p, dur / 1000, ease);
 		}
+	}
+
+	/** A bump's way back takes `time` seconds (default: a quarter of a beat). **/
+	static function bumpDur(p:Map<String, String>, instant:Bool):Float
+		return instant ? 0 : (p.exists("time") ? Math.max(0, num(p, "time", 0)) * 1000 : Conductor.crochet * 0.75);
+
+	/** Jump to a size, then ease back to the size it had. **/
+	function bump(t:TriggerTarget, prop:String, value:Float, start:Float, dur:Float, ease:Float->Float):Void
+	{
+		var back = t.get(prop);
+		// a bump in the middle of another bump goes back to where that one was heading
+		for (c in changes)
+			if (c.t == t && c.prop == prop && !c.additive)
+				back = c.to;
+		change(t, prop, start, 0, ease, false, value);
+		change(t, prop, start, dur, ease, false, back);
+	}
+
+	function colorBump(t:TriggerTarget, c:FlxColor, start:Float, dur:Float, ease:Float->Float):Void
+	{
+		var back:FlxColor = t.color;
+		for (ch in changes)
+			if (ch.t == t && ch.isColor)
+				back = Std.int(ch.to);
+		t.color = c;
+		colorChange(t, start, dur, ease, back);
+	}
+
+	function addRepeat(targets:Array<TriggerTarget>, prop:String, value:Float, everyBeats:Float, start:Float, dur:Float, ease:Float->Float):Void
+	{
+		stopRepeats(targets, prop);
+		repeats.push({
+			targets: targets,
+			prop: prop,
+			value: value,
+			period: Math.max(0.25, everyBeats) * Conductor.crochet,
+			next: start,
+			dur: dur,
+			ease: ease
+		});
+	}
+
+	function stopRepeats(targets:Array<TriggerTarget>, prop:String):Void
+	{
+		for (r in repeats)
+			if (r.prop == prop)
+				r.targets = r.targets.filter(function(t) return targets.indexOf(t) < 0);
+		repeats = repeats.filter(function(r) return r.targets.length > 0);
 	}
 
 	function change(t:TriggerTarget, prop:String, start:Float, dur:Float, ease:Float->Float, additive:Bool, value:Float):Void
@@ -425,6 +545,9 @@ class TriggerSystem
 		}
 		else
 			c.t.set(c.prop, c.from + (c.to - c.from) * e);
+		// fully see-through things aren't drawn at all
+		if (c.prop == "alpha" && p >= 1)
+			c.t.visible = c.to > 0.001;
 	}
 
 	/** Move a target by dx / dy over `dur` ms from `start` (adds up with other moves, like Move Group). **/
@@ -455,6 +578,7 @@ class TriggerSystem
 		changes = [];
 		follows = [];
 		timed = [];
+		repeats = [];
 		for (t in byObject)
 			t.restore();
 	}
@@ -495,6 +619,18 @@ class TriggerSystem
 			else
 				i++;
 		}
+		for (r in repeats)
+			while (now >= r.next)
+			{
+				for (t in r.targets)
+				{
+					if (r.prop == "color")
+						colorBump(t, Std.int(r.value), r.next, r.dur, r.ease);
+					else
+						bump(t, r.prop, r.value, r.next, r.dur, r.ease);
+				}
+				r.next += r.period;
+			}
 		var j = 0;
 		while (j < follows.length)
 		{

@@ -99,8 +99,22 @@ class OptionsState extends MusicBeatState
 						set: function(v) Settings.middlescroll = v
 					},
 					{
-						name: "Dialogue in Freeplay",
-						desc: "Song dialogue (before and after songs) also plays in Freeplay. It always plays in story mode.",
+						name: "Key hints on key changes",
+						desc: "When a song changes how many arrows you play, show which keys play them for a moment.",
+						kind: TOGGLE,
+						get: function() return Settings.keyHints,
+						set: function(v) Settings.keyHints = v
+					},
+					{
+						name: "Modcharts",
+						desc: "Songs can move, spin and hide your arrows (modcharts). Turn off to always play with still arrows.",
+						kind: TOGGLE,
+						get: function() return Settings.modcharts,
+						set: function(v) Settings.modcharts = v
+					},
+					{
+						name: "Dialogue & cutscenes in Freeplay",
+						desc: "Song dialogue and cutscenes (before and after songs) also play in Freeplay. They always play in story mode.",
 						kind: TOGGLE,
 						get: function() return Settings.freeplayDialogue,
 						set: function(v) Settings.freeplayDialogue = v
@@ -263,59 +277,6 @@ class OptionsState extends MusicBeatState
 						set: function(v) Settings.judgementCounter = v
 					},
 					{
-						name: "Icon bop",
-						desc: "How the health icons bounce on the beat. Psych: a smooth bounce. Classic: the original game's quick bump. Custom: the settings below.",
-						kind: CHOICE,
-						choices: [
-							{label: "PSYCH", value: "psych"},
-							{label: "CLASSIC", value: "classic"},
-							{label: "NONE", value: "none"},
-							{label: "CUSTOM", value: "custom"}
-						],
-						get: function() return hud.IconBop.style(),
-						set: function(v) Settings.iconBop = v
-					},
-					{
-						name: "Custom bop size",
-						desc: "Custom icon bop: how much bigger the icons get on the beat (%).",
-						kind: NUMBER,
-						step: 5,
-						min: 0,
-						max: 100,
-						get: function() return Settings.bopSize,
-						set: function(v) Settings.bopSize = Std.int(v)
-					},
-					{
-						name: "Custom bop every",
-						desc: "Custom icon bop: bop every how many beats (1 = every beat, 2 = every other beat...).",
-						kind: NUMBER,
-						step: 1,
-						min: 1,
-						max: 8,
-						get: function() return Settings.bopEvery,
-						set: function(v) Settings.bopEvery = Std.int(v)
-					},
-					{
-						name: "Custom bop speed",
-						desc: "Custom icon bop: how fast the icons shrink back (1 = slow, 20 = very fast).",
-						kind: NUMBER,
-						step: 1,
-						min: 1,
-						max: 20,
-						get: function() return Settings.bopSpeed,
-						set: function(v) Settings.bopSpeed = Std.int(v)
-					},
-					{
-						name: "Custom bop tilt",
-						desc: "Custom icon bop: the icons tilt left and right by this many degrees on each bop (0 = no tilt).",
-						kind: NUMBER,
-						step: 5,
-						min: 0,
-						max: 45,
-						get: function() return Settings.bopTilt,
-						set: function(v) Settings.bopTilt = Std.int(v)
-					},
-					{
 						name: "Always use my HUD",
 						desc: "On: mods' and songs' own HUD layouts are ignored and your layout is always used.",
 						kind: CHOICE,
@@ -332,8 +293,8 @@ class OptionsState extends MusicBeatState
 						set: function(v) Settings.songCard = v
 					},
 					{
-						name: "HUD layout",
-						desc: "Open the HUD Layout Editor: move and resize the health bar, score, time bar and the rest, with a live preview.",
+						name: "My HUD layout & icon bop",
+						desc: "Move and resize the health bar, score, time bar and the rest, and set how the icons bop, with a live preview.",
 						kind: ACTION,
 						get: null,
 						set: function(v) {},

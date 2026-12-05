@@ -224,7 +224,7 @@ typedef PortraitAnim =
 	/** Animation prefix played when the line has finished typing. **/
 	var idle_name:String;
 	var idle_offsets:Array<Int>;
-	/** Claude Engine: play the talking animation once and hold its last frame (Week 6 portraits). **/
+	/** SylenEngine: play the talking animation once and hold its last frame (Week 6 portraits). **/
 	@:optional var once:Bool;
 }
 

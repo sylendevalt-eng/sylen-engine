@@ -29,9 +29,9 @@ typedef CharacterFile =
 	@:optional var flip_x:Bool;
 	@:optional var no_antialiasing:Bool;
 	@:optional var healthbar_colors:Array<Int>;
-	/** Claude Engine: note splash for this character ("" = default, "none" = no splashes). **/
+	/** SylenEngine: note splash for this character ("" = default, "none" = no splashes). **/
 	@:optional var note_splash:String;
-	/** Claude Engine: this file is a costume of another character (editor grouping only). **/
+	/** SylenEngine: this file is a costume of another character (editor grouping only). **/
 	@:optional var costume_of:String;
 }
 
@@ -58,6 +58,21 @@ class Character extends FlxSprite
 
 	// Data from the character file
 	public var healthIcon:String = "face";
+
+	/** "Character Float" trigger: drawn this far up / down (the character's place itself doesn't change). **/
+	public var floatY:Float = 0;
+
+	override public function draw():Void
+	{
+		if (floatY == 0)
+		{
+			super.draw();
+			return;
+		}
+		y += floatY;
+		super.draw();
+		y -= floatY;
+	}
 	public var healthColor:Int = 0xFFA1A1A1;
 	public var positionArray:Array<Float> = [0, 0];
 	public var cameraPosition:Array<Float> = [0, 0];

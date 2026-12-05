@@ -12,7 +12,7 @@ import flixel.util.FlxSave;
 	(main key and an optional second key). Used by gameplay AND by the chart
 	editor's live input, so both always agree.
 
-	Saved in the "keybinds" save of Claude Engine, so changes stay between sessions.
+	Saved in the "keybinds" save of SylenEngine, so changes stay between sessions.
 **/
 class NoteKeybinds
 {

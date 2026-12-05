@@ -12,7 +12,7 @@ import flixel.util.FlxColor;
 using StringTools;
 
 /**
-	Claude Engine editor UI kit.
+	SylenEngine editor UI kit.
 
 	Small, consistent widgets shared by every editor (chart, character, stage,
 	dialogue...). Everything is drawn in screen space with the default camera.
@@ -440,6 +440,9 @@ class UITextField extends FlxSpriteGroup
 		input = new FlxInputText(4, 3, w - 8, value, 12, UI.TEXT, UI.INPUT_BG, true);
 		input.font = UI.FONT;
 		input.background = false;
+		// the library's own border picture is shared between same-size fields and can be thrown away while
+		// another field still draws it (crash); our box above is the border, so switch it off
+		input.fieldBorderThickness = 0;
 		input.caretColor = UI.TEXT;
 		if (numeric)
 			input.customFilterPattern = ~/[^0-9.\-]*/g;

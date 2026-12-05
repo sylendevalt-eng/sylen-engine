@@ -13,8 +13,9 @@ import openfl.text.TextFormat;
 	      hit timing (average early/late, spread, last hits)
 	  F5  hot reload: in a song, reload the chart, characters and stage from disk and carry on
 	      from the same point; in menus, reload the menu (picks up new week files, mods)
-	  F6  compatibility report: what the game's and mods' songs use that Claude Engine
+	  F6  compatibility report: what the game's and mods' songs use that SylenEngine
 	      doesn't support yet, or files that are missing
+	  F10 report a bug: bug-reports/report-<date>.zip (screenshot, logs, settings, what was playing)
 **/
 class DevTools
 {
@@ -59,7 +60,35 @@ class DevTools
 			case 117: // F6
 				if (!Std.is(FlxG.state, CompatibilityState) && !Std.is(FlxG.state, PlayState))
 					FlxG.switchState(new CompatibilityState());
+			case 121: // F10: report a bug
+				var path = BugReport.makeReport();
+				reportNote(path);
 		}
+	}
+
+	static var note:TextField;
+	static var noteTime:Float = 0;
+
+	/** A short note at the top of the screen after F10. **/
+	static function reportNote(path:String):Void
+	{
+		if (note == null)
+		{
+			note = new TextField();
+			note.defaultTextFormat = new TextFormat("_sans", 14, 0xFFFFFF);
+			note.selectable = false;
+			note.mouseEnabled = false;
+			note.background = true;
+			note.backgroundColor = 0x202830;
+			note.width = 760;
+			note.height = 26;
+			note.x = 10;
+			note.y = Lib.current.stage.stageHeight - 40;
+			Lib.current.stage.addChild(note);
+		}
+		note.text = path != null ? "  Bug report saved: " + path + "  (send it with what you were doing)" : "  Could not save a bug report (see logs/latest.log)";
+		note.visible = true;
+		noteTime = 4;
 	}
 
 	static var last:Float = 0;
@@ -69,6 +98,12 @@ class DevTools
 		var now = haxe.Timer.stamp();
 		var dt = last > 0 ? now - last : 0;
 		last = now;
+		if (note != null && noteTime > 0)
+		{
+			noteTime -= dt;
+			if (noteTime <= 0)
+				note.visible = false;
+		}
 		frames++;
 		timer += dt;
 		if (!visible || timer < 0.5)

@@ -74,7 +74,8 @@ class NoteSkinEditorState extends MusicBeatState
 		PlayState.isPixelStage = false;
 
 		add(UI.rect(0, 0, FlxG.width, 30, UI.PANEL));
-		nameTxt = UI.text(12, 7, 500, "", 13, UI.TEXT, true);
+		var tx = editors.EditorTabs.add(this, editors.EditorTabs.NOTES, 0, editors.EditorTabs.openNotes, confirmDiscard);
+		nameTxt = UI.text(tx, 7, 420, "", 13, UI.TEXT, true);
 		add(nameTxt);
 		var bx = FlxG.width - 96;
 		add(new UIButton(bx, 4, 88, 22, "Back (Esc)", back));
@@ -329,7 +330,7 @@ class NoteSkinEditorState extends MusicBeatState
 
 	function refresh():Void
 	{
-		nameTxt.text = "Note Skin Editor  ·  " + name + (isDirty() ? "  (not saved)" : "");
+		nameTxt.text = "Skin: " + name + (isDirty() ? "  (not saved)" : "");
 		imageField.text = data.image != null ? data.image : "";
 		scaleStep.setValue(data.scale != null ? data.scale : 1);
 		splashField.text = data.splash != null ? data.splash : "";
@@ -397,7 +398,7 @@ class NoteSkinEditorState extends MusicBeatState
 				return;
 			}
 			var file = base.substr(base.lastIndexOf("/") + 1);
-			var dest = "mods/images/noteskins/";
+			var dest = Paths.savePath("images/noteskins/");
 			if (!sys.FileSystem.exists(dest))
 				sys.FileSystem.createDirectory(dest);
 			sys.io.File.copy(path, dest + file + ".png");
@@ -414,11 +415,11 @@ class NoteSkinEditorState extends MusicBeatState
 	function path():String
 	{
 		#if sys
-		for (root in ["mods/images/noteskins/", "assets/images/noteskins/"])
+		for (root in [Paths.saveRoot() + "images/noteskins/", "mods/images/noteskins/", "assets/images/noteskins/"])
 			if (sys.FileSystem.exists(root + name + ".json"))
-				return root + name + ".json";
+				return Paths.saveTarget(root + name + ".json", "images/noteskins/" + name + ".json");
 		#end
-		return "mods/images/noteskins/" + name + ".json";
+		return Paths.savePath("images/noteskins/" + name + ".json");
 	}
 
 	function save():Void

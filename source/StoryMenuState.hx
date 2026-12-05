@@ -3,7 +3,6 @@ package;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.addons.transition.FlxTransitionableState;
-import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.group.FlxGroup;
 import flixel.math.FlxMath;
@@ -11,120 +10,87 @@ import flixel.text.FlxText;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
-import lime.net.curl.CURLCode;
 
 using StringTools;
 
+/**
+	Story mode menu, driven by the week files (weeks/<name>.json, Psych Engine format) of the game and every mod.
+	Weeks: title picture (images/storymenu/<file>.png, or the game's own week pictures, or the week name as text),
+	the three menu characters (weekCharacters), the story text (storyName), difficulties, background
+	(images/menubackgrounds/menu_<weekBackground>.png, or the yellow strip), locking (startUnlocked + weekBefore,
+	hiddenUntilUnlocked) and hideStoryMode. Made in the Weeks & Freeplay editor.
+**/
 class StoryMenuState extends MusicBeatState
 {
-	var scoreText:FlxText;
-
-	var weekData:Array<Dynamic> = [
-		['Tutorial'],
-		['Bopeebo', 'Fresh', 'Dadbattle'],
-		['Spookeez', 'South'],
-		['Pico', 'Philly', "Blammed"],
-		['Satin-Panties', "High", "Milf"],
-		['Cocoa', 'Eggnog', 'Winter-Horrorland'],
-		['Senpai', 'Roses', 'Thorns']
-	];
-	var curDifficulty:Int = 1;
-
+	/** Kept for old saves; weeks are now unlocked by name (see WeekData.isDone). **/
 	public static var weekUnlocked:Array<Bool> = [true, true, true, true, true, true, true];
 
-	var weekCharacters:Array<Dynamic> = [
-		['dad', 'bf', 'gf'],
-		['dad', 'bf', 'gf'],
-		['spooky', 'bf', 'gf'],
-		['pico', 'bf', 'gf'],
-		['mom', 'bf', 'gf'],
-		['parents-christmas', 'bf', 'gf'],
-		['senpai', 'bf', 'gf']
-	];
-
-	var weekNames:Array<String> = [
-		"",
-		"Daddy Dearest",
-		"Spooky Month",
-		"PICO",
-		"MOMMY MUST MURDER",
-		"RED SNOW",
-		"hating simulator ft. moawling"
-	];
-
+	var weeks:Array<WeekData> = [];
+	var scoreText:FlxText;
 	var txtWeekTitle:FlxText;
-
 	var curWeek:Int = 0;
-
+	var curDifficulty:Int = 1;
 	var txtTracklist:FlxText;
-
 	var grpWeekText:FlxTypedGroup<MenuItem>;
-	var grpWeekCharacters:FlxTypedGroup<MenuCharacter>;
-
 	var grpLocks:FlxTypedGroup<FlxSprite>;
-
 	var difficultySelectors:FlxGroup;
 	var sprDifficulty:FlxSprite;
+	var diffText:FlxText;
 	var leftArrow:FlxSprite;
 	var rightArrow:FlxSprite;
+	var bgStrip:FlxSprite;
+	var bgPicture:FlxSprite;
+
+	/** One spot per character: the game's outlined character, or a file-based one. **/
+	var builtIns:Array<MenuCharacter> = [];
+	var customs:Array<FlxSprite> = [null, null, null];
+	var charLayer:FlxGroup;
+
+	static var lastDiffName:String = "Normal";
+
+	public static function visibleWeeks():Array<WeekData>
+		return [
+			for (w in WeekData.load())
+				if (Reflect.field(w.data, "hideStoryMode") != true && !(w.locked() && Reflect.field(w.data, "hiddenUntilUnlocked") == true)) w
+		];
 
 	override function create()
 	{
 		transIn = FlxTransitionableState.defaultTransIn;
 		transOut = FlxTransitionableState.defaultTransOut;
-
-		if (FlxG.sound.music != null)
-		{
-			if (FlxG.sound.music == null || !FlxG.sound.music.playing)
-				FlxG.sound.playMusic(Paths.music('freakyMenu'));
-		}
-
+		if (FlxG.sound.music == null || !FlxG.sound.music.playing)
+			FlxG.sound.playMusic(Paths.music('freakyMenu'));
 		persistentUpdate = persistentDraw = true;
+		weeks = visibleWeeks();
 
-		scoreText = new FlxText(10, 10, 0, "SCORE: 49324858", 36);
+		scoreText = new FlxText(10, 10, 0, "SCORE: 0", 36);
 		scoreText.setFormat("VCR OSD Mono", 32);
-
 		txtWeekTitle = new FlxText(FlxG.width * 0.7, 10, 0, "", 32);
 		txtWeekTitle.setFormat("VCR OSD Mono", 32, FlxColor.WHITE, RIGHT);
 		txtWeekTitle.alpha = 0.7;
 
-		var rankText:FlxText = new FlxText(0, 10);
-		rankText.text = 'RANK: GREAT';
-		rankText.setFormat("assets/fonts/vcr.ttf", 32);
-		rankText.size = scoreText.size;
-		rankText.screenCenter(X);
-
 		var ui_tex = Paths.getSparrowAtlas('campaign_menu_UI_assets');
-		var yellowBG:FlxSprite = new FlxSprite(0, 56).makeGraphic(FlxG.width, 400, 0xFFF9CF51);
+		bgStrip = new FlxSprite(0, 56).makeGraphic(FlxG.width, 400, 0xFFF9CF51);
+		bgPicture = new FlxSprite(0, 56);
+		bgPicture.visible = false;
 
 		grpWeekText = new FlxTypedGroup<MenuItem>();
 		add(grpWeekText);
-
-		var blackBarThingie:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, 56, FlxColor.BLACK);
-		add(blackBarThingie);
-
-		grpWeekCharacters = new FlxTypedGroup<MenuCharacter>();
-
+		add(new FlxSprite().makeGraphic(FlxG.width, 56, FlxColor.BLACK));
 		grpLocks = new FlxTypedGroup<FlxSprite>();
 		add(grpLocks);
 
-		trace("Line 70");
-
-		for (i in 0...weekData.length)
+		for (i in 0...weeks.length)
 		{
-			var weekThing:MenuItem = new MenuItem(0, yellowBG.y + yellowBG.height + 10, i);
+			var weekThing = new MenuItem(0, bgStrip.y + bgStrip.height + 10, weeks[i]);
 			weekThing.y += ((weekThing.height + 20) * i);
 			weekThing.targetY = i;
 			grpWeekText.add(weekThing);
-
 			weekThing.screenCenter(X);
 			weekThing.antialiasing = true;
-			// weekThing.updateHitbox();
-
-			// Needs an offset thingie
-			if (!weekUnlocked[i])
+			if (weeks[i].locked())
 			{
-				var lock:FlxSprite = new FlxSprite(weekThing.width + 10 + weekThing.x);
+				var lock = new FlxSprite(weekThing.width + 10 + weekThing.x);
 				lock.frames = ui_tex;
 				lock.animation.addByPrefix('lock', 'lock');
 				lock.animation.play('lock');
@@ -134,58 +100,50 @@ class StoryMenuState extends MusicBeatState
 			}
 		}
 
-		trace("Line 96");
-
-		for (char in 0...3)
+		// the game's outlined characters, set up like the original menu
+		for (slot in 0...3)
 		{
-			var weekCharacterThing:MenuCharacter = new MenuCharacter((FlxG.width * 0.25) * (1 + char) - 150, weekCharacters[curWeek][char]);
-			weekCharacterThing.y += 70;
-			weekCharacterThing.antialiasing = true;
-			switch (weekCharacterThing.character)
+			var c = new MenuCharacter((FlxG.width * 0.25) * (1 + slot) - 150, ['dad', 'bf', 'gf'][slot]);
+			c.y += 70;
+			c.antialiasing = true;
+			switch (slot)
 			{
-				case 'dad':
-					weekCharacterThing.setGraphicSize(Std.int(weekCharacterThing.width * 0.5));
-					weekCharacterThing.updateHitbox();
-
-				case 'bf':
-					weekCharacterThing.setGraphicSize(Std.int(weekCharacterThing.width * 0.9));
-					weekCharacterThing.updateHitbox();
-					weekCharacterThing.x -= 80;
-				case 'gf':
-					weekCharacterThing.setGraphicSize(Std.int(weekCharacterThing.width * 0.5));
-					weekCharacterThing.updateHitbox();
-				case 'pico':
-					weekCharacterThing.flipX = true;
-				case 'parents-christmas':
-					weekCharacterThing.setGraphicSize(Std.int(weekCharacterThing.width * 0.9));
-					weekCharacterThing.updateHitbox();
+				case 0:
+					c.setGraphicSize(Std.int(c.width * 0.5));
+					c.updateHitbox();
+				case 1:
+					c.setGraphicSize(Std.int(c.width * 0.9));
+					c.updateHitbox();
+					c.x -= 80;
+				default:
+					c.setGraphicSize(Std.int(c.width * 0.5));
+					c.updateHitbox();
 			}
-
-			grpWeekCharacters.add(weekCharacterThing);
+			builtIns.push(c);
 		}
 
 		difficultySelectors = new FlxGroup();
 		add(difficultySelectors);
-
-		trace("Line 124");
-
-		leftArrow = new FlxSprite(grpWeekText.members[0].x + grpWeekText.members[0].width + 10, grpWeekText.members[0].y + 10);
+		var firstItem = grpWeekText.members.length > 0 ? grpWeekText.members[0] : null;
+		var arrowX = firstItem != null ? firstItem.x + firstItem.width + 10 : FlxG.width * 0.68;
+		var arrowY = firstItem != null ? firstItem.y + 10 : 480;
+		leftArrow = new FlxSprite(Math.max(arrowX, FlxG.width * 0.62), arrowY);
 		leftArrow.frames = ui_tex;
 		leftArrow.animation.addByPrefix('idle', "arrow left");
 		leftArrow.animation.addByPrefix('press', "arrow push left");
 		leftArrow.animation.play('idle');
 		difficultySelectors.add(leftArrow);
-
 		sprDifficulty = new FlxSprite(leftArrow.x + 130, leftArrow.y);
 		sprDifficulty.frames = ui_tex;
 		sprDifficulty.animation.addByPrefix('easy', 'EASY');
 		sprDifficulty.animation.addByPrefix('normal', 'NORMAL');
 		sprDifficulty.animation.addByPrefix('hard', 'HARD');
 		sprDifficulty.animation.play('easy');
-		changeDifficulty();
-
 		difficultySelectors.add(sprDifficulty);
-
+		diffText = new FlxText(leftArrow.x + 60, leftArrow.y + 10, 200, "", 40);
+		diffText.setFormat("assets/fonts/vcr.ttf", 40, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+		diffText.borderSize = 3;
+		difficultySelectors.add(diffText);
 		rightArrow = new FlxSprite(sprDifficulty.x + sprDifficulty.width + 50, leftArrow.y);
 		rightArrow.frames = ui_tex;
 		rightArrow.animation.addByPrefix('idle', 'arrow right');
@@ -193,89 +151,68 @@ class StoryMenuState extends MusicBeatState
 		rightArrow.animation.play('idle');
 		difficultySelectors.add(rightArrow);
 
-		trace("Line 150");
+		add(bgStrip);
+		add(bgPicture);
+		charLayer = new FlxGroup();
+		add(charLayer);
 
-		add(yellowBG);
-		add(grpWeekCharacters);
-
-		txtTracklist = new FlxText(FlxG.width * 0.05, yellowBG.x + yellowBG.height + 100, 0, "Tracks", 32);
+		txtTracklist = new FlxText(0, bgStrip.x + bgStrip.height + 100, 420, "Tracks", 32);
 		txtTracklist.alignment = CENTER;
-		txtTracklist.font = rankText.font;
+		txtTracklist.font = "assets/fonts/vcr.ttf";
 		txtTracklist.color = 0xFFe55777;
 		add(txtTracklist);
-		// add(rankText);
 		add(scoreText);
 		add(txtWeekTitle);
 
-		updateText();
-
-		trace("Line 165");
-
+		if (weeks.length == 0)
+		{
+			txtTracklist.text = "No weeks";
+			super.create();
+			return;
+		}
+		var diffs = weeks[0].difficulties();
+		curDifficulty = diffs.indexOf(lastDiffName) >= 0 ? diffs.indexOf(lastDiffName) : Std.int(Math.min(1, diffs.length - 1));
+		changeWeek(0, false);
 		super.create();
 	}
 
 	override function update(elapsed:Float)
 	{
-		// scoreText.setFormat('VCR OSD Mono', 32);
 		lerpScore = Math.floor(FlxMath.lerp(lerpScore, intendedScore, 0.5));
-
 		scoreText.text = "WEEK SCORE:" + lerpScore;
-
-		txtWeekTitle.text = weekNames[curWeek].toUpperCase();
-		txtWeekTitle.x = FlxG.width - (txtWeekTitle.width + 10);
-
-		// FlxG.watch.addQuick('font', scoreText.font);
-
-		difficultySelectors.visible = weekUnlocked[curWeek];
-
-		grpLocks.forEach(function(lock:FlxSprite)
+		if (weeks.length > 0)
 		{
-			lock.y = grpWeekText.members[lock.ID].y;
-		});
+			var sn:Dynamic = Reflect.field(weeks[curWeek].data, "storyName");
+			txtWeekTitle.text = (sn != null ? Std.string(sn) : "").toUpperCase();
+			txtWeekTitle.x = FlxG.width - (txtWeekTitle.width + 10);
+			difficultySelectors.visible = !weeks[curWeek].locked();
+		}
+		grpLocks.forEach(function(lock:FlxSprite) lock.y = grpWeekText.members[lock.ID].y);
 
-		if (!movedBack)
+		if (!movedBack && weeks.length > 0)
 		{
 			if (!selectedWeek)
 			{
 				if (controls.UP_P)
-				{
 					changeWeek(-1);
-				}
-
 				if (controls.DOWN_P)
-				{
 					changeWeek(1);
-				}
-
-				if (controls.RIGHT)
-					rightArrow.animation.play('press')
-				else
-					rightArrow.animation.play('idle');
-
-				if (controls.LEFT)
-					leftArrow.animation.play('press');
-				else
-					leftArrow.animation.play('idle');
-
+				rightArrow.animation.play(controls.RIGHT ? 'press' : 'idle');
+				leftArrow.animation.play(controls.LEFT ? 'press' : 'idle');
 				if (controls.RIGHT_P)
 					changeDifficulty(1);
 				if (controls.LEFT_P)
 					changeDifficulty(-1);
 			}
-
 			if (controls.ACCEPT)
-			{
 				selectWeek();
-			}
 		}
-
 		if (controls.BACK && !movedBack && !selectedWeek)
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
 			movedBack = true;
 			FlxG.switchState(new MainMenuState());
 		}
-
 		super.update(elapsed);
 	}
 
@@ -285,157 +222,194 @@ class StoryMenuState extends MusicBeatState
 
 	function selectWeek()
 	{
-		if (weekUnlocked[curWeek])
+		var w = weeks[curWeek];
+		if (w.locked())
 		{
-			if (stopspamming == false)
-			{
-				FlxG.sound.play(Paths.sound('confirmMenu'));
-
-				grpWeekText.members[curWeek].week.animation.resume();
-				grpWeekCharacters.members[1].animation.play('bfConfirm');
-				stopspamming = true;
-			}
-
-			PlayState.storyPlaylist = weekData[curWeek];
-			PlayState.isStoryMode = true;
-			selectedWeek = true;
-
-			var diffic = "";
-
-			switch (curDifficulty)
-			{
-				case 0:
-					diffic = '-easy';
-				case 2:
-					diffic = '-hard';
-			}
-
-			PlayState.storyDifficulty = curDifficulty;
-
-			PlayState.SONG = Song.loadFromJson(PlayState.storyPlaylist[0].toLowerCase() + diffic, PlayState.storyPlaylist[0].toLowerCase());
-			PlayState.storyWeek = curWeek;
-			PlayState.campaignScore = 0;
-			PlayState.campaignStats = null;
-			new FlxTimer().start(1, function(tmr:FlxTimer)
-			{
-				if (FlxG.sound.music != null)
-					FlxG.sound.music.stop();
-				FlxG.switchState(new PlayState());
-			});
+			FlxG.sound.play(Paths.sound('cancelMenu'));
+			return;
 		}
+		var songs = [for (s in w.songs()) s.name];
+		if (songs.length == 0)
+			return;
+		var diffName = w.difficulties()[curDifficulty];
+		try
+		{
+			PlayState.SONG = Song.loadFromJson(WeekData.chartName(songs[0], diffName), Paths.formatSong(songs[0]));
+		}
+		catch (e:Dynamic)
+		{
+			FlxG.sound.play(Paths.sound('cancelMenu'));
+			txtTracklist.text = "NO " + diffName.toUpperCase() + " CHART\nFOR " + songs[0].toUpperCase();
+			return;
+		}
+		if (!stopspamming)
+		{
+			FlxG.sound.play(Paths.sound('confirmMenu'));
+			grpWeekText.members[curWeek].week.animation.resume();
+			if (customs[1] != null)
+				customs[1].animation.play('confirm');
+			else
+				builtIns[1].animation.play('bfConfirm');
+			stopspamming = true;
+		}
+		PlayState.storyPlaylist = songs;
+		PlayState.isStoryMode = true;
+		selectedWeek = true;
+		PlayState.storyDifficulty = curDifficulty;
+		PlayState.difficultyName = diffName;
+		PlayState.storyWeekFile = w.file;
+		PlayState.storyWeek = curWeek;
+		PlayState.campaignScore = 0;
+		PlayState.campaignStats = null;
+		lastDiffName = diffName;
+		new FlxTimer().start(1, function(tmr:FlxTimer)
+		{
+			if (FlxG.sound.music != null)
+				FlxG.sound.music.stop();
+			FlxG.switchState(new PlayState());
+		});
 	}
 
 	function changeDifficulty(change:Int = 0):Void
 	{
-		curDifficulty += change;
-
-		if (curDifficulty < 0)
-			curDifficulty = 2;
-		if (curDifficulty > 2)
-			curDifficulty = 0;
-
+		var diffs = weeks[curWeek].difficulties();
+		curDifficulty = (curDifficulty + change + diffs.length) % diffs.length;
+		var name = diffs[curDifficulty];
+		lastDiffName = name;
+		var low = name.toLowerCase();
 		sprDifficulty.offset.x = 0;
-
-		switch (curDifficulty)
+		sprDifficulty.visible = false;
+		diffText.visible = false;
+		var pic = 'menudifficulties/' + Paths.formatSong(name);
+		if (Paths.exists('images/' + pic + '.png'))
 		{
-			case 0:
-				sprDifficulty.animation.play('easy');
-				sprDifficulty.offset.x = 20;
-			case 1:
-				sprDifficulty.animation.play('normal');
-				sprDifficulty.offset.x = 70;
-			case 2:
-				sprDifficulty.animation.play('hard');
-				sprDifficulty.offset.x = 20;
+			sprDifficulty.loadGraphic(Paths.image(pic));
+			sprDifficulty.visible = true;
 		}
-
+		else if (low == "easy" || low == "normal" || low == "hard")
+		{
+			sprDifficulty.frames = Paths.getSparrowAtlas('campaign_menu_UI_assets');
+			sprDifficulty.animation.addByPrefix('easy', 'EASY');
+			sprDifficulty.animation.addByPrefix('normal', 'NORMAL');
+			sprDifficulty.animation.addByPrefix('hard', 'HARD');
+			sprDifficulty.animation.play(low);
+			sprDifficulty.offset.x = low == "normal" ? 70 : 20;
+			sprDifficulty.visible = true;
+		}
+		else
+		{
+			diffText.text = name.toUpperCase();
+			diffText.visible = true;
+		}
 		sprDifficulty.alpha = 0;
-
-		// USING THESE WEIRD VALUES SO THAT IT DOESNT FLOAT UP
 		sprDifficulty.y = leftArrow.y - 15;
-		intendedScore = Highscore.getWeekScore(curWeek, curDifficulty);
-
-		#if !switch
-		intendedScore = Highscore.getWeekScore(curWeek, curDifficulty);
-		#end
-
 		FlxTween.tween(sprDifficulty, {y: leftArrow.y + 15, alpha: 1}, 0.07);
+		intendedScore = Highscore.getWeekScoreNamed(weeks[curWeek].file, name);
 	}
 
 	var lerpScore:Int = 0;
 	var intendedScore:Int = 0;
 
-	function changeWeek(change:Int = 0):Void
+	function changeWeek(change:Int = 0, sound:Bool = true):Void
 	{
-		curWeek += change;
-
-		if (curWeek >= weekData.length)
-			curWeek = 0;
-		if (curWeek < 0)
-			curWeek = weekData.length - 1;
-
-		var bullShit:Int = 0;
-
+		curWeek = (curWeek + change + weeks.length) % weeks.length;
+		var n = 0;
 		for (item in grpWeekText.members)
 		{
-			item.targetY = bullShit - curWeek;
-			if (item.targetY == Std.int(0) && weekUnlocked[curWeek])
-				item.alpha = 1;
-			else
-				item.alpha = 0.6;
-			bullShit++;
+			item.targetY = n - curWeek;
+			item.alpha = item.targetY == 0 && !weeks[curWeek].locked() ? 1 : 0.6;
+			n++;
 		}
-
-		FlxG.sound.play(Paths.sound('scrollMenu'));
-
+		if (sound)
+			FlxG.sound.play(Paths.sound('scrollMenu'));
+		var diffs = weeks[curWeek].difficulties();
+		var keep = diffs.indexOf(lastDiffName);
+		curDifficulty = keep >= 0 ? keep : Std.int(Math.min(curDifficulty, diffs.length - 1));
+		changeDifficulty(0);
 		updateText();
 	}
 
 	function updateText()
 	{
-		grpWeekCharacters.members[0].animation.play(weekCharacters[curWeek][0]);
-		grpWeekCharacters.members[1].animation.play(weekCharacters[curWeek][1]);
-		grpWeekCharacters.members[2].animation.play(weekCharacters[curWeek][2]);
+		var w = weeks[curWeek];
+		var chars:Array<String> = Reflect.field(w.data, "weekCharacters");
+		if (chars == null)
+			chars = ["dad", "bf", "gf"];
+		var bgName:String = Reflect.field(w.data, "weekBackground");
+		var bgKey = bgName != null && bgName != "" ? 'menubackgrounds/menu_' + bgName : null;
+		if (bgKey != null && Paths.exists('images/' + bgKey + '.png'))
+		{
+			bgPicture.loadGraphic(Paths.image(bgKey));
+			bgPicture.setGraphicSize(FlxG.width, 400);
+			bgPicture.updateHitbox();
+			bgPicture.visible = true;
+		}
+		else
+			bgPicture.visible = false;
+		showCharacters(chars);
 		txtTracklist.text = "Tracks\n";
-
-		switch (grpWeekCharacters.members[0].animation.curAnim.name)
-		{
-			case 'parents-christmas':
-				grpWeekCharacters.members[0].offset.set(200, 200);
-				grpWeekCharacters.members[0].setGraphicSize(Std.int(grpWeekCharacters.members[0].width * 0.99));
-
-			case 'senpai':
-				grpWeekCharacters.members[0].offset.set(130, 0);
-				grpWeekCharacters.members[0].setGraphicSize(Std.int(grpWeekCharacters.members[0].width * 1.4));
-
-			case 'mom':
-				grpWeekCharacters.members[0].offset.set(100, 200);
-				grpWeekCharacters.members[0].setGraphicSize(Std.int(grpWeekCharacters.members[0].width * 1));
-
-			case 'dad':
-				grpWeekCharacters.members[0].offset.set(120, 200);
-				grpWeekCharacters.members[0].setGraphicSize(Std.int(grpWeekCharacters.members[0].width * 1));
-
-			default:
-				grpWeekCharacters.members[0].offset.set(100, 100);
-				grpWeekCharacters.members[0].setGraphicSize(Std.int(grpWeekCharacters.members[0].width * 1));
-				// grpWeekCharacters.members[0].updateHitbox();
-		}
-
-		var stringThing:Array<String> = weekData[curWeek];
-
-		for (i in stringThing)
-		{
-			txtTracklist.text += "\n" + i;
-		}
-
+		for (s in w.songs())
+			txtTracklist.text += "\n" + s.name;
 		txtTracklist.text = txtTracklist.text.toUpperCase();
+		txtTracklist.x = FlxG.width * 0.15 - txtTracklist.width / 2;
+	}
 
-		txtTracklist.screenCenter(X);
-		txtTracklist.x -= FlxG.width * 0.35;
-
-		#if !switch
-		intendedScore = Highscore.getWeekScore(curWeek, curDifficulty);
-		#end
+	/** Show the week's three characters (the game's outlined ones, or file-based ones). **/
+	function showCharacters(chars:Array<String>):Void
+	{
+		charLayer.clear();
+		for (slot in 0...3)
+		{
+			var name = slot < chars.length ? chars[slot] : "";
+			if (customs[slot] != null)
+			{
+				customs[slot].destroy();
+				customs[slot] = null;
+			}
+			if (name == null || name == "")
+				continue;
+			var file = MenuCharacters.load(name);
+			if (file != null)
+			{
+				var spr = MenuCharacters.make(file);
+				if (spr != null)
+				{
+					var pos = file.position != null && file.position.length >= 2 ? file.position : [0.0, 0.0];
+					spr.x = (FlxG.width * 0.25) * (1 + slot) - 150 + pos[0];
+					spr.y = 70 + pos[1];
+					customs[slot] = spr;
+					charLayer.add(spr);
+					continue;
+				}
+			}
+			if (MenuCharacters.BUILT_IN.indexOf(name) < 0)
+				continue;
+			var c = builtIns[slot];
+			c.animation.play(name);
+			if (slot == 0)
+			{
+				// the original menu's places for the opponent spot
+				switch (name)
+				{
+					case 'parents-christmas':
+						c.offset.set(200, 200);
+						c.setGraphicSize(Std.int(c.width * 0.99));
+					case 'senpai':
+						c.offset.set(130, 0);
+						c.setGraphicSize(Std.int(c.width * 1.4));
+					case 'mom':
+						c.offset.set(100, 200);
+						c.setGraphicSize(Std.int(c.width * 1));
+					case 'dad':
+						c.offset.set(120, 200);
+						c.setGraphicSize(Std.int(c.width * 1));
+					default:
+						c.offset.set(100, 100);
+						c.setGraphicSize(Std.int(c.width * 1));
+				}
+				c.flipX = name == 'pico';
+			}
+			charLayer.add(c);
+		}
 	}
 }

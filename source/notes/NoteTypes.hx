@@ -147,6 +147,19 @@ class NoteTypes
 		if (cache.exists(name))
 			return cache.get(name);
 		var t:NoteTypeData = null;
+		if (name.startsWith("Sing: "))
+		{
+			// made for an extra character (Add Character): only that character sings these notes
+			t = {
+				name: name,
+				description: "Sung by " + name.substr(6) + " (an extra character) instead of the side's main character.",
+				hit: {who: name.substr(6)},
+				builtIn: true,
+				tag: name.substr(6).length > 6 ? name.substr(6, 6) : name.substr(6)
+			};
+			cache.set(name, t);
+			return t;
+		}
 		var key = 'custom_notetypes/' + name + '.json';
 		var raw = Paths.getText(key);
 		if (raw != null)

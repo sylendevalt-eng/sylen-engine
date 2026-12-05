@@ -63,7 +63,7 @@ class CoolUtil
 		return 0xFF000000 | (Math.round(s[0] / bestCount) << 16) | (Math.round(s[1] / bestCount) << 8) | Math.round(s[2] / bestCount);
 	}
 
-	public static inline var ENGINE_NAME:String = "Claude Engine";
+	public static inline var ENGINE_NAME:String = "SylenEngine";
 	public static inline var ENGINE_VERSION:String = "0.1";
 
 	public static function coolTextFile(path:String):Array<String>

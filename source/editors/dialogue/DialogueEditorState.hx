@@ -431,8 +431,8 @@ class DialogueEditorState extends MusicBeatState
 			return doc.path;
 		var chart = Paths.resolve("data/" + songId + "/" + songId + ".json");
 		if (chart != null)
-			return chart.substr(0, chart.lastIndexOf("/") + 1) + name;
-		return "mods/data/" + songId + "/" + name;
+			return Paths.saveTarget(chart.substr(0, chart.lastIndexOf("/") + 1) + name, "data/" + songId + "/" + name);
+		return Paths.savePath("data/" + songId + "/" + name);
 	}
 
 	function isDirty():Bool
@@ -499,7 +499,7 @@ class DialogueEditorState extends MusicBeatState
 		var p = PortraitFile.overrides.get(name);
 		var key = "images/dialogue/" + name + ".json";
 		var existing = Paths.resolve(key);
-		var path = existing != null ? existing : "mods/" + key;
+		var path = Paths.saveTarget(existing, key);
 		writeWithBackup(path, p.toJsonText());
 		savedPortraits.set(name, p.toJsonText());
 	}

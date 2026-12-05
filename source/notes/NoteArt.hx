@@ -106,7 +106,7 @@ class NoteSkins
 	{
 		var out = BUILTIN.copy();
 		#if sys
-		for (dir in ["assets/images/noteskins/", "mods/images/noteskins/"])
+		for (dir in ["assets/images/noteskins/"].concat([for (d in Paths.modDirs) d + "images/noteskins/"]))
 			if (sys.FileSystem.exists(dir))
 				for (f in sys.FileSystem.readDirectory(dir))
 					if (f.toLowerCase().endsWith(".json"))

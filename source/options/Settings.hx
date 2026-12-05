@@ -37,6 +37,10 @@ class Settings
 	public static var middlescroll:Bool = false;
 	/** Song dialogue also plays in Freeplay (it always plays in story mode). **/
 	public static var freeplayDialogue:Bool = false;
+	/** Show which keys play your arrows when a song changes the key amount. **/
+	public static var keyHints:Bool = true;
+	/** Songs' modcharts (moving / spinning arrows and effects) play. **/
+	public static var modcharts:Bool = true;
 	/** Show the Sick / Good / Bad / Shit / Misses counter on the left during songs. **/
 	public static var judgementCounter:Bool = false;
 
@@ -72,16 +76,27 @@ class Settings
 	public static var bopEvery:Int = 1;
 	public static var bopSpeed:Int = 9;
 	public static var bopTilt:Int = 0;
+	/** The mod folder the editors save into ("" = the mods folder itself). **/
+	public static var workingMod:String = "";
 	/** The song credit card at the start of songs. **/
 	public static var songCard:Bool = true;
 
 	static var FIELDS:Array<String> = [
 		"showFPS", "playerSplashes", "flashingLights", "camZooms", "cameraOnNote", "lowEnd", "noteOffset", "downscroll", "middlescroll", "ghostTapping",
 		"scrollSpeed", "hitWindow", "stationaryIcons", "modernHealthBar", "freeplayDialogue", "judgementCounter", "noteSkin", "alwaysMySkin",
-		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard"
+		"recolorAllSkins", "noteColors", "colorPreset", "hudLayout", "alwaysMyHud", "iconBop", "bopSize", "bopEvery", "bopSpeed", "bopTilt", "songCard", "workingMod", "modcharts", "keyHints"
 	];
 
 	static var save:FlxSave;
+
+	/** Every setting as JSON (for bug reports). **/
+	public static function toJson():String
+	{
+		var o = {};
+		for (f in FIELDS)
+			Reflect.setField(o, f, Reflect.field(Settings, f));
+		return haxe.Json.stringify(o, null, "  ");
+	}
 
 	public static function load():Void
 	{

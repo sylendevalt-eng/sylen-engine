@@ -22,16 +22,20 @@ typedef SwagSong =
 	@:optional var offset:Float;
 	/** Lanes per side (1-9). Missing = 4. **/
 	@:optional var keys:Int;
-	/** Claude Engine camera settings (see chart.CameraSettings), as JSON. **/
+	/** Lanes per side the notes are numbered with (more than keys when a Change Key Amount event adds lanes). **/
+	@:optional var stride:Int;
+	/** SylenEngine camera settings (see chart.CameraSettings), as JSON. **/
 	@:optional var camera:Dynamic;
 	/** Psych: the song's note skin (an image name, e.g. "NOTE_assets_circle"). **/
 	@:optional var arrowSkin:String;
 	/** Psych: the song's splash picture. **/
 	@:optional var splashSkin:String;
-	/** Claude Engine: false = no 3-2-1-Go at the start (a short silent wait instead). **/
+	/** SylenEngine: false = no 3-2-1-Go at the start (a short silent wait instead). **/
 	@:optional var countdown:Bool;
-	/** Claude Engine: countdown style name (empty = automatic). **/
+	/** SylenEngine: countdown style name (empty = automatic). **/
 	@:optional var countdownStyle:String;
+	/** SylenEngine: the song starts covered in this colour (Screen Flash layer 1, until its next flash). **/
+	@:optional var startCover:String;
 	/** Artist / charter when the chart file has them (V-Slice style); the song credit card's own file wins. **/
 	@:optional var artist:String;
 	@:optional var charter:String;
@@ -49,7 +53,7 @@ class Song
 	public var player2:String = 'dad';
 
 	/**
-		The chart most recently loaded through `loadFromJson`, in Claude Engine's
+		The chart most recently loaded through `loadFromJson`, in SylenEngine's
 		own model (absolute lanes, note types, events). The game still plays from
 		the returned SwagSong; this is kept for newer systems (editor, events).
 	**/

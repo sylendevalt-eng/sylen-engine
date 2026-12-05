@@ -1,7 +1,9 @@
 package chart;
 
+using StringTools;
+
 /**
-	Claude Engine's in-memory chart model.
+	SylenEngine's in-memory chart model.
 
 	The editor and the game both work from this model. Unlike the original
 	FNF format (notes stored inside 16-step sections, lanes relative to
@@ -125,6 +127,9 @@ class ChartSection
 
 	public var bpm:Float;
 
+	/** A name for the section (shown in the chart editor, with a quick-jump list). Not used by the game. **/
+	public var name:String = "";
+
 	public function new(beats:Float = 4, mustHit:Bool = true)
 	{
 		this.beats = beats;
@@ -142,6 +147,7 @@ class ChartSection
 		s.altAnim = altAnim;
 		s.changeBPM = changeBPM;
 		s.bpm = bpm;
+		s.name = name;
 		return s;
 	}
 }
@@ -161,7 +167,7 @@ class ChartMeta
 	/** Keys per strum line (1-9). Stored in the .claude.json extra file. **/
 	public var keys:Int = 4;
 
-	/** Camera settings per character (Claude Engine only, stored in the .claude.json extra file). **/
+	/** Camera settings per character (SylenEngine only, stored in the .claude.json extra file). **/
 	public var camera:CameraSettings = new CameraSettings();
 
 	/** Unknown top-level fields from the loaded file, written back unchanged so nothing is lost. **/
@@ -353,6 +359,61 @@ class Chart
 		var i = sectionAtBeat(beat);
 		var bpm = sectionBpm(i);
 		return sectionStartTime(i) + (beat - sectionStartBeat(i)) * crochetOf(bpm);
+	}
+
+	// ---- Change Key Amount events ----
+
+	public static inline var KEY_CHANGE:String = "Change Key Amount";
+
+	/** What a Change Key Amount event sets: [opponent, player] (-1 = that side doesn't change). **/
+	public static function keyChange(e:ChartEvent):Array<Int>
+	{
+		var both = Std.parseInt(e.value1 == null ? "" : e.value1.trim());
+		var out = [both != null ? both : -1, both != null ? both : -1];
+		var p = triggers.TriggerSystem.params(e.value2);
+		if (p.exists("opponent"))
+		{
+			var v = Std.parseInt(p.get("opponent"));
+			if (v != null)
+				out[0] = v;
+		}
+		if (p.exists("player"))
+		{
+			var v = Std.parseInt(p.get("player"));
+			if (v != null)
+				out[1] = v;
+		}
+		for (i in 0...2)
+			if (out[i] != -1)
+				out[i] = NoteLayout.clampKeys(out[i]);
+		return out;
+	}
+
+	/** Lanes a side has at a time (the starting count, changed by Change Key Amount events). strum: PLAYER / OPPONENT. **/
+	public function keysAt(time:Float, strum:Int):Int
+	{
+		var k = meta.keys;
+		var side = strum == PLAYER ? 1 : 0;
+		for (e in events)
+			if (e.name == KEY_CHANGE && e.time <= time + 0.5)
+			{
+				var c = keyChange(e)[side];
+				if (c > 0)
+					k = c;
+			}
+		return k;
+	}
+
+	/** The most lanes any side ever has: notes are saved with this many lanes per side. **/
+	public function strideKeys():Int
+	{
+		var k = meta.keys;
+		for (e in events)
+			if (e.name == KEY_CHANGE)
+				for (c in keyChange(e))
+					if (c > k)
+						k = c;
+		return k;
 	}
 
 	public function bpmAtTime(time:Float):Float

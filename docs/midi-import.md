@@ -51,10 +51,10 @@ grid, 50 = halfway.
 - Warnings (two notes on one arrow at once, a hold running into the next note, very fast streams) have a
   **Go to** button that scrolls the preview to the spot.
 
-### The beat bumps (Beat Zoom trigger)
-Every chart now gets a **Beat Zoom** trigger at the start with the original values (a small zoom every 4 beats).
-Older charts get it when you open them in the chart editor (one undoable step, and you have to save to keep it).
-Songs that were never opened in the editor play exactly as before.
+### The beat bumps
+Every chart gets the beat bumps (two repeating Scale Group triggers on `camera` and `hud`, see
+[camera-and-triggers.md](camera-and-triggers.md)). Older charts get them when you open them in the chart editor
+(one undoable step; save to keep it). Songs never opened in the editor play exactly as before.
 
 ## Copy last section
 Section tab → **Copy last** (it replaces "Copy previous").

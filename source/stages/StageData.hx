@@ -7,7 +7,7 @@ import haxe.Json;
 
 using StringTools;
 
-/** Stage file (same fields as Psych Engine 1.0's stages/*.json). Extra Claude Engine fields are optional. **/
+/** Stage file (same fields as Psych Engine 1.0's stages/*.json). Extra SylenEngine fields are optional. **/
 typedef StageFile =
 {
 	var directory:String;
@@ -22,11 +22,13 @@ typedef StageFile =
 	@:optional var camera_opponent:Array<Float>;
 	@:optional var camera_girlfriend:Array<Float>;
 	@:optional var camera_speed:Null<Float>;
-	/** Claude Engine: camera zoom when looking at each character (missing or 0 = the stage's defaultZoom). **/
+	/** SylenEngine: camera zoom when looking at each character (missing or 0 = the stage's defaultZoom). **/
 	@:optional var camera_boyfriend_zoom:Null<Float>;
 	@:optional var camera_opponent_zoom:Null<Float>;
 	@:optional var camera_girlfriend_zoom:Null<Float>;
 	@:optional var objects:Array<Dynamic>;
+	/** SylenEngine: named spots for Add Character, {"name": [x, y]}. **/
+	@:optional var extra_spots:Dynamic;
 }
 
 class StageData

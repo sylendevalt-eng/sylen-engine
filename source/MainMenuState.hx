@@ -22,7 +22,8 @@ class MainMenuState extends MusicBeatState
 
 	var menuItems:FlxTypedGroup<FlxSprite>;
 
-	var optionShit:Array<String> = ['story mode', 'freeplay', 'options', 'credits'];
+	var optionShit:Array<String> = [];
+	var menu:MenuData.MainMenuData;
 
 	var magenta:FlxSprite;
 	var camFollow:FlxObject;
@@ -38,20 +39,27 @@ class MainMenuState extends MusicBeatState
 		}
 
 		persistentUpdate = persistentDraw = true;
+		menu = MenuData.mainMenu();
+		optionShit = [for (b in menu.buttons) if (b.hidden != true) b.id];
+		if (optionShit.length == 0)
+			optionShit = ['story mode'];
 
-		var bg:FlxSprite = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
+		var bgKey = Paths.exists('images/' + menu.background + '.png') ? menu.background : 'menuBG';
+		var bg:FlxSprite = new FlxSprite(-80).loadGraphic(Paths.image(bgKey));
 		bg.scrollFactor.x = 0;
 		bg.scrollFactor.y = 0.18;
 		bg.setGraphicSize(Std.int(bg.width * 1.1));
 		bg.updateHitbox();
 		bg.screenCenter();
 		bg.antialiasing = true;
+		if (menu.backgroundColor != null && menu.backgroundColor != "")
+			bg.color = MenuData.colorOf(menu.backgroundColor, 0xFFFFFFFF);
 		add(bg);
 
 		camFollow = new FlxObject(0, 0, 1, 1);
 		add(camFollow);
 
-		magenta = new FlxSprite(-80).loadGraphic(Paths.image('menuDesat'));
+		magenta = new FlxSprite(-80).loadGraphic(Paths.image(bgKey == 'menuBG' ? 'menuDesat' : bgKey));
 		magenta.scrollFactor.x = 0;
 		magenta.scrollFactor.y = 0.18;
 		magenta.setGraphicSize(Std.int(magenta.width * 1.1));
@@ -59,7 +67,7 @@ class MainMenuState extends MusicBeatState
 		magenta.screenCenter();
 		magenta.visible = false;
 		magenta.antialiasing = true;
-		magenta.color = 0xFFfd719b;
+		magenta.color = MenuData.colorOf(menu.flashColor, 0xFFfd719b);
 		add(magenta);
 		// magenta.scrollFactor.set();
 
@@ -70,7 +78,9 @@ class MainMenuState extends MusicBeatState
 
 		for (i in 0...optionShit.length)
 		{
-			var menuItem:FlxSprite = new FlxSprite(0, 40 + (i * 165));
+			// 4 buttons: the original spacing; more or fewer: spread over the same height
+			var gap = optionShit.length <= 4 ? 165.0 : 660.0 / optionShit.length;
+			var menuItem:FlxSprite = new FlxSprite(0, 40 + (i * gap));
 			// Options and Credits use their own button sheets (assets/images/mainmenu)
 			var own = 'mainmenu/menu_' + optionShit[i];
 			menuItem.frames = Paths.exists('images/' + own + '.png') ? Paths.getSparrowAtlas(own) : tex;
@@ -86,7 +96,8 @@ class MainMenuState extends MusicBeatState
 
 		FlxG.camera.follow(camFollow, null, 0.06);
 
-		var versionShit:FlxText = new FlxText(5, FlxG.height - 18, 0, "Claude Engine v" + CoolUtil.ENGINE_VERSION + "  (FNF v" + Application.current.meta.get('version') + ")", 12);
+		var versionShit:FlxText = new FlxText(5, FlxG.height - 18, 0,
+			menu.versionText.replace("{engine}", CoolUtil.ENGINE_VERSION).replace("{fnf}", Application.current.meta.get('version')), 12);
 		versionShit.scrollFactor.set();
 		versionShit.setFormat("VCR OSD Mono", 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		add(versionShit);

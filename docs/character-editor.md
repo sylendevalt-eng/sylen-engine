@@ -1,4 +1,4 @@
-# Claude Engine – Character Editor
+# SylenEngine – Character Editor
 
 ## Opening it
 - From the chart editor: **Tools → Character editor…** (opens the song's opponent). **File → Exit** goes back to the chart, unsaved chart changes included.
@@ -44,6 +44,6 @@ A costume is its own character file (e.g. `bf-christmas`) marked `"costume_of": 
 
 **Not supported yet:** Adobe Animate "texture atlas" export (`Animation.json` + `spritemap`), GIF or video import, per-frame offsets inside one animation (offsets are per animation, as in Psych; per-frame placement is baked into the spritesheet by the pose importer).
 
-## Claude Engine extras in character files (Psych ignores them)
+## SylenEngine extras in character files (Psych ignores them)
 - `"note_splash"`: `"none"` turns this character's note splashes off; a picture name in `images/` uses a different splash sheet.
 - `"costume_of"`: the main character this costume belongs to (editor grouping).

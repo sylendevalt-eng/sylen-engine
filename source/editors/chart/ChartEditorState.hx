@@ -81,7 +81,7 @@ typedef EditorTestInfo =
 }
 
 /**
-	Claude Engine chart editor.
+	SylenEngine chart editor.
 
 	Layout (1280×720): menu bar on top, settings panel on the left, the song
 	timeline in the middle (opponent lanes left, player lanes right, events
@@ -202,6 +202,7 @@ class ChartEditorState extends MusicBeatState
 	var noteFrames:FlxAtlasFrames;
 	var countdownCheck:UICheckbox;
 	var countdownStyleDrop:UIDropdown;
+	var startCoverCheck:UICheckbox;
 	var copyBackStep:UIStepper;
 	var copySideDrop:UIDropdown;
 	var copyEventsCheck:UICheckbox;
@@ -228,6 +229,103 @@ class ChartEditorState extends MusicBeatState
 	var playButton:UIButton;
 	var speedText:FlxText;
 	var snapDrop:UIDropdown;
+
+	// ---- Pattern brush (hold B and drag) ----
+	static var BRUSHES = ["stream", "stairs up", "stairs down", "roll", "trill", "jackhammer", "zigzag", "spiral"];
+	static var brushPattern:String = "stream";
+	var brushDrop:UIDropdown;
+	var brushing:Bool = false;
+	var brushT0:Float = 0;
+	var brushLane0:Int = 0;
+	var brushT1:Float = 0;
+	var brushLane1:Int = 0;
+
+	/** The brush's notes: [time, strum, column] for the stretch dragged so far. **/
+	function brushNotes():Array<{time:Float, strum:Int, column:Int}>
+	{
+		var out = [];
+		var strum = laneStrum(brushLane0);
+		var c0 = laneColumn(brushLane0);
+		// lanes dragged across, on the side where the drag started
+		var c1 = laneStrum(brushLane1) == strum ? laneColumn(brushLane1) : (brushLane1 < brushLane0 ? 0 : gridKeys - 1);
+		var lo = Std.int(Math.min(c0, c1)), hi = Std.int(Math.max(c0, c1));
+		var cols = [for (c in lo...hi + 1) c];
+		var a = snapTime(Math.min(brushT0, brushT1), 0), b = snapTime(Math.max(brushT0, brushT1), 0);
+		var times:Array<Float> = [];
+		var t = a;
+		var guard = 0;
+		while (t <= b + 0.5 && guard < 4096)
+		{
+			times.push(t);
+			t = chart.beatToTime(chart.timeToBeat(t) + 1 / snapDiv());
+			guard++;
+		}
+		var m = cols.length;
+		var seed = Std.int(Math.abs(a)) + 17;
+		var prev = -1;
+		for (i in 0...times.length)
+		{
+			var c:Int;
+			switch (brushPattern)
+			{
+				case "stairs up":
+					c = cols[i % m];
+				case "stairs down":
+					c = cols[m - 1 - i % m];
+				case "roll":
+					// outside in: first, last, second, second last…
+					var k = i % m;
+					c = cols[k % 2 == 0 ? Std.int(k / 2) : m - 1 - Std.int(k / 2)];
+				case "trill":
+					c = cols[i % 2 == 0 ? 0 : m - 1];
+				case "jackhammer":
+					c = cols[0];
+				case "zigzag":
+					var period = m <= 1 ? 1 : 2 * (m - 1);
+					var k = i % period;
+					c = cols[k < m ? k : period - k];
+				case "spiral":
+					// 0, 2, 1, 3 … (every other lane, then the ones between)
+					var order = [for (k in 0...m) if (k % 2 == 0) k].concat([for (k in 0...m) if (k % 2 == 1) k]);
+					c = cols[order[i % m]];
+				default:
+					// stream: a mixed run with no repeats in a row (same drag = same pattern)
+					seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF;
+					c = cols[(seed >> 16) % m];
+					if (m > 1 && c == prev)
+						c = cols[(cols.indexOf(c) + 1 + (seed >> 20) % (m - 1)) % m];
+			}
+			prev = c;
+			out.push({time: times[i], strum: strum, column: c});
+		}
+		return out;
+	}
+
+	function finishBrush():Void
+	{
+		brushing = false;
+		var made = brushNotes();
+		if (made.length == 0)
+			return;
+		var strum = made[0].strum;
+		var a = made[0].time - 0.5, b = made[made.length - 1].time + 0.5;
+		var cols = [for (n in made) n.column];
+		var lo = Lambda.fold(cols, function(c, acc) return c < acc ? c : acc, 999), hi = Lambda.fold(cols, function(c, acc) return c > acc ? c : acc, -1);
+		var c0 = laneColumn(brushLane0);
+		var c1 = laneStrum(brushLane1) == strum ? laneColumn(brushLane1) : c0;
+		lo = Std.int(Math.min(lo, Math.min(c0, c1)));
+		hi = Std.int(Math.max(hi, Math.max(c0, c1)));
+		var e = history.begin("Pattern brush (" + brushPattern + ")");
+		for (n in chart.notes.copy())
+			if (n.strum == strum && n.column >= lo && n.column <= hi && n.time >= a && n.time <= b)
+				e.removeNote(n);
+		for (m in made)
+			e.addNote(new ChartNote(m.time, m.strum, m.column, 0, s.placeType));
+		history.commit(e);
+		chart.sortNotes();
+		toast.show(made.length + " notes (" + brushPattern + ")", null, 2);
+		refreshAll();
+	}
 	public var toast:UIToast;
 	var tooltip:UITooltip;
 	var hsPlayerBtn:UIButton;
@@ -249,6 +347,8 @@ class ChartEditorState extends MusicBeatState
 	var audioInfo:FlxText;
 	// Section tab
 	var secTitle:FlxText;
+	var secName:UITextField;
+	var secJump:UIDropdown;
 	var secBeats:UIStepper;
 	var secCamera:UICheckbox;
 	var secGF:UICheckbox;
@@ -734,19 +834,24 @@ class ChartEditorState extends MusicBeatState
 		uiLayer.add(UI.text(778, ty + 9, 40, "Zoom", 12, UI.TEXT_QUIET));
 		uiLayer.add(new UIButton(818, ty + 5, 24, 24, "−", function() zoom(-1), "Zoom out (" + EditorSettings.label("zoom_out") + ", or Ctrl + mouse wheel)"));
 		uiLayer.add(new UIButton(844, ty + 5, 24, 24, "+", function() zoom(1), "Zoom in (" + EditorSettings.label("zoom_in") + ", or Ctrl + mouse wheel)"));
-		hsOppBtn = new UIButton(884, ty + 5, 110, 24, "Opp. clicks", function()
+		brushDrop = new UIDropdown(874, ty + 6, 110, [for (p in BRUSHES) "Brush: " + p], "Brush: " + brushPattern, function(v)
+		{
+			brushPattern = v.substr(7);
+		}, "Pattern brush: hold B and drag over lanes to fill that stretch with this pattern (taps, in the snap you picked).");
+		uiLayer.add(brushDrop);
+		hsOppBtn = new UIButton(990, ty + 5, 90, 24, "Opp. clicks", function()
 		{
 			EditorSettings.hitsoundsOpponent = !EditorSettings.hitsoundsOpponent;
 			EditorSettings.flush();
 		}, "Hitsound when an opponent note passes the playhead");
 		uiLayer.add(hsOppBtn);
-		hsPlayerBtn = new UIButton(998, ty + 5, 110, 24, "Player clicks", function()
+		hsPlayerBtn = new UIButton(1084, ty + 5, 90, 24, "Player clicks", function()
 		{
 			EditorSettings.hitsoundsPlayer = !EditorSettings.hitsoundsPlayer;
 			EditorSettings.flush();
 		}, "Hitsound when a player note passes the playhead (" + EditorSettings.label("hitsounds") + " toggles both)");
 		uiLayer.add(hsPlayerBtn);
-		metroBtn = new UIButton(1112, ty + 5, 154, 24, "Metronome", function()
+		metroBtn = new UIButton(1178, ty + 5, 92, 24, "Metronome", function()
 		{
 			EditorSettings.metronome = !EditorSettings.metronome;
 			EditorSettings.flush();
@@ -909,6 +1014,21 @@ class ChartEditorState extends MusicBeatState
 		}), "The 3-2-1-Go look (empty = automatic: pixel on pixel stages). Make styles in the Countdown Editor.");
 		g.add(countdownStyleDrop);
 		y += 28;
+		startCoverCheck = new UICheckbox(x, y, "Start covered", false, function(v) setMeta("Start cover", function(m)
+		{
+			if (v)
+				m.extraFields.set("startCover", m.extraFields.exists("startCover") ? m.extraFields.get("startCover") : "000000");
+			else
+				m.extraFields.remove("startCover");
+		}), "The song starts behind a solid colour (Screen Flash layer 1) until the first flash on layer 1, e.g. in the pre-song lane.");
+		g.add(startCoverCheck);
+		g.add(new UIButton(x + 146, y - 2, 136, 22, "Cover colour…", function()
+		{
+			var cur = chart.meta.extraFields.exists("startCover") ? Std.string(chart.meta.extraFields.get("startCover")) : "000000";
+			new editors.notes.NoteTypeEditorState.ColorPopup(FlxColor.fromString("#" + cur), function(c) setMeta("Start cover", function(m)
+				m.extraFields.set("startCover", c.toHexString(false, false)))).open();
+		}));
+		y += 26;
 		audioInfo = label(g, x, y, "", true, 284);
 		y += 48;
 		g.add(new UIButton(x, y, 136, 24, "Choose audio…", chooseAudio, "Pick the instrumental (Inst) file. Vocals next to it are found automatically."));
@@ -989,7 +1109,7 @@ class ChartEditorState extends MusicBeatState
 				editEvent("Camera trigger: reset", function(ev) ev.value2 = "");
 		}, "Back to the original camera movement for this trigger only"));
 		y += 34;
-		label(g, x, y, "Also editable in the Event tab. Beat zoom is its own event (\"Beat Zoom\").", true, 284);
+		label(g, x, y, "Also editable in the Event tab. The beat zoom is a repeating Scale Group on camera and hud.", true, 284);
 	}
 
 	function refreshCameraTab():Void
@@ -1008,6 +1128,32 @@ class ChartEditorState extends MusicBeatState
 		var x = 18, y = GY + 40;
 		secTitle = label(g, x, y, "", false);
 		y += 28;
+		label(g, x, y, "Name");
+		secName = new UITextField(x + 60, y - 2, 130, "", function(v)
+		{
+			var i = curSection();
+			chart.ensureSectionsUntil(chart.sectionStartTime(i + 1) + 1);
+			if (chart.sections[i].name == v.trim())
+				return;
+			var e = history.begin("Section name");
+			e.modifySections();
+			chart.sections[i].name = v.trim();
+			history.commit(e);
+			refreshAll();
+		}, "A name for this section (e.g. Chorus, Drop 2). Shown on the grid; use Jump to go to it.");
+		g.add(secName);
+		secJump = new UIDropdown(x + 196, y - 2, 86, ["Jump…"], "Jump…", function(v)
+		{
+			secJump.setSelected("Jump…");
+			for (i in 0...chart.sections.length)
+				if (chart.sections[i].name != "" && (i + 1) + ". " + chart.sections[i].name == v)
+				{
+					setTime(chart.sectionStartTime(i));
+					refreshAll();
+				}
+		}, "Go to a named section");
+		g.add(secJump);
+		y += 30;
 		label(g, x, y, "Length (beats)");
 		secBeats = new UIStepper(x + 130, y - 2, 152, 4, 1, 0.25, 64, 2, function(v) editSection("Section length", function(sec) sec.beats = v), "Beats in this section. Usually 4. Shift+click changes by 10.");
 		g.add(secBeats);
@@ -1073,6 +1219,15 @@ class ChartEditorState extends MusicBeatState
 	function typeChoices():Array<String>
 	{
 		var out = [""].concat(notes.NoteTypes.NoteTypes.list());
+		// one for each character the song adds (Add Character): only that character sings these notes
+		for (e in chart.events)
+			if (e.name == "Add Character")
+			{
+				var p = triggers.TriggerSystem.params(e.value2);
+				var id = p.exists("id") && p.get("id") != "" ? p.get("id") : StringTools.trim(e.value1);
+				if (id != "" && out.indexOf("Sing: " + id) < 0)
+					out.push("Sing: " + id);
+			}
 		out.push("Custom…");
 		return out;
 	}
@@ -1187,10 +1342,22 @@ class ChartEditorState extends MusicBeatState
 	{
 		var x = 18, y = GY + 40;
 		label(g, x, y, "Place new events as");
-		var names = ChartDefs.eventNames();
+		var names = ChartDefs.mainEventNames();
+		names.push(ChartDefs.PSYCH_ENTRY);
 		names.push("Custom…");
 		evPlaceDrop = new UIDropdown(x + 130, y - 2, 152, names, s.lastEventName, function(v)
 		{
+			if (v == ChartDefs.PSYCH_ENTRY)
+			{
+				evPlaceDrop.setSelected(s.lastEventName);
+				pickPsychEvent(function(n)
+				{
+					s.lastEventName = n;
+					evPlaceDrop.setSelected(n);
+					refreshPanels();
+				});
+				return;
+			}
 			if (v == "Custom…")
 			{
 				UIDialog.prompt("Custom event", "Type the event name.", "", function(t)
@@ -1216,6 +1383,12 @@ class ChartEditorState extends MusicBeatState
 		{
 			if (selectedEvent == null)
 				return;
+			if (v == ChartDefs.PSYCH_ENTRY)
+			{
+				evName.setSelected(selectedEvent.name);
+				pickPsychEvent(function(n) editEvent("Event name", function(ev) ev.name = n));
+				return;
+			}
 			if (v == "Custom…")
 			{
 				UIDialog.prompt("Custom event", "Type the event name.", selectedEvent.name, function(t) editEvent("Event name", function(ev) ev.name = t.trim()));
@@ -1241,7 +1414,7 @@ class ChartEditorState extends MusicBeatState
 		}), "On: saved once in events.json and played on every difficulty. Off: saved only in this difficulty's chart.");
 		g.add(evShared);
 		y += 26;
-		g.add(new UIButton(x, y, 136, 24, "Delete event", function()
+		g.add(new UIButton(x, y, 88, 24, "Delete", function()
 		{
 			if (selectedEvent == null)
 				return;
@@ -1251,7 +1424,30 @@ class ChartEditorState extends MusicBeatState
 			selectedEvent = null;
 			refreshAll();
 		}));
-		g.add(new UIButton(x + 146, y, 136, 24, "Duplicate here", function()
+		g.add(new UIButton(x + 194, y, 88, 24, "Copy last", function()
+		{
+			if (selectedEvent == null)
+				return;
+			// the same kind of event just before this one (else the nearest one)
+			var best:ChartEvent = null;
+			for (o in chart.events)
+				if (o != selectedEvent && o.name == selectedEvent.name)
+					if (best == null || (o.time <= selectedEvent.time && (best.time > selectedEvent.time || o.time > best.time))
+						|| (best.time > selectedEvent.time && o.time > selectedEvent.time && o.time < best.time))
+						best = o;
+			if (best == null)
+			{
+				toast.show("No other " + selectedEvent.name + " to copy from", UI.DANGER);
+				return;
+			}
+			var b = best;
+			editEvent("Copy settings", function(ev)
+			{
+				ev.value1 = b.value1;
+				ev.value2 = b.value2;
+			});
+		}, "Copy the settings of the last event of the same kind"));
+		g.add(new UIButton(x + 92, y, 98, 24, "Duplicate here", function()
 		{
 			if (selectedEvent == null)
 				return;
@@ -1280,6 +1476,13 @@ class ChartEditorState extends MusicBeatState
 		evV2Hint = label(g, x, y, "Value 2");
 		evV2 = new UITextField(x, y, 282, "", function(v) editEvent("Event value", function(ev) ev.value2 = v));
 		g.add(evV2);
+	}
+
+	/** The folded "Psych events" list (only the stage events that fit this chart's stage). **/
+	function pickPsychEvent(then:String->Void):Void
+	{
+		var list = ChartDefs.psychEventNames(chart.meta.stage);
+		new UIListPopup(FlxG.mouse.screenX - 100, FlxG.mouse.screenY, 220, list, "", then).open();
 	}
 
 	/** Place the raw value boxes under the event's menu (its height changes with the event type). **/
@@ -1340,11 +1543,11 @@ class ChartEditorState extends MusicBeatState
 			if (playing)
 				audio.play(songTime);
 		}
-		// Undo/redo or switching difficulty can change the key count: follow it.
-		if (chart.meta.keys != gridKeys)
+		// Undo/redo, switching difficulty or a Change Key Amount event can change the lanes: follow it.
+		if (chart.strideKeys() != gridKeys)
 		{
 			finishLiveInput();
-			relayout(chart.meta.keys);
+			relayout(chart.strideKeys());
 			refreshPanels();
 		}
 		draw_timeline();
@@ -1545,10 +1748,21 @@ class ChartEditorState extends MusicBeatState
 		finishLiveInput();
 	}
 
+	/** Pre-song events lane: 5 beats of countdown above the song, plus an "at load" row above that. **/
+	static inline var PRE_BEATS:Float = 6;
+
+	inline function preStart():Float
+		return chart.beatToTime(-PRE_BEATS);
+
+	/** Events earlier than this run while the song loads (before cutscenes, dialogue and the countdown). **/
+	inline function loadLine():Float
+		return chart.beatToTime(-5);
+
 	function setTime(t:Float, ?snapToGrid:Bool = false):Void
 	{
-		if (t < 0)
-			t = 0;
+		var lo = playing ? 0 : preStart();
+		if (t < lo)
+			t = lo;
 		var maxT = Math.max(audio.length, chart.sectionsEndTime());
 		if (t > maxT)
 			t = maxT;
@@ -1819,9 +2033,15 @@ class ChartEditorState extends MusicBeatState
 			else
 			{
 				var e = history.begin("Add event");
-				var ne = new ChartEvent(hoverTime, s.lastEventName, "", "");
+				var at = Math.max(hoverTime, preStart());
+				if (at < loadLine() - 0.5)
+					at = preStart(); // the "at load" row
+				var ne = new ChartEvent(at, s.lastEventName, "", "");
+				if (ne.name == Chart.KEY_CHANGE)
+					ne.value1 = Std.string(Std.int(Math.min(NoteLayout.MAX_KEYS, chart.keysAt(at, Chart.PLAYER) + 1)));
 				e.addEvent(ne);
 				history.commit(e);
+				warnBusyKeyChange(ne);
 				selectedEvent = ne;
 				selectTab(3);
 			}
@@ -1831,6 +2051,17 @@ class ChartEditorState extends MusicBeatState
 
 		if (hoverLane < 0)
 			return;
+
+		if (FlxG.keys.pressed.B)
+		{
+			if (hoverTime < -0.5)
+				return;
+			brushing = true;
+			brushT0 = brushT1 = hoverTime;
+			brushLane0 = brushLane1 = hoverLane;
+			dragMode = 7;
+			return;
+		}
 
 		var n = noteAt(cx, cy);
 		if (n != null)
@@ -1860,6 +2091,16 @@ class ChartEditorState extends MusicBeatState
 		}
 
 		// Place a new note; dragging afterwards draws a hold
+		if (hoverTime < -0.5)
+		{
+			toast.show("The pre-song lane only takes events (the song starts at 0)", UI.DANGER);
+			return;
+		}
+		if (laneColumn(hoverLane) >= chart.keysAt(hoverTime, laneStrum(hoverLane)))
+		{
+			toast.show("This lane isn't used here (Change Key Amount: " + chart.keysAt(hoverTime, laneStrum(hoverLane)) + " keys)", UI.DANGER);
+			return;
+		}
 		clearSelection();
 		var strum = laneStrum(hoverLane), col = laneColumn(hoverLane);
 		var note = new ChartNote(hoverTime, strum, col, 0, s.placeType);
@@ -1918,13 +2159,21 @@ class ChartEditorState extends MusicBeatState
 				}
 			case 4: // scrub
 				setTime(rawTime);
+			case 7: // pattern brush
+				brushT1 = Math.max(0, rawTime);
+				var l = laneAt(cx);
+				if (l >= 0)
+					brushLane1 = l;
 			case 5:
 				overviewSeek(FlxG.mouse.screenY);
 			case 6: // move event
 				if (!dragMoved)
 					return;
 				var t = dragEventStart + (rawTime - dragStartTime);
-				dragEvent.time = alt ? t : snapTime(t, 0);
+				t = alt ? t : snapTime(t, 0);
+				if (t < loadLine() - 0.5)
+					t = preStart();
+				dragEvent.time = t;
 			default:
 		}
 	}
@@ -1933,6 +2182,8 @@ class ChartEditorState extends MusicBeatState
 	{
 		switch (dragMode)
 		{
+			case 7:
+				finishBrush();
 			case 1:
 				history.commit(dragEdit);
 			case 2:
@@ -2581,7 +2832,8 @@ class ChartEditorState extends MusicBeatState
 		k = NoteLayout.clampKeys(k);
 		if (k == chart.meta.keys)
 			return;
-		var lost = [for (n in chart.notes) if (n.column >= k) n];
+		// notes in lanes the new starting count doesn't have (before any Change Key Amount for their side)
+		var lost = [for (n in chart.notes) if (n.column >= k && !keyChangedBefore(n.time, n.strum)) n];
 		function apply()
 		{
 			finishLiveInput();
@@ -2591,7 +2843,7 @@ class ChartEditorState extends MusicBeatState
 			e.modifyMeta();
 			chart.meta.keys = k;
 			history.commit(e);
-			relayout(k);
+			relayout(chart.strideKeys());
 			refreshAll();
 			toast.show('$k keys' + (lost.length > 0 ? ' (${lost.length} notes removed)' : ''), null, 1.5);
 		}
@@ -2601,6 +2853,26 @@ class ChartEditorState extends MusicBeatState
 				"Cancel").onClose = function() refreshPanels();
 		else
 			apply();
+	}
+
+	function keyChangedBefore(time:Float, strum:Int):Bool
+	{
+		var side = strum == Chart.PLAYER ? 1 : 0;
+		for (e in chart.events)
+			if (e.name == Chart.KEY_CHANGE && e.time <= time + 0.5 && Chart.keyChange(e)[side] > 0)
+				return true;
+		return false;
+	}
+
+	/** A Change Key Amount right next to notes is hard to play: say so. **/
+	function warnBusyKeyChange(ev:ChartEvent):Void
+	{
+		if (ev == null || ev.name != Chart.KEY_CHANGE)
+			return;
+		var beat = 60000 / chart.bpmAtTime(ev.time);
+		var near = [for (n in chart.notes) if (Math.abs(n.time - ev.time) < beat) n].length;
+		if (near > 0)
+			toast.show("Busy spot: " + near + " note" + (near == 1 ? "" : "s") + " within a beat of this key change. Leave the player a moment to adjust.", UI.WARN, 4);
 	}
 
 	function setMeta(label:String, f:ChartMeta->Void):Void
@@ -2866,9 +3138,10 @@ class ChartEditorState extends MusicBeatState
 		var added = syncCameraTriggers(e, old);
 		// The beat bumps as a trigger you can edit (the original game's values; nothing changes until you do)
 		var addedZoom = false;
-		if (!Lambda.exists(chart.events, function(ev) return ev.name == "Beat Zoom"))
+		if (!ChartIO.hasBeatBumps(chart))
 		{
-			e.addEvent(new ChartEvent(0, "Beat Zoom", "default", "game=0.015 hud=0.03 every=4 speed=1"));
+			for (be in ChartIO.defaultBeatBumps(chart))
+				e.addEvent(be);
 			addedZoom = true;
 		}
 		if (hadOld)
@@ -2900,8 +3173,8 @@ class ChartEditorState extends MusicBeatState
 			toast.show("Old camera settings moved into Character Camera triggers (" + added + " added). Save to keep them.", null, 4);
 		else if (added > 0 || addedZoom)
 			toast.show((added > 0 ? added + " Character Camera trigger" + (added == 1 ? "" : "s") : "")
-				+ (added > 0 && addedZoom ? " and a " : (addedZoom ? "A " : ""))
-				+ (addedZoom ? "Beat Zoom trigger (the beat bumps)" : "") + " added. Save to keep them.", null, 3);
+				+ (added > 0 && addedZoom ? " and the " : (addedZoom ? "The " : ""))
+				+ (addedZoom ? "beat bumps (two Scale Group triggers on camera and hud)" : "") + " added. Save to keep them.", null, 3);
 	}
 
 	function editEvent(label:String, f:ChartEvent->Void):Void
@@ -3004,6 +3277,22 @@ class ChartEditorState extends MusicBeatState
 	function doSave():Void
 	{
 		#if sys
+		// The game's own files are never changed: a song from the game (or another mod) is saved into the mod you
+		// are working on, every difficulty, so the copy is complete
+		var target = Paths.saveTarget(s.chartDir + "/" + chartFileName(s.songId, s.curDiff), "data/" + s.songId + "/x");
+		var targetDir = target.substr(0, target.lastIndexOf("/"));
+		if (targetDir != s.chartDir)
+		{
+			var oldEvents = s.chartDir + "/events.json";
+			s.chartDir = targetDir;
+			for (d in s.diffs)
+				s.savedVersions.set(d, -1);
+			if (!sys.FileSystem.exists(targetDir))
+				sys.FileSystem.createDirectory(targetDir);
+			if (sys.FileSystem.exists(oldEvents) && !sys.FileSystem.exists(targetDir + "/events.json"))
+				sys.io.File.copy(oldEvents, targetDir + "/events.json");
+			toast.show("Saved as a copy in " + targetDir + " (the original is not changed)", UI.TEXT, 4);
+		}
 		var saved = 0;
 		for (d in s.diffs)
 		{
@@ -3594,8 +3883,9 @@ class ChartEditorState extends MusicBeatState
 		{
 			// camera triggers for who sings, and the beat bumps trigger, in the same undo step
 			syncCameraTriggers(e, null);
-			if (!Lambda.exists(chart.events, function(ev) return ev.name == "Beat Zoom"))
-				e.addEvent(new ChartEvent(0, "Beat Zoom", "default", "game=0.015 hud=0.03 every=4 speed=1"));
+			if (!ChartIO.hasBeatBumps(chart))
+				for (be in ChartIO.defaultBeatBumps(chart))
+					e.addEvent(be);
 		}
 		history.commit(e);
 		var made:Array<String> = [];
@@ -3786,7 +4076,7 @@ class ChartEditorState extends MusicBeatState
 			if (choice == null || choice == "")
 				return;
 			var r = ModExport.export(choice);
-			var msg = 'Saved ${r.zip} (${r.count} files).\nUnzip it into another Claude Engine\'s mods folder to play it.';
+			var msg = 'Saved ${r.zip} (${r.count} files).\nUnzip it into another SylenEngine\'s mods folder to play it.';
 			if (r.missing.length > 0)
 				msg += "\n\nThese are used by the songs but couldn't be found anywhere:\n• " + r.missing.slice(0, 10).join("\n• ")
 					+ (r.missing.length > 10 ? '\n…and ${r.missing.length - 10} more' : "");
@@ -4089,6 +4379,7 @@ class ChartEditorState extends MusicBeatState
 		voicesCheck.checked = m.needsVoices;
 		countdownCheck.checked = m.extraFields.get("countdown") != false;
 		countdownStyleDrop.setSelected(m.extraFields.exists("countdownStyle") ? Std.string(m.extraFields.get("countdownStyle")) : "");
+		startCoverCheck.checked = m.extraFields.exists("startCover");
 		var info = "Instrumental: " + shortPath(s.instPath);
 		if (s.vocalFiles.length == 0)
 			info += "\nVocals: none found";
@@ -4100,6 +4391,9 @@ class ChartEditorState extends MusicBeatState
 		var i = curSection();
 		var sec = i < chart.sections.length ? chart.sections[i] : null;
 		secTitle.text = "Section " + (i + 1) + " of " + chart.sections.length + "  ·  starts " + ChartChecker.fmt(chart.sectionStartTime(i));
+		secName.text = i < chart.sections.length ? chart.sections[i].name : "";
+		var named = [for (k in 0...chart.sections.length) if (chart.sections[k].name != "") (k + 1) + ". " + chart.sections[k].name];
+		secJump.setOptions(named.length == 0 ? ["(no named sections yet)"] : named);
 		if (sec != null)
 		{
 			secBeats.setValue(sec.beats);
@@ -4138,7 +4432,7 @@ class ChartEditorState extends MusicBeatState
 		// Event tab
 		evPlaceDrop.setSelected(s.lastEventName);
 		var info = ChartDefs.eventInfo(s.lastEventName);
-		evInfo.text = info.info + (ChartDefs.SUPPORTED_IN_GAME.indexOf(info.name) < 0 ? "\n(Saved for Psych; no effect in Claude Engine yet.)" : "");
+		evInfo.text = info.info + (ChartDefs.SUPPORTED_IN_GAME.indexOf(info.name) < 0 ? "\n(Saved for Psych; no effect in SylenEngine yet.)" : "");
 		if (selectedEvent == null)
 		{
 			evTitle.text = "No event selected (click one in the events lane)";
@@ -4339,6 +4633,54 @@ class ChartEditorState extends MusicBeatState
 		var tStart = chart.beatToTime(b0), tEnd = chart.beatToTime(b1);
 		var songLen = Math.max(audio.length, chart.sectionsEndTime());
 
+		// Pre-song events lane: a tinted strip above the song (events only), its top row runs at load
+		if (b0 < 0)
+		{
+			var ya = yOfBeat(-PRE_BEATS, cb), yb = yOfBeat(0, cb), yl = yOfBeat(-5, cb);
+			var top = Math.min(ya, yb), h = Math.abs(yb - ya);
+			fill(px, OPP_X, top, EV_X + EV_W - OPP_X, h, 0xFF2A2238);
+			var ltop = Math.min(ya, yl);
+			fill(px, EV_X, ltop, EV_W, Math.abs(yl - ya), 0xFF3A2C4C);
+			fill(px, OPP_X, yl, EV_X + EV_W - OPP_X, 1, 0xFF8A6BB8);
+			var lt = takeText();
+			lt.text = "Pre-song events (countdown) · events only";
+			lt.color = 0xFFCDB8F0;
+			lt.x = GX + OPP_X + 6;
+			lt.y = GY + Math.min(yl, yb) + Math.abs(yb - yl) / 2 - 8;
+			var la = takeText();
+			la.text = "At load (before cutscenes and dialogue)";
+			la.color = 0xFFCDB8F0;
+			la.x = GX + OPP_X + 6;
+			la.y = GY + ltop + Math.abs(yl - ya) / 2 - 8;
+		}
+
+		// Lanes a side doesn't have at that time (Change Key Amount) are greyed out
+		if (gridKeys > chart.meta.keys || Lambda.exists(chart.events, function(ev) return ev.name == Chart.KEY_CHANGE))
+		{
+			var cuts = [tStart];
+			for (ev in chart.events)
+				if (ev.name == Chart.KEY_CHANGE && ev.time > tStart && ev.time < tEnd)
+					cuts.push(ev.time);
+			cuts.push(tEnd);
+			for (ci in 0...cuts.length - 1)
+			{
+				var ya = yOfTime(cuts[ci]), yb = yOfTime(cuts[ci + 1]);
+				var top = Math.min(ya, yb), h = Math.abs(yb - ya);
+				for (strum in [Chart.OPPONENT, Chart.PLAYER])
+				{
+					var k = chart.keysAt(cuts[ci] + 0.6, strum);
+					if (k < gridKeys)
+						fill(px, laneX(strum, k), top, (gridKeys - k) * LANE, h, 0xFF101114);
+				}
+			}
+			for (ev in chart.events)
+				if (ev.name == Chart.KEY_CHANGE && ev.time >= tStart && ev.time <= tEnd)
+				{
+					var y = yOfTime(ev.time);
+					fill(px, OPP_X, y, PLR_X + gridKeys * LANE - OPP_X, 2, UI.WARN);
+				}
+		}
+
 		// Sections: shade, camera stripe, labels
 		var si = chart.sectionAtBeat(Math.max(0, b0));
 		while (true)
@@ -4367,7 +4709,7 @@ class ChartEditorState extends MusicBeatState
 				lt.y = GY + ya + (d > 0 ? 18 : -32);
 			}
 			var l = takeText();
-			l.text = Std.string(si + 1);
+			l.text = Std.string(si + 1) + (sec != null && sec.name != "" ? "  " + sec.name : "");
 			l.color = UI.TEXT;
 			l.x = GX + 4;
 			l.y = GY + ya + (d > 0 ? 2 : -16);
@@ -4515,6 +4857,15 @@ class ChartEditorState extends MusicBeatState
 			}
 		}
 
+		// Pattern brush preview
+		if (brushing)
+			for (m in brushNotes())
+			{
+				var top = yOfTime(m.time) - (EditorSettings.downscroll ? 0 : NOTE);
+				var x = laneX(m.strum, m.column);
+				fill(ov, x + 4, top + 4, LANE - 8, NOTE - 8, 0x8835E06B);
+			}
+
 		// Events (several at the same time are stacked)
 		var lastEvTime = -99999.0;
 		var stack = 0;
@@ -4531,7 +4882,7 @@ class ChartEditorState extends MusicBeatState
 			var c:FlxColor = ChartDefs.SUPPORTED_IN_GAME.indexOf(e.name) >= 0 ? UI.ACCENT_2 : 0xFFB08AD6;
 			if (e.name == CC)
 				c = SongScene.isGf(e.value1) ? 0xFFFF5C8A : (SongScene.isBf(e.value1) ? 0xFF31A2FD : 0xFFC46BFF);
-			else if (e.name == SongScene.BEAT_ZOOM)
+			else if (e.name == "Scale Group" && e.value2.indexOf("every") >= 0)
 				c = 0xFFFFC94D;
 			for (r in 0...7)
 				fill(px, EV_X + 10 - r, y - 6 + r, r * 2 + 1, 1, sel ? UI.ACCENT : c);

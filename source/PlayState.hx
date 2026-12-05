@@ -68,6 +68,8 @@ class PlayState extends MusicBeatState
 	public static var SONG:SwagSong;
 	public static var isStoryMode:Bool = false;
 	public static var storyWeek:Int = 0;
+	/** The week file being played in story mode. **/
+	public static var storyWeekFile:String = "";
 	public static var storyPlaylist:Array<String> = [];
 	public static var storyDifficulty:Int = 1;
 
@@ -135,7 +137,7 @@ class PlayState extends MusicBeatState
 	private var generatedMusic:Bool = false;
 	private var startingSong:Bool = false;
 
-	// ---- Claude Engine: chart editor playtests, events, note types ----
+	// ---- SylenEngine: chart editor playtests, events, note types ----
 	/** Set by the character editor before a test song: the character to go back to. **/
 	public static var charEditorReturn:String = null;
 	var charTest:String = null;
@@ -228,7 +230,7 @@ class PlayState extends MusicBeatState
 		return scene.triggers;
 
 	/** F5 hot reload: song time to continue from after reloading (-1 = start normally). **/
-	static var hotReloadAt:Float = -1;
+	public static var hotReloadAt:Float = -1;
 	var resuming:Bool = false;
 
 	/** F5: reload the chart, characters, stage and pictures from disk, then carry on from here. **/
@@ -354,6 +356,8 @@ class PlayState extends MusicBeatState
 		if (resuming)
 			testStart = hotReloadAt;
 		hotReloadAt = -1;
+		modTest = modchartTest;
+		modchartTest = null;
 		if (jumpCarry != null)
 		{
 			// Jumped from the pause menu: keep the score and stats so far
@@ -383,6 +387,14 @@ class PlayState extends MusicBeatState
 		songEvents.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		baseScrollSpeed = SONG.speed;
 		keyCount = NoteLayout.clampKeys(SONG.keys == null ? 4 : SONG.keys);
+		oppKeys = plrKeys = keyCount;
+		laneStride = SONG.stride != null && SONG.stride > keyCount ? NoteLayout.clampKeys(SONG.stride) : keyCount;
+		keyChanges = [];
+		if (Song.lastChart != null)
+			for (e in Song.lastChart.events)
+				if (e.name == chart.ChartData.Chart.KEY_CHANGE)
+					keyChanges.push({time: e.time, counts: chart.ChartData.Chart.keyChange(e)});
+		keyChanges.sort(function(a, b) return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
 		if (options.Settings.scrollSpeed > 0)
 			SONG.speed = baseScrollSpeed = options.Settings.scrollSpeed;
 		Conductor.safeZoneOffset = options.Settings.hitWindow;
@@ -392,7 +404,15 @@ class PlayState extends MusicBeatState
 		camHUD.bgColor.alpha = 0;
 
 		FlxG.cameras.reset(camGame);
+		// between the stage and the HUD (cinematic bars, flashes in front of the characters)
+		camMid = new FlxCamera();
+		camMid.bgColor.alpha = 0;
+		FlxG.cameras.add(camMid, false);
 		FlxG.cameras.add(camHUD);
+		// above everything (flashes in front of everything, subtitles)
+		camTop = new FlxCamera();
+		camTop.bgColor.alpha = 0;
+		FlxG.cameras.add(camTop, false);
 
 		FlxCamera.defaultCameras = [camGame];
 
@@ -442,7 +462,25 @@ class PlayState extends MusicBeatState
 		scene.zoomsAllowed = options.Settings.zoomsOn();
 		scene.flashingLights = options.Settings.flashingLights;
 		scene.onFocus = onCameraFocus;
+		scene.extras.setCameras(camMid, camTop);
+		scene.extras.onBars = barsChanged;
+		scene.extras.onExtrasChanged = extrasChanged;
 		add(scene);
+		// Pre-song lane, top row: events "at load" (before cutscenes, dialogue and the countdown)
+		var loadCut = -Conductor.crochet * 5 - 0.5;
+		while (songEvents.length > 0 && songEvents[0].time < loadCut)
+		{
+			var e = songEvents.shift();
+			try
+			{
+				if (SongScene.handles(e.name))
+					scene.runEvent(e.name, e.value1, e.value2, Conductor.songPosition);
+				else
+					runEvent(e.name, e.value1, e.value2);
+			}
+			catch (err:Dynamic)
+				trace('Event "${e.name}" failed: $err');
+		}
 		curStage = scene.curStage;
 		isPixelStage = scene.isPixelStage;
 		halloweenLevel = isHalloween = curStage == 'spooky';
@@ -628,6 +666,30 @@ class PlayState extends MusicBeatState
 		// cameras = [FlxG.cameras.list[1]];
 		startingSong = true;
 
+		// A cutscene made with the Cutscene editor plays first (same rules as dialogue)
+		var cut = (dialogueAllowed() && !resuming) ? cutscenes.CutsceneData.forSong(songFolder(), false) : null;
+		if (cutsceneTest != null)
+		{
+			// Cutscene editor's "Test in game": play it, then go back to the editor
+			var t = cutsceneTest;
+			cutsceneTest = null;
+			cutsceneTestBack = t;
+			playCutscene(t.file, function() editors.cutscene.CutsceneEditorState.backFromTest(t));
+		}
+		else if (cut != null)
+			playCutscene(cut, function() startOpening(introBox));
+		else
+			startOpening(introBox);
+
+		if (options.Settings.lowEnd)
+			lowEndPass();
+		super.create();
+	}
+
+
+	/** The opening before the countdown: the base game's week openings, dialogue, or straight to the countdown. **/
+	function startOpening(introBox:flixel.group.FlxSpriteGroup):Void
+	{
 		if (isStoryMode && !resuming)
 		{
 			switch (curSong.toLowerCase())
@@ -687,10 +749,404 @@ class PlayState extends MusicBeatState
 		}
 		else
 			startCountdown();
+	}
 
-		if (options.Settings.lowEnd)
-			lowEndPass();
-		super.create();
+	/** Set by the Cutscene editor's "Test in game". **/
+	public static var cutsceneTest:Dynamic = null;
+	var cutsceneTestBack:Dynamic = null;
+
+	var camCutscene:FlxCamera;
+	var cutscenePlaying:Bool = false;
+
+	/** Play a cutscene on the stage, then carry on. **/
+	function playCutscene(file:cutscenes.CutsceneData.CutsceneFile, then:Void->Void):Void
+	{
+		if (camCutscene == null)
+		{
+			camCutscene = new FlxCamera();
+			camCutscene.bgColor.alpha = 0;
+			FlxG.cameras.add(camCutscene, false);
+		}
+		inCutscene = true;
+		cutscenePlaying = true;
+		var p = new cutscenes.CutscenePlayer(file, scene, camCutscene, songFolder(), false, camHUD);
+		p.onDone = function()
+		{
+			cutscenePlaying = false;
+			remove(p, true);
+			then();
+		};
+		add(p);
+		p.begin();
+	}
+
+	// ---- Modcharts (data/<song>/modchart.json, made with the Modchart editor) ----
+	public var modchartFile:modchart.Modchart.ModchartFile = null;
+	/** Set by the Modchart editor's "Test in game": {file, song, beat, botplay}. **/
+	public static var modchartTest:Dynamic = null;
+	var modTest:Dynamic = null;
+	var modBeat:Float = 0;
+	var noteMod:modchart.Modchart.ModState = new modchart.Modchart.ModState();
+
+	function loadModchart():Void
+	{
+		modchartFile = null;
+		if (options.Settings.modcharts || modTest != null)
+			modchartFile = modTest != null ? modTest.file : modchart.Modchart.forSong(songFolder());
+	}
+
+	/** Every frame: how each arrow is moved, turned, sized and faded. **/
+	function applyModchart():Void
+	{
+		if (modchartFile == null)
+			return;
+		modBeat = modchart.Modchart.beatAt(Conductor.songPosition);
+		var spacing = NoteLayout.spacing(keyCount);
+		var gap = NoteLayout.strumX(keyCount, 0, 1) - NoteLayout.strumX(keyCount, 0, 0);
+		for (side in 0...2)
+		{
+			var group = side == 0 ? opponentStrums : playerStrums;
+			for (i in 0...group.members.length)
+			{
+				var st:StrumNote = cast group.members[i];
+				if (st == null)
+					continue;
+				if (st.mod == null)
+					st.mod = new modchart.Modchart.ModState();
+				modchart.Modchart.strum(modchartFile, modBeat, side, i, keyCount, spacing, gap, options.Settings.downscroll, options.Settings.lowEnd,
+					st.mod);
+			}
+		}
+	}
+
+	function modNote(n:Note, strum:FlxSprite, dist:Float):Void
+	{
+		if (n.mod == null)
+			n.mod = new modchart.Modchart.ModState();
+		var side = n.mustPress ? 1 : 0;
+		modchart.Modchart.note(modchartFile, modBeat, side, n.noteData, -dist, options.Settings.lowEnd, noteMod);
+		var sm:modchart.Modchart.ModState = strum != null ? (cast strum : StrumNote).mod : null;
+		var m = n.mod;
+		m.copyFrom(noteMod);
+		if (sm != null)
+		{
+			m.x += sm.x;
+			m.y += sm.y;
+			m.scale *= sm.scale;
+			m.alpha *= sm.alpha;
+			if (!n.isSustainNote)
+				m.angle += sm.angle;
+		}
+	}
+
+	// ---- Newer triggers handled by the game itself ----
+	var camMid:FlxCamera;
+	var camTop:FlxCamera;
+
+	// Health Drain
+	var drainOn:Bool = false;
+	var drainNote:Float = 0;
+	var drainSec:Float = 0;
+	var drainKill:Bool = false;
+
+	/** Take `percent` of the full health bar (never the last bit unless the trigger allows it). **/
+	function drain(percent:Float):Void
+	{
+		if (percent <= 0)
+			return;
+		var floor = drainKill ? -1.0 : 0.02;
+		if (health > floor)
+			health = Math.max(floor, health - percent / 100 * 2);
+	}
+
+	// Window shake / title
+	var winShake:Float = 0;
+	var winShakeEnd:Float = 0;
+	var winShakeDur:Float = 0;
+	var winBase:Array<Int> = null;
+	static var winTitle:String = null;
+
+	function windowEvent(v1:String, v2:String):Void
+	{
+		#if desktop
+		var w = lime.app.Application.current.window;
+		if (w == null)
+			return;
+		var p = TriggerSystem.params(v2);
+		var a = v1 == null ? "" : v1.trim().toLowerCase();
+		if (winTitle == null)
+			winTitle = w.title;
+		switch (a)
+		{
+			case "title":
+				w.title = p.exists("text") ? p.get("text").replace("_", " ") : (v2 != null ? v2 : winTitle);
+			case "reset":
+				w.title = winTitle;
+			default:
+				if (FlxG.fullscreen || options.Settings.lowEnd)
+					return;
+				winShake = p.exists("amount") ? Std.parseFloat(p.get("amount")) : 10;
+				winShakeDur = (p.exists("time") ? Std.parseFloat(p.get("time")) : 0.5) * 1000;
+				winShakeEnd = Conductor.songPosition + winShakeDur;
+				if (winBase == null)
+					winBase = [w.x, w.y];
+		}
+		#end
+	}
+
+	override function destroy()
+	{
+		#if desktop
+		var w = lime.app.Application.current.window;
+		if (w != null)
+		{
+			if (winBase != null)
+			{
+				w.x = winBase[0];
+				w.y = winBase[1];
+				winBase = null;
+			}
+			if (winTitle != null)
+				w.title = winTitle;
+		}
+		#end
+		super.destroy();
+	}
+
+	function updateWindow():Void
+	{
+		#if desktop
+		if (winBase == null)
+			return;
+		var w = lime.app.Application.current.window;
+		var left = winShakeEnd - Conductor.songPosition;
+		if (left <= 0 || FlxG.fullscreen)
+		{
+			w.x = winBase[0];
+			w.y = winBase[1];
+			winBase = null;
+			return;
+		}
+		var k = winShake * Math.min(1, left / Math.max(1, winShakeDur));
+		w.x = winBase[0] + Std.int((Math.random() * 2 - 1) * k);
+		w.y = winBase[1] + Std.int((Math.random() * 2 - 1) * k);
+		#end
+	}
+
+	// Cinematic bars: the arrows slide in with them, the HUD can hide
+	var barShift:Float = 0;
+
+	function barsChanged(h:Float):Void
+	{
+		var want = scene.extras.barArrows ? h : 0;
+		var d = want - barShift;
+		if (d != 0)
+		{
+			var dir = options.Settings.downscroll ? -1 : 1;
+			strumLine.y += d * dir;
+			for (st in strumLineNotes.members)
+				if (st != null)
+					st.y += d * dir;
+			barShift = want;
+		}
+		var hide = scene.extras.barHideHud && h > 1;
+		for (o in [healthBarBG, healthBar, iconP1, iconP2, scoreTxt, judgeTxt, timeBarBG, timeBar, timeTxt])
+			if (o != null)
+				o.alpha = hide ? Math.max(0, 1 - h / 40) : 1;
+		for (i in extraIcons)
+			i.alpha = hide ? 0 : 1;
+	}
+
+	// Extra characters' icons, side by side next to the main ones
+	var extraIcons:Array<HealthIcon> = [];
+	var extraIconSide:Array<Int> = [];
+	var moreLeft:FlxText;
+	var moreRight:FlxText;
+
+	function extrasChanged():Void
+	{
+		for (i in extraIcons)
+		{
+			remove(i, true);
+			i.destroy();
+		}
+		extraIcons = [];
+		extraIconSide = [];
+		for (e in scene.extras.extras)
+		{
+			if (e.side == 2)
+				continue;
+			var ic = new HealthIcon(e.ch.healthIcon, e.side == 1);
+			ic.cameras = [camHUD];
+			add(ic);
+			extraIcons.push(ic);
+			extraIconSide.push(e.side);
+		}
+		if (moreLeft == null)
+		{
+			moreLeft = new FlxText(0, 0, 0, "", 20);
+			moreRight = new FlxText(0, 0, 0, "", 20);
+			for (t in [moreLeft, moreRight])
+			{
+				t.setFormat("assets/fonts/vcr.ttf", 20, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
+				t.cameras = [camHUD];
+				add(t);
+			}
+		}
+	}
+
+	function placeExtraIcons():Void
+	{
+		if (extraIcons.length == 0 && moreLeft == null)
+			return;
+		var counts = [0, 0];
+		for (s in extraIconSide)
+			counts[s]++;
+		var shown = [0, 0];
+		for (i in 0...extraIcons.length)
+		{
+			var side = extraIconSide[i];
+			var ic = extraIcons[i];
+			var n = counts[side];
+			var k = Math.max(0.4, 0.75 - 0.04 * n);
+			ic.scale.set(k, k);
+			ic.updateHitbox();
+			ic.setMood(side == 1 ? healthBar.percent / 50 : 2 - healthBar.percent / 50);
+			if (shown[side] >= 8)
+			{
+				ic.visible = false;
+				continue;
+			}
+			ic.visible = true;
+			var step = 150 * k * 0.6; // they overlap a little
+			var main = side == 1 ? iconP1 : iconP2;
+			var j = shown[side] + 1;
+			ic.x = side == 1 ? main.x + main.width * 0.6 + (j - 1) * step : main.x - j * step;
+			ic.y = main.y + (main.height - ic.height) / 2;
+			shown[side]++;
+		}
+		for (side in 0...2)
+		{
+			var t = side == 1 ? moreRight : moreLeft;
+			if (t == null)
+				continue;
+			var extra = counts[side] - shown[side];
+			t.visible = extra > 0;
+			t.text = "+" + extra;
+			var main = side == 1 ? iconP1 : iconP2;
+			t.y = main.y + main.height - 24;
+			t.x = side == 1 ? main.x + main.width * 0.6 + 8 * 150 * 0.4 * 0.6 + 50 : main.x - 8 * 150 * 0.4 * 0.6 - 60;
+		}
+	}
+
+	// ---- Change Key Amount ----
+	var oppKeys:Int = 4;
+	var plrKeys:Int = 4;
+	/** Lanes per side the chart numbers its notes with. **/
+	var laneStride:Int = 4;
+	var keyChanges:Array<{time:Float, counts:Array<Int>}> = [];
+	var keyHints:Array<FlxText> = [];
+
+	/** Lanes a side has at a song time. side: 0 opponent, 1 player. **/
+	function keysAt(time:Float, side:Int):Int
+	{
+		var k = NoteLayout.clampKeys(SONG.keys == null ? 4 : SONG.keys);
+		for (c in keyChanges)
+			if (c.time <= time + 0.5 && c.counts[side] > 0)
+				k = c.counts[side];
+		return k;
+	}
+
+	/** The arrows change: the old ones fade out while the new ones slide in. **/
+	function changeKeys(v1:String, v2:String, instant:Bool):Void
+	{
+		var counts = chart.ChartData.Chart.keyChange(new chart.ChartData.ChartEvent(0, "", v1, v2));
+		var p = TriggerSystem.params(v2);
+		var secs = p.exists("time") ? Std.parseFloat(p.get("time")) : 0.4;
+		if (Math.isNaN(secs) || instant)
+			secs = instant ? 0 : 0.4;
+		for (side in 0...2)
+		{
+			var k = counts[side];
+			if (k <= 0 || k == (side == 1 ? plrKeys : oppKeys))
+				continue;
+			var group = side == 1 ? playerStrums : opponentStrums;
+			for (old in group.members.copy())
+			{
+				if (old == null)
+					continue;
+				group.remove(old, true);
+				triggers.removeSprite(old);
+				var o = old;
+				if (secs <= 0)
+				{
+					strumLineNotes.remove(o, true);
+					o.destroy();
+				}
+				else
+					FlxTween.tween(o, {alpha: 0, y: o.y + (options.Settings.downscroll ? 30 : -30)}, secs, {
+						ease: FlxEase.quadIn,
+						onComplete: function(_)
+						{
+							strumLineNotes.remove(o, true);
+							o.destroy();
+						}
+					});
+			}
+			if (side == 1)
+				plrKeys = keyCount = k;
+			else
+				oppKeys = k;
+			for (i in 0...k)
+			{
+				var st = new StrumNote(strumXFor(k, i, side), strumLine.y, i, k, NoteSkins.usePixel());
+				st.cameras = [camHUD];
+				if (options.Settings.middlescroll && side == 0)
+					st.visible = false;
+				if (secs > 0)
+				{
+					var y = st.y;
+					st.y += options.Settings.downscroll ? -30 : 30;
+					st.alpha = 0;
+					FlxTween.tween(st, {alpha: 1, y: y}, secs, {ease: FlxEase.quadOut, startDelay: secs * 0.5});
+				}
+				group.add(st);
+				strumLineNotes.add(st);
+				triggers.addSprite(side == 1 ? "playerStrums" : "opponentStrums", st);
+				triggers.addSprite("strums", st);
+				triggers.addSprite((side == 1 ? "boyfriend arrow " : "opponent arrow ") + (i + 1), st);
+				if (side == 1)
+					triggers.addSprite("player arrow " + (i + 1), st);
+			}
+			if (side == 1)
+				showKeyHints(k);
+		}
+	}
+
+	/** Under your arrows: which keys play them now (Options can turn this off). **/
+	function showKeyHints(k:Int):Void
+	{
+		for (t in keyHints)
+		{
+			remove(t, true);
+			t.destroy();
+		}
+		keyHints = [];
+		if (!options.Settings.keyHints || botplayOn)
+			return;
+		for (i in 0...playerStrums.members.length)
+		{
+			var st = playerStrums.members[i];
+			var name = options.NoteKeybinds.prettyKey(options.NoteKeybinds.get(k, i, 0));
+			var t = new FlxText(0, 0, 80, name, 20);
+			t.setFormat("assets/fonts/vcr.ttf", 20, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+			t.cameras = [camHUD];
+			t.x = strumXFor(k, i, 1) + NoteLayout.spacing(k) / 2 - 40;
+			t.y = options.Settings.downscroll ? strumLine.y - 34 : strumLine.y + NoteLayout.spacing(k) + 6;
+			add(t);
+			keyHints.push(t);
+			FlxTween.tween(t, {alpha: 0}, 0.6, {startDelay: 2.2});
+		}
 	}
 
 	/** Song dialogue plays in story mode, and in Freeplay when the option is on (never in editor tests). **/
@@ -717,6 +1173,7 @@ class PlayState extends MusicBeatState
 	}
 
 	var endDialogueDone:Bool = false;
+	var endCutsceneDone:Bool = false;
 	var endDialogueShowing:Bool = false;
 
 	function schoolIntro(?dialogueBox:flixel.group.FlxSpriteGroup):Void
@@ -810,17 +1267,26 @@ class PlayState extends MusicBeatState
 	{
 		inCutscene = false;
 
+		// starting mid-song: the key amount at that point
+		oppKeys = keysAt(testStart, 0);
+		plrKeys = keyCount = keysAt(testStart, 1);
 		generateStaticArrows(0);
 		generateStaticArrows(1);
-		for (spr in playerStrums.members)
+		loadModchart();
+		for (i in 0...playerStrums.members.length)
 		{
+			var spr = playerStrums.members[i];
 			triggers.addSprite("playerStrums", spr);
 			triggers.addSprite("strums", spr);
+			triggers.addSprite("boyfriend arrow " + (i + 1), spr);
+			triggers.addSprite("player arrow " + (i + 1), spr);
 		}
-		for (spr in opponentStrums.members)
+		for (i in 0...opponentStrums.members.length)
 		{
+			var spr = opponentStrums.members[i];
 			triggers.addSprite("opponentStrums", spr);
 			triggers.addSprite("strums", spr);
+			triggers.addSprite("opponent arrow " + (i + 1), spr);
 		}
 
 		talking = false;
@@ -1012,17 +1478,21 @@ class PlayState extends MusicBeatState
 			for (songNotes in section.sectionNotes)
 			{
 				var daStrumTime:Float = songNotes[0];
-				var daNoteData:Int = Std.int(songNotes[1] % keyCount);
+				var daNoteData:Int = Std.int(songNotes[1] % laneStride);
 				if (daStrumTime < testStart - 1)
 					continue;
 				var daType:String = songNotes.length > 3 && songNotes[3] != null ? Std.string(songNotes[3]) : "";
 
 				var gottaHitNote:Bool = section.mustHitSection;
 
-				if (songNotes[1] >= keyCount)
+				if (songNotes[1] >= laneStride)
 				{
 					gottaHitNote = !section.mustHitSection;
 				}
+				// lanes the note's side has at that moment (Change Key Amount)
+				var noteKeys = keysAt(daStrumTime, gottaHitNote ? 1 : 0);
+				if (daNoteData >= noteKeys)
+					daNoteData = noteKeys - 1;
 
 				var oldNote:Note;
 				if (unspawnNotes.length > 0)
@@ -1030,7 +1500,7 @@ class PlayState extends MusicBeatState
 				else
 					oldNote = null;
 
-				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote, false, -1, daType);
+				var swagNote:Note = new Note(daStrumTime, daNoteData, oldNote, false, noteKeys, daType);
 				swagNote.sustainLength = songNotes[2];
 				if (swagNote.typeData != null)
 					typesInSong.set(daType, true);
@@ -1045,7 +1515,8 @@ class PlayState extends MusicBeatState
 				{
 					oldNote = unspawnNotes[Std.int(unspawnNotes.length - 1)];
 
-					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true, -1, daType);
+					var sustainNote:Note = new Note(daStrumTime + (Conductor.stepCrochet * susNote) + Conductor.stepCrochet, daNoteData, oldNote, true, noteKeys,
+						daType);
 					sustainNote.scrollFactor.set();
 					unspawnNotes.push(sustainNote);
 
@@ -1070,17 +1541,24 @@ class PlayState extends MusicBeatState
 		return FlxSort.byValues(FlxSort.ASCENDING, Obj1.strumTime, Obj2.strumTime);
 	}
 
+	/** Where a side's arrow goes with k lanes (middlescroll: your arrows in the middle). **/
+	function strumXFor(k:Int, i:Int, player:Int):Float
+	{
+		var sx = NoteLayout.strumX(k, i, player);
+		if (options.Settings.middlescroll)
+		{
+			var first = NoteLayout.strumX(k, 0, 0), last = NoteLayout.strumX(k, k - 1, 0) + NoteLayout.spacing(k);
+			sx = NoteLayout.strumX(k, i, 0) + (FlxG.width / 2 - (first + last) / 2);
+		}
+		return sx;
+	}
+
 	private function generateStaticArrows(player:Int):Void
 	{
+		var keyCount = player == 1 ? plrKeys : oppKeys;
 		for (i in 0...keyCount)
 		{
-			var sx = NoteLayout.strumX(keyCount, i, player);
-			if (options.Settings.middlescroll)
-			{
-				// Your arrows in the middle; the opponent's are hidden
-				var first = NoteLayout.strumX(keyCount, 0, 0), last = NoteLayout.strumX(keyCount, keyCount - 1, 0) + NoteLayout.spacing(keyCount);
-				sx = NoteLayout.strumX(keyCount, i, 0) + (FlxG.width / 2 - (first + last) / 2);
-			}
+			var sx = strumXFor(keyCount, i, player);
 			var babyArrow = new StrumNote(sx, strumLine.y, i, keyCount, NoteSkins.usePixel());
 			if (options.Settings.middlescroll && player == 0)
 				babyArrow.visible = false;
@@ -1395,7 +1873,7 @@ class PlayState extends MusicBeatState
 			FlxG.switchState(editors.chart.ChartEditorState.openSong(SONG.song, diffs[storyDifficulty], Math.max(0, Conductor.songPosition)));
 	}
 
-	/** Run chart events (Psych 1.0 names) whose time has come. Events Claude Engine doesn't know are skipped. **/
+	/** Run chart events (Psych 1.0 names) whose time has come. Events SylenEngine doesn't know are skipped. **/
 	function processEvents():Void
 	{
 		while (songEvents.length > 0 && songEvents[0].time <= Conductor.songPosition)
@@ -1406,6 +1884,9 @@ class PlayState extends MusicBeatState
 				// Starting mid-song (editor test, hot reload): lasting effects still set the scene
 				if (SongScene.handles(e.name))
 					scene.runEvent(e.name, e.value1, e.value2, e.time, true);
+				else if (e.name == "Health Drain" || e.name == "Window")
+					runEvent(e.name, e.value1, e.value2);
+
 				continue;
 			}
 			try
@@ -1439,6 +1920,21 @@ class PlayState extends MusicBeatState
 			case "Countdown":
 				// v2 "nosound" = pictures only
 				playCountdown(v2 == null || v2.indexOf("nosound") < 0);
+			case "Change Key Amount":
+				changeKeys(v1, v2, false);
+			case "Health Drain":
+				var p = TriggerSystem.params(v2);
+				var a = v1 == null ? "" : v1.trim().toLowerCase();
+				drainOn = !(a == "off" || a == "0" || a == "false");
+				drainNote = p.exists("note") ? Std.parseFloat(p.get("note")) : 1;
+				drainSec = p.exists("second") ? Std.parseFloat(p.get("second")) : 0;
+				drainKill = p.exists("kill");
+				if (Math.isNaN(drainNote))
+					drainNote = 1;
+				if (Math.isNaN(drainSec))
+					drainSec = 0;
+			case "Window":
+				windowEvent(v1, v2);
 			case "Play Sound":
 				if (Paths.exists('sounds/' + v1.trim() + Paths.SOUND_EXT))
 					FlxG.sound.play(Paths.sound(v1.trim()), Math.isNaN(f2) ? 1 : f2);
@@ -1511,6 +2007,19 @@ class PlayState extends MusicBeatState
 			backToCharacterEditor();
 			return;
 		}
+		if (modTest != null && FlxG.keys.justPressed.ESCAPE)
+		{
+			FlxG.sound.music.stop();
+			for (t in voiceTracks)
+				t.snd.stop();
+			editors.modchart.ModchartEditorState.backFromTest(modTest);
+			return;
+		}
+		if (cutsceneTestBack != null && FlxG.keys.justPressed.ESCAPE)
+		{
+			editors.cutscene.CutsceneEditorState.backFromTest(cutsceneTestBack);
+			return;
+		}
 		if (stageTest && (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.SEVEN))
 		{
 			backToStageEditor();
@@ -1557,6 +2066,10 @@ class PlayState extends MusicBeatState
 		}
 
 		updateSwappedHealthBar();
+		placeExtraIcons();
+		updateWindow();
+		if (drainOn && drainSec > 0 && startedCountdown && !inCutscene && !paused)
+			drain(drainSec * elapsed);
 
 		if (health > 2)
 			health = 2;
@@ -1747,6 +2260,7 @@ class PlayState extends MusicBeatState
 
 		if (generatedMusic)
 		{
+			applyModchart();
 			notes.forEachAlive(function(daNote:Note)
 			{
 				var down = options.Settings.downscroll;
@@ -1765,6 +2279,8 @@ class PlayState extends MusicBeatState
 				var laneStrum = (daNote.mustPress ? playerStrums : opponentStrums).members[daNote.noteData];
 				if (laneStrum != null)
 					daNote.x = laneStrum.x + daNote.offsetX;
+				if (modchartFile != null)
+					modNote(daNote, laneStrum, dist);
 				if (daNote.fades)
 				{
 					// Ghost notes: fully seen far away, gone a little before the arrows
@@ -1824,6 +2340,8 @@ class PlayState extends MusicBeatState
 					if (sec != null && sec.gfSection)
 						singer = gf;
 					singNote(daNote, singer, hitFx, altAnim);
+					if (drainOn && !daNote.isSustainNote)
+						drain(drainNote);
 
 					// The opponent's arrow lights up like the player's does (no splash). Purely visual.
 					var glow = opponentStrums.members[daNote.noteData];
@@ -1907,6 +2425,11 @@ class PlayState extends MusicBeatState
 
 	function endSong():Void
 	{
+		if (modTest != null)
+		{
+			editors.modchart.ModchartEditorState.backFromTest(modTest);
+			return;
+		}
 		if (editorTest)
 		{
 			returnToEditor();
@@ -1952,6 +2475,22 @@ class PlayState extends MusicBeatState
 			}
 		}
 		endDialogueDone = true;
+		// Cutscene after the song (cutsceneEnd.json): after the end dialogue, same rules
+		if (!endCutsceneDone && dialogueAllowed())
+		{
+			endCutsceneDone = true;
+			var cut = cutscenes.CutsceneData.forSong(songFolder(), true);
+			if (cut != null)
+			{
+				for (t in voiceTracks)
+					t.snd.pause();
+				camZooming = false;
+				playCutscene(cut, endSong);
+				return;
+			}
+		}
+		if (cutscenePlaying)
+			return;
 		if (resultsShown)
 			return;
 		resultsShown = true;
@@ -2073,31 +2612,18 @@ class PlayState extends MusicBeatState
 
 				FlxG.switchState(new StoryMenuState());
 
-				// if ()
-				StoryMenuState.weekUnlocked[Std.int(Math.min(storyWeek + 1, StoryMenuState.weekUnlocked.length - 1))] = true;
-
 				if (SONG.validScore && (campaignStats == null || campaignStats.unsaved != true))
 				{
 					NGio.unlockMedal(60961);
-					Highscore.saveWeekScore(storyWeek, campaignScore, storyDifficulty);
+					Highscore.saveWeekScoreNamed(storyWeekFile, campaignScore, difficultyName != null ? difficultyName : "Normal");
+					// beating a week unlocks the weeks that need it (weekBefore)
+					WeekData.markDone(storyWeekFile);
 				}
 				campaignStats = null;
-
-				FlxG.save.data.weekUnlocked = StoryMenuState.weekUnlocked;
-				FlxG.save.flush();
 			}
 			else
 			{
-				var difficulty:String = "";
-
-				if (storyDifficulty == 0)
-					difficulty = '-easy';
-
-				if (storyDifficulty == 2)
-					difficulty = '-hard';
-
-				trace('LOADING NEXT SONG');
-				trace(PlayState.storyPlaylist[0].toLowerCase() + difficulty);
+				var nextDiff = difficultyName != null ? difficultyName : ["Easy", "Normal", "Hard"][Std.int(Math.max(0, Math.min(2, storyDifficulty)))];
 
 				if (SONG.song.toLowerCase() == 'eggnog')
 				{
@@ -2114,7 +2640,7 @@ class PlayState extends MusicBeatState
 				FlxTransitionableState.skipNextTransOut = true;
 				prevCamFollow = camFollow;
 
-				PlayState.SONG = Song.loadFromJson(PlayState.storyPlaylist[0].toLowerCase() + difficulty, PlayState.storyPlaylist[0]);
+				PlayState.SONG = Song.loadFromJson(WeekData.chartName(PlayState.storyPlaylist[0], nextDiff), Paths.formatSong(PlayState.storyPlaylist[0]));
 				FlxG.sound.music.stop();
 
 				FlxG.switchState(new PlayState());
@@ -2154,8 +2680,8 @@ class PlayState extends MusicBeatState
 		if (strum == null || options.Settings.lowEnd)
 			return;
 		var splash = grpNoteSplashes.recycle(NoteSplash);
-		splash.setup(strum, NoteLayout.splashColor(keyCount, lane), hurt, skin, NoteLayout.scale(keyCount) / 0.7,
-			color != null ? color : NoteArt.shownColor(keyCount, lane));
+		var k = strum.keys;
+		splash.setup(strum, NoteLayout.splashColor(k, lane), hurt, skin, NoteLayout.scale(k) / 0.7, color != null ? color : NoteArt.shownColor(k, lane));
 		grpNoteSplashes.add(splash);
 	}
 
@@ -2630,11 +3156,26 @@ class PlayState extends MusicBeatState
 			targets = [gf];
 		else if (fx != null && fx.who == "both")
 			targets = [singer, gf];
+		else if (fx != null && fx.who != null && fx.who != "")
+		{
+			// a note marked for an extra character (Add Character): only that one sings it
+			var ex = scene.extras.character(fx.who);
+			if (ex != null)
+				targets = [ex];
+		}
+		if (fx == null || fx.who == null || fx.who == "")
+		{
+			// extra characters that sing along with their side
+			var side = singer == boyfriend ? 1 : (singer == gf ? 2 : 0);
+			for (e in scene.extras.extras)
+				if (e.side == side && e.sing == "along")
+					targets.push(e.ch);
+		}
 		for (c in targets)
 		{
 			if (c == null)
 				continue;
-			var sing = NoteLayout.singAnim(keyCount, note.noteData);
+			var sing = NoteLayout.singAnim(note.keys, note.noteData);
 			switch (anim)
 			{
 				case "none":

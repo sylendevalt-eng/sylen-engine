@@ -178,7 +178,7 @@ def build(path):
         rowh = max(rowh, im.height)
     sheet = Image.new("RGBA", (SW, y + rowh + 2), (0, 0, 0, 0))
     xml = ['<?xml version="1.0" encoding="utf-8"?>', '<TextureAtlas imagePath="bars.png">',
-           '\t<!-- Claude Engine built-in skin, drawn by SylenPaws (tools/bars_template.py) -->']
+           '\t<!-- SylenEngine built-in skin, drawn by SylenPaws (tools/bars_template.py) -->']
     for n, im, px, py in placed:
         sheet.alpha_composite(im, (px, py))
         xml.append('\t<SubTexture name="%s" x="%d" y="%d" width="%d" height="%d"/>' % (n, px, py, im.width, im.height))

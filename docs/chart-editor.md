@@ -1,4 +1,4 @@
-# Claude Engine – Chart Editor
+# SylenEngine – Chart Editor
 
 ## Opening it
 - **During a song:** press **7**. The editor opens on that song and difficulty, at the point you were at.
@@ -44,7 +44,7 @@ Most used: Space play/pause · F12 test from here · Enter full test · Ctrl+Z /
 
 ## In-game support
 - Note types that work in game: Hurt Note, Alt Animation, Hey!, GF Sing, No Animation. Other types are saved and play as normal notes.
-- Events that work in game: Hey!, Set GF Speed, Add Camera Zoom, Play Animation, Camera Follow Pos, Screen Shake, Change Scroll Speed, Play Sound. Other events are saved for Psych and skipped in Claude Engine.
+- Events that work in game: Hey!, Set GF Speed, Add Camera Zoom, Play Animation, Camera Follow Pos, Screen Shake, Change Scroll Speed, Play Sound. Other events are saved for Psych and skipped in SylenEngine.
 
 ## Timing tools
 Tap tempo, Find (line up the first beat) and the audio offset are explained in `timing-and-audio.md`.

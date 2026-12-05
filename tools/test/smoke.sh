@@ -39,15 +39,15 @@ echo "11. chart editor: camera triggers, event menus, searchable lists, live pre
 # Camera tab: select trigger at playhead, tick Zoom, +, Next, undo; Event tab: place a Beat Zoom, change its menu, raw values
 SONG=bopeebo run smoke_editor16 "click 274 52" "click 158 162" "click 141 316" "click 290 316" "click 255 162" "key ctrl+z" "key ctrl+z" \
   "click 217 52" "click 224 83" "click 192 227" "click 1000 291" "sleep 0.3" "click 212 336" "sleep 0.3" "key Escape" "click 134 355" "click 26 477" "sleep 0.3" "shot editor16"
-rm -f ~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine/chart_editor.sol
+rm -f ~/.local/share/ninjamuffin99/SylenEngine/ClaudeEngine/chart_editor.sol
 # Searchable lists: Player (type + Enter), Stage (a missing name), then live preview on, play, scrub, restart, move, hide
 SONG=bopeebo run smoke_editor17 "click 287 263" "type pi" "key Return" "click 287 347" "type nope" "key Return" "key ctrl+z" "key ctrl+z" \
   "click 156 13" "click 190 181" "sleep 3" "click 34 650" "sleep 2" "click 1215 300" "sleep 0.5" "click 986 393" "sleep 1" "click 1054 393" "sleep 0.5" "shot editor17" \
   "click 1117 50" "sleep 0.5"
-rm -f ~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine/chart_editor.sol  # preview off again for the next runs
+rm -f ~/.local/share/ninjamuffin99/SylenEngine/ClaudeEngine/chart_editor.sol  # preview off again for the next runs
 SONG=bopeebo run smoke_editor15 "click 274 52" "sleep 0.5" "click 14 52" "click 276 143" "key t" "key t" "key t" "key t" "key t" "key Escape" "click 276 203" "key ctrl+z" "click 35 13" "click 90 181" "sleep 0.5" "key Escape" "sleep 0.5" "shot editor15"
 echo "12. dialogue: Week 6 original box, new player before + after a song, key spamming, dialogue editor"
-SOL=~/.local/share/ninjamuffin99/ClaudeEngine/ClaudeEngine
+SOL=~/.local/share/ninjamuffin99/SylenEngine/ClaudeEngine
 SET=freeplayDialogue=true PLAY=senpai run smoke_dlg_week6 "sleep 5" "shot box" $(for i in $(seq 12); do echo "key Return"; done) "sleep 3"
 SET=freeplayDialogue=true PLAY=dlgtest run smoke_dlg_json "sleep 3" "shot box" $(for i in $(seq 10); do echo "key space"; done) "sleep 3"
 BOT=1 SET=freeplayDialogue=true PLAY=dlgshort run smoke_dlg_end "sleep 13" "shot box" "key space" "key space" "key space" "key space" "sleep 3"

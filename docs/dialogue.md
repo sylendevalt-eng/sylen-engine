@@ -11,7 +11,7 @@
 - **Portraits:** `images/dialogue/<name>.json`, Psych's dialogue-character format: `image` (a spritesheet in
   `images/dialogue/`, or a path from `images/` like `characters/BOYFRIEND`), `dialogue_pos` (left/center/right),
   `position` (offset), `scale`, `no_antialiasing`, and `animations`: one per expression, with `loop_name` (while
-  talking), `idle_name` (when the line is done), offsets, and Claude Engine's `once` (play once and hold, Week 6 style).
+  talking), `idle_name` (when the line is done), offsets, and SylenEngine's `once` (play once and hold, Week 6 style).
   Built in: `bf`, `gf`, `dad` (from their character sheets) and `bf-pixel`, `senpai-pixel` (Week 6).
 - Mods: the same paths inside a mod folder; mods come first.
 

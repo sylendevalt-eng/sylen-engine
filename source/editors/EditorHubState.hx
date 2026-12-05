@@ -18,7 +18,7 @@ typedef HubEntry =
 }
 
 /**
-	All of Claude Engine's editors in one place (7 in the main menu). Editors return here when closed.
+	All of SylenEngine's editors in one place (7 in the main menu). Editors return here when closed.
 	To add an editor: add an entry to `entries()`.
 **/
 class EditorHubState extends MusicBeatState
@@ -71,48 +71,35 @@ class EditorHubState extends MusicBeatState
 				})
 			},
 			{
-				name: "Note Colours",
-				desc: "Your note colours for every lane and key count, colourblind presets, live preview.",
-				open: function() FlxG.switchState(new editors.notes.NoteColorsState("hub"))
-			},
-			{
-				name: "Note Skin Editor",
-				desc: "Make or change a note skin: pick a sheet, assign each part per direction, scale, offsets, splash, preview.",
+				name: "Notes",
+				desc: "Note skins, building a skin from separate pictures, and note types (special notes: look, hit / avoid / bonus, effects).",
 				open: function() FlxG.switchState(new editors.notes.NoteSkinEditorState())
 			},
 			{
-				name: "Note Editor",
-				desc: "Build a note skin from separate PNG pictures (arrow, pressed, lit up, note, hold, hold end).",
-				open: function() editors.notes.NoteSkinEditorState.importPictures()
-			},
-			{
-				name: "Note Type Editor",
-				desc: "Special notes: look, hit / avoid / bonus, health, sounds, animations, shake, flash, events, game over; preview and test.",
-				open: function() FlxG.switchState(new editors.notes.NoteTypeEditorState())
-			},
-			{
-				name: "HUD Layout Editor",
-				desc: "Move, resize and restyle the health bar, score line, time bar, judgement counter and rating pop-ups.",
-				open: function() FlxG.switchState(new editors.hud.HudEditorState())
-			},
-			{
-				name: "Countdown Editor",
-				desc: "Countdown styles: a picture and a sound for 3, 2, 1 and Go, how they move, size and position.",
+				name: "HUD",
+				desc: "Countdown styles, the song credit card (artist, charter, card styles) and a mod's HUD layout.",
 				open: function() FlxG.switchState(new editors.hud.CountdownEditorState())
 			},
 			{
-				name: "Health Icon Editor",
-				desc: "Health icons from PNGs: normal, losing and winning faces, preview on the bar, link to a character, bar colour from the icon.",
-				open: function() FlxG.switchState(new editors.hud.HealthIconEditorState())
+				name: "Weeks & Freeplay",
+				desc: "Story weeks and Freeplay: songs, order, menu characters, icons, colours, locking.",
+				open: function() FlxG.switchState(new editors.weeks.WeeksEditorState())
 			},
 			{
-				name: "Song Info Editor",
-				desc: "The song credit card: artist, charter, an extra line, and card styles (slide in, banner, fade; colours, size, time).",
-				open: function() FlxG.switchState(new editors.hud.SongInfoEditorState())
+				name: "Menus",
+				desc: "Main menu, title screen, credits and game over styles.",
+				open: function() FlxG.switchState(new editors.menus.MenusEditorState())
 			},
-			{name: "Week & Freeplay Editors", desc: "Story weeks and Freeplay: songs, order, characters, icons, colours.", soon: "Phase 3.10"},
-			{name: "Menu Editors", desc: "Main menu, title screen, credits and game over screen.", soon: "Phase 3.10"},
-			{name: "Cutscene & Modchart Editors", desc: "Timelines: cutscenes, and arrows / strum lines moving during songs.", soon: "Phase 3.11"}
+			{
+				name: "Cutscenes",
+				desc: "Cutscenes on a timeline: animations, camera, sounds, dialogue, fades, videos; before or after songs.",
+				open: function() FlxG.switchState(new editors.cutscene.CutsceneEditorState())
+			},
+			{
+				name: "Modcharts",
+				desc: "Arrows and strum lines moving during songs: keyframes and ready-made effects.",
+				open: function() FlxG.switchState(new editors.modchart.ModchartEditorState())
+			}
 		];
 	}
 
@@ -126,7 +113,8 @@ class EditorHubState extends MusicBeatState
 		list = entries();
 
 		add(UI.text(40, 24, 800, "Editors", 28, UI.TEXT, true));
-		add(UI.text(40, 62, FlxG.width - 80, "Up/Down or the mouse to choose, Enter or click to open, Esc to go back to the main menu.", 12, UI.TEXT_QUIET));
+		add(UI.text(40, 62, 640, "Up/Down or the mouse to choose, Enter or click to open, Esc to go back to the main menu.", 12, UI.TEXT_QUIET));
+		buildModBar();
 
 		// Two columns so the list has room to grow
 		var colW = Std.int((FlxG.width - 100) / 2);
@@ -152,6 +140,75 @@ class EditorHubState extends MusicBeatState
 		sel = Std.int(Math.min(lastSel, list.length - 1));
 		refresh();
 		super.create();
+	}
+
+	// ------------------------------------------------------------------ the mod you are working on
+
+	var modDrop:UIDropdown;
+
+	static inline var LOOSE_LABEL = "(mods folder, no mod)";
+
+	function modChoices():Array<String>
+	{
+		var out = [LOOSE_LABEL];
+		#if sys
+		if (sys.FileSystem.exists("mods"))
+			for (d in sys.FileSystem.readDirectory("mods"))
+				if (sys.FileSystem.isDirectory("mods/" + d) && !Paths.isContentFolder(d))
+					out.push(d);
+		#end
+		return out;
+	}
+
+	function buildModBar():Void
+	{
+		var x = FlxG.width - 560.0;
+		add(UI.text(x, 22, 100, "Working on", 13, UI.TEXT, true));
+		var cur = Paths.workingMod();
+		modDrop = new UIDropdown(x + 100, 18, 200, modChoices(), cur == "" ? LOOSE_LABEL : cur, function(v)
+		{
+			options.Settings.workingMod = v == LOOSE_LABEL ? "" : v;
+			options.Settings.flush();
+			toast.show(v == LOOSE_LABEL ? "Saving into the mods folder" : "Everything you save now goes into mods/" + v + "/", UI.GOOD, 3);
+			if (v != LOOSE_LABEL && Paths.modDisabled(v))
+				toast.show("Note: " + v + " is turned off in mods/modsList.txt, so the game won't use it", UI.DANGER, 4);
+		}, "The mod your editors save into. The game's own files are never changed: editing them saves a copy here.");
+		add(modDrop);
+		add(new UIButton(x + 306, 18, 100, 24, "New mod…", function()
+		{
+			UIDialog.prompt("New mod", "Name of the new mod folder:", "My Mod", function(v)
+			{
+				var made = Paths.createMod(v);
+				if (made == null)
+				{
+					toast.show("That name can't be used", UI.DANGER, 3);
+					return;
+				}
+				options.Settings.workingMod = made;
+				options.Settings.flush();
+				modDrop.setOptions(modChoices());
+				modDrop.setSelected(made);
+				toast.show("Made mods/" + made + "/ - you are now working on it", UI.GOOD, 3);
+			});
+		}, "Make a new mod folder and work on it"));
+		add(new UIButton(x + 412, 18, 110, 24, "Export ZIP…", exportZip, "Pack the mod you are working on (and everything its songs need) into exports/<mod>.zip"));
+	}
+
+	function exportZip():Void
+	{
+		#if sys
+		var m = Paths.workingMod();
+		var r = ModExport.export(m == "" ? ModExport.LOOSE : m);
+		if (r == null || r.zip == null)
+		{
+			UIDialog.message("Nothing to export", "The mod has no files yet.");
+			return;
+		}
+		var msg = "Packed " + r.count + " files into " + r.zip + ".";
+		if (r.missing.length > 0)
+			msg += "\n\nMissing (not packed):\n" + [for (x in r.missing.slice(0, 8)) "• " + x].join("\n") + (r.missing.length > 8 ? "\n…" : "");
+		UIDialog.message("Mod exported", msg);
+		#end
 	}
 
 	function pickSong(then:String->Void):Void

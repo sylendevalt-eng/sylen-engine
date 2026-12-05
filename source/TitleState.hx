@@ -29,6 +29,10 @@ using StringTools;
 class TitleState extends MusicBeatState
 {
 	static var initialized:Bool = false;
+
+	/** Play the intro again next time (the Menus editor's "Try it"). **/
+	public static function replayIntro():Void
+		initialized = false;
 	static public var soundExt:String = ".mp3";
 
 	var blackScreen:FlxSprite;
@@ -52,7 +56,7 @@ class TitleState extends MusicBeatState
 
 		PlayerSettings.init();
 
-		curWacky = FlxG.random.getObject(getIntroTextShit());
+		curWacky = FlxG.random.getObject(MenuData.introLines());
 
 		// DEBUG BULLSHIT
 
@@ -160,12 +164,30 @@ class TitleState extends MusicBeatState
 					FlxG.switchState(new options.OptionsState());
 				case "countdown":
 					FlxG.switchState(new editors.hud.CountdownEditorState());
-				case "icons":
-					FlxG.switchState(new editors.hud.HealthIconEditorState());
 				case "songinfo":
 					FlxG.switchState(new editors.hud.SongInfoEditorState());
 				case "hud":
-					FlxG.switchState(new editors.hud.HudEditorState());
+					FlxG.switchState(new editors.hud.HudEditorState(parts.length > 1 ? parts[1] : null));
+				case "hub":
+					FlxG.switchState(new editors.EditorHubState());
+				case "modchart":
+					FlxG.switchState(new editors.modchart.ModchartEditorState(parts.length > 1 ? parts[1] : null));
+				case "cutscene":
+					FlxG.switchState(new editors.cutscene.CutsceneEditorState(parts.length > 1 ? parts[1] : null, parts.length > 2 && parts[2] == "end"));
+				case "video":
+					cutscenes.VideoCutscene.play(parts[1], function() FlxG.switchState(new MainMenuState()));
+				case "menus":
+					FlxG.switchState(new editors.menus.MenusEditorState(parts.length > 1 ? Std.parseInt(parts[1]) : 0));
+				case "weeks":
+					FlxG.switchState(new editors.weeks.WeeksEditorState());
+				case "story":
+					FlxG.switchState(new StoryMenuState());
+				case "freeplay":
+					FlxG.switchState(new FreeplayState());
+				case "mainmenu":
+					FlxG.switchState(new MainMenuState());
+				case "credits":
+					FlxG.switchState(new CreditsState());
 				case "types":
 					FlxG.switchState(new editors.notes.NoteTypeEditorState(parts.length > 1 ? parts[1] : null));
 				default:
@@ -195,6 +217,32 @@ class TitleState extends MusicBeatState
 
 	var logoBl:FlxSprite;
 	var gfDance:FlxSprite;
+	var td:MenuData.TitleData;
+
+	/** A title picture: a Sparrow sheet with the given animation prefix, or a plain PNG. **/
+	public static function makeTitleSprite(image:String, anim:String, x:Float, y:Float, scale:Float):FlxSprite
+	{
+		var spr = new FlxSprite(x, y);
+		if (Paths.exists('images/' + image + '.xml'))
+		{
+			spr.frames = Paths.getSparrowAtlas(image);
+			spr.animation.addByPrefix('anim', anim == null ? "" : anim, 24, false);
+			if (spr.animation.getByName('anim') == null)
+				spr.animation.addByPrefix('anim', "", 24, false);
+			spr.animation.play('anim');
+		}
+		else if (Paths.exists('images/' + image + '.png'))
+			spr.loadGraphic(Paths.image(image));
+		else
+			spr.makeGraphic(1, 1, 0);
+		spr.antialiasing = true;
+		if (scale != 1)
+		{
+			spr.scale.set(scale, scale);
+			spr.updateHitbox();
+		}
+		return spr;
+	}
 	var danceLeft:Bool = false;
 	var titleText:FlxSprite;
 
@@ -222,45 +270,68 @@ class TitleState extends MusicBeatState
 			// music.loadStream('assets/music/freakyMenu' + TitleState.soundExt);
 			// FlxG.sound.list.add(music);
 			// music.play();
-			FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
+			FlxG.sound.playMusic(Paths.music(MenuData.title().music), 0);
 
 			FlxG.sound.music.fadeIn(4, 0, 0.7);
 		}
 
-		Conductor.changeBPM(102);
+		td = MenuData.title();
+		Conductor.changeBPM(td.bpm);
 		persistentUpdate = true;
 
-		var bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
-		// bg.antialiasing = true;
-		// bg.setGraphicSize(Std.int(bg.width * 0.6));
-		// bg.updateHitbox();
+		var bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.WHITE);
+		bg.color = MenuData.colorOf(td.backgroundColor, 0xFF000000);
 		add(bg);
+		if (td.background != "" && Paths.exists('images/' + td.background + '.png'))
+		{
+			var pic = new FlxSprite().loadGraphic(Paths.image(td.background));
+			pic.setGraphicSize(FlxG.width, FlxG.height);
+			pic.updateHitbox();
+			pic.antialiasing = true;
+			add(pic);
+		}
 
-		logoBl = new FlxSprite(-150, -100);
-		logoBl.frames = Paths.getSparrowAtlas('logoBumpin');
-		logoBl.antialiasing = true;
-		logoBl.animation.addByPrefix('bump', 'logo bumpin', 24);
-		logoBl.animation.play('bump');
-		logoBl.updateHitbox();
-		// logoBl.screenCenter();
-		// logoBl.color = FlxColor.BLACK;
+		logoBl = makeTitleSprite(td.logo, td.logoAnim, td.logoX, td.logoY, td.logoScale);
+		if (logoBl.animation.getByName('anim') != null)
+		{
+			logoBl.animation.rename('anim', 'bump');
+			logoBl.animation.play('bump');
+		}
 
-		gfDance = new FlxSprite(FlxG.width * 0.4, FlxG.height * 0.07);
-		gfDance.frames = Paths.getSparrowAtlas('gfDanceTitle');
-		gfDance.animation.addByIndices('danceLeft', 'gfDance', [30, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "", 24, false);
-		gfDance.animation.addByIndices('danceRight', 'gfDance', [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], "", 24, false);
-		gfDance.antialiasing = true;
-		add(gfDance);
+		gfDance = null;
+		if (td.dancer == "gf")
+		{
+			gfDance = new FlxSprite(td.dancerX, td.dancerY);
+			gfDance.frames = Paths.getSparrowAtlas('gfDanceTitle');
+			gfDance.animation.addByIndices('danceLeft', 'gfDance', [30, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "", 24, false);
+			gfDance.animation.addByIndices('danceRight', 'gfDance', [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], "", 24, false);
+			gfDance.antialiasing = true;
+			if (td.dancerScale != 1)
+			{
+				gfDance.scale.set(td.dancerScale, td.dancerScale);
+				gfDance.updateHitbox();
+			}
+		}
+		else if (td.dancer == "own")
+			gfDance = makeTitleSprite(td.dancerImage, td.dancerAnim, td.dancerX, td.dancerY, td.dancerScale);
+		if (gfDance != null)
+			add(gfDance);
 		add(logoBl);
 
-		titleText = new FlxSprite(100, FlxG.height * 0.8);
-		titleText.frames = Paths.getSparrowAtlas('titleEnter');
-		titleText.animation.addByPrefix('idle', "Press Enter to Begin", 24);
-		titleText.animation.addByPrefix('press', "ENTER PRESSED", 24);
+		titleText = new FlxSprite(td.enterX, td.enterY);
+		if (Paths.exists('images/' + td.enterImage + '.xml'))
+		{
+			titleText.frames = Paths.getSparrowAtlas(td.enterImage);
+			titleText.animation.addByPrefix('idle', "Press Enter to Begin", 24);
+			titleText.animation.addByPrefix('press', "ENTER PRESSED", 24);
+			if (titleText.animation.getByName('idle') == null)
+				titleText.animation.addByPrefix('idle', "", 24);
+			titleText.animation.play('idle');
+		}
+		else
+			titleText.loadGraphic(Paths.image(Paths.exists('images/' + td.enterImage + '.png') ? td.enterImage : 'titleEnter'));
 		titleText.antialiasing = true;
-		titleText.animation.play('idle');
 		titleText.updateHitbox();
-		// titleText.screenCenter(X);
 		add(titleText);
 
 		var logo:FlxSprite = new FlxSprite().loadGraphic(Paths.image('logo'));
@@ -285,7 +356,7 @@ class TitleState extends MusicBeatState
 
 		credTextShit.visible = false;
 
-		ngSpr = new FlxSprite(0, FlxG.height * 0.52).loadGraphic(Paths.image('newgrounds_logo'));
+		ngSpr = new FlxSprite(0, FlxG.height * 0.52).loadGraphic(Paths.image(Paths.exists('images/' + td.introPicture + '.png') ? td.introPicture : 'newgrounds_logo'));
 		add(ngSpr);
 		ngSpr.visible = false;
 		ngSpr.setGraphicSize(Std.int(ngSpr.width * 0.8));
@@ -358,7 +429,8 @@ class TitleState extends MusicBeatState
 				NGio.unlockMedal(61034);
 			#end
 
-			titleText.animation.play('press');
+			if (titleText.animation.getByName('press') != null)
+				titleText.animation.play('press');
 
 			FlxG.camera.flash(FlxColor.WHITE, 1);
 			FlxG.sound.play(Paths.sound('confirmMenu'), 0.7);
@@ -428,67 +500,52 @@ class TitleState extends MusicBeatState
 		super.beatHit();
 
 		// The music can reach a beat before the title's pictures exist (slow first load): nothing to animate yet
-		if (logoBl == null || gfDance == null)
+		if (logoBl == null || td == null)
 			return;
 
-		logoBl.animation.play('bump');
+		if (logoBl.animation.getByName('bump') != null)
+			logoBl.animation.play('bump', true);
+		else if (td.logoBump)
+		{
+			logoBl.scale.set(td.logoScale * 1.06, td.logoScale * 1.06);
+			FlxTween.tween(logoBl.scale, {x: td.logoScale, y: td.logoScale}, Conductor.crochet / 1000 * 0.8, {ease: FlxEase.quadOut});
+		}
 		danceLeft = !danceLeft;
 
-		if (danceLeft)
-			gfDance.animation.play('danceRight');
-		else
-			gfDance.animation.play('danceLeft');
-
-		FlxG.log.add(curBeat);
-
-		switch (curBeat)
+		if (gfDance != null)
 		{
-			case 1:
-				createCoolText(['ninjamuffin99', 'phantomArcade', 'kawaisprite', 'evilsk8er']);
-			// credTextShit.visible = true;
-			case 3:
-				addMoreText('present');
-			// credTextShit.text += '\npresent...';
-			// credTextShit.addText();
-			case 4:
+			if (gfDance.animation.getByName('danceLeft') != null)
+				gfDance.animation.play(danceLeft ? 'danceRight' : 'danceLeft');
+			else if (gfDance.animation.getByName('anim') != null)
+				gfDance.animation.play('anim', true);
+		}
+
+		if (skippedIntro)
+			return;
+		for (step in td.intro)
+			if (step.beat == curBeat)
+				runIntroStep(step);
+	}
+
+	function runIntroStep(step:MenuData.IntroStep):Void
+	{
+		var t = step.text == null ? "" : step.text;
+		t = t.replace("{random1}", curWacky[0]).replace("{random2}", curWacky.length > 1 ? curWacky[1] : "");
+		switch (step.action)
+		{
+			case "show":
 				deleteCoolText();
-			// credTextShit.visible = false;
-			// credTextShit.text = 'In association \nwith';
-			// credTextShit.screenCenter();
-			case 5:
-				createCoolText(['In association', 'with']);
-			case 7:
-				addMoreText('newgrounds');
+				createCoolText(t.split("\n"));
+			case "add":
+				for (l in t.split("\n"))
+					addMoreText(l);
+			case "clear":
+				deleteCoolText();
+			case "picture":
 				ngSpr.visible = true;
-			// credTextShit.text += '\nNewgrounds';
-			case 8:
-				deleteCoolText();
+			case "hidepicture":
 				ngSpr.visible = false;
-			// credTextShit.visible = false;
-
-			// credTextShit.text = 'Shoutouts Tom Fulp';
-			// credTextShit.screenCenter();
-			case 9:
-				createCoolText([curWacky[0]]);
-			// credTextShit.visible = true;
-			case 11:
-				addMoreText(curWacky[1]);
-			// credTextShit.text += '\nlmao';
-			case 12:
-				deleteCoolText();
-			// credTextShit.visible = false;
-			// credTextShit.text = "Friday";
-			// credTextShit.screenCenter();
-			case 13:
-				addMoreText('Claude');
-			// credTextShit.visible = true;
-			case 14:
-				addMoreText('Engine');
-			// credTextShit.text += '\nNight';
-			case 15:
-				addMoreText('by SylenPaws');
-
-			case 16:
+			case "end":
 				skipIntro();
 		}
 	}

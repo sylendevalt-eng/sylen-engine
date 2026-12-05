@@ -19,6 +19,22 @@ class StrumNote extends FlxSprite
 	/** A skin's own offsets per animation (static / pressed / confirm). **/
 	var nudges:Map<String, Array<Float>> = new Map();
 
+
+	/** Modchart change, applied only while drawing (see modchart.Modchart). **/
+	public var mod:modchart.Modchart.ModState = null;
+
+	override public function draw():Void
+	{
+		if (mod == null || mod.isPlain())
+		{
+			super.draw();
+			return;
+		}
+		var saved = modchart.Modchart.push(this, mod);
+		super.draw();
+		modchart.Modchart.pop(this, saved);
+	}
+
 	public function new(x:Float, y:Float, lane:Int, keys:Int, pixel:Bool)
 	{
 		super(x, y);

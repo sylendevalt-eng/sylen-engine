@@ -78,6 +78,31 @@ class WeekData
 		return out;
 	}
 
+	/** Locked: not "startUnlocked" and the week before it (weekBefore) is not beaten yet. **/
+	public function locked():Bool
+	{
+		if (Reflect.field(data, "startUnlocked") != false)
+			return false;
+		var before:Dynamic = Reflect.field(data, "weekBefore");
+		return before == null || before == "" || !isDone(Std.string(before));
+	}
+
+	public static function isDone(file:String):Bool
+	{
+		var done:Dynamic = flixel.FlxG.save.data.weeksDone;
+		return done != null && Reflect.field(done, file) == true;
+	}
+
+	public static function markDone(file:String):Void
+	{
+		var done:Dynamic = flixel.FlxG.save.data.weeksDone;
+		if (done == null)
+			done = {};
+		Reflect.setField(done, file, true);
+		flixel.FlxG.save.data.weeksDone = done;
+		flixel.FlxG.save.flush();
+	}
+
 	public inline function hiddenInFreeplay():Bool
 		return Reflect.field(data, "hideFreeplay") == true;
 

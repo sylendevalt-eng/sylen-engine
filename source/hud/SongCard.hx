@@ -114,7 +114,7 @@ class SongCard extends FlxSpriteGroup
 	{
 		#if sys
 		var src = Paths.resolve(infoPath(song));
-		var p = src != null && src.startsWith("mods/") ? src : "mods/" + infoPath(song);
+		var p = Paths.saveTarget(src, infoPath(song));
 		var d:Dynamic = {};
 		for (f in ["artist", "charter", "extra", "cardStyle"])
 		{

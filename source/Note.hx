@@ -25,7 +25,7 @@ class Note extends FlxSprite
 
 	public var noteScore:Float = 1;
 
-	/** Psych-style note type ("" = normal). Kept even when Claude Engine has no special behaviour for it. **/
+	/** Psych-style note type ("" = normal). Kept even when SylenEngine has no special behaviour for it. **/
 	public var noteType:String = "";
 
 	/** The note type's settings (null = normal note). **/
@@ -46,6 +46,22 @@ class Note extends FlxSprite
 	public static var GREEN_NOTE:Int = 2;
 	public static var BLUE_NOTE:Int = 1;
 	public static var RED_NOTE:Int = 3;
+
+
+	/** Modchart change, applied only while drawing (see modchart.Modchart). **/
+	public var mod:modchart.Modchart.ModState = null;
+
+	override public function draw():Void
+	{
+		if (mod == null || mod.isPlain())
+		{
+			super.draw();
+			return;
+		}
+		var saved = modchart.Modchart.push(this, mod);
+		super.draw();
+		modchart.Modchart.pop(this, saved);
+	}
 
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?keys:Int = -1, ?type:String = "")
 	{

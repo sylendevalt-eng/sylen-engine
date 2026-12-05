@@ -11,7 +11,7 @@ using StringTools;
 
 /**
 	F6: the compatibility report. Goes through every chart of the game and of every mod and
-	lists what Claude Engine doesn't support yet (events, note types) and what's missing
+	lists what SylenEngine doesn't support yet (events, note types) and what's missing
 	(characters, their pictures, stages, audio), plus anything that went wrong while playing.
 	The report is also saved as compatibility-report.txt next to the game.
 	Up/Down or the mouse wheel scroll, Esc goes back.
@@ -157,7 +157,7 @@ class CompatibilityState extends MusicBeatState
 					if (known.indexOf(e.name) < 0)
 						badEvents.set(e.name, (badEvents.exists(e.name) ? badEvents.get(e.name) : 0) + 1);
 				for (k in badEvents.keys())
-					problems.push('event "$k" (${badEvents.get(k)}x) is kept but does nothing in Claude Engine yet');
+					problems.push('event "$k" (${badEvents.get(k)}x) is kept but does nothing in SylenEngine yet');
 				var badTypes:Map<String, Int> = new Map();
 				for (n in c.notes)
 					if (!notes.NoteTypes.NoteTypes.exists(n.type))
@@ -211,7 +211,7 @@ class CompatibilityState extends MusicBeatState
 			head.push("");
 		}
 		if (lines.length == 0)
-			lines.push("Everything Claude Engine checks is fine.");
+			lines.push("Everything SylenEngine checks is fine.");
 		return head.concat(lines);
 	}
 }

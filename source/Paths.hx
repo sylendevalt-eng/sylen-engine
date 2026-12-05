@@ -76,9 +76,97 @@ class Paths
 	}
 
 	/** Folders that belong to the shared mods/ root rather than being a mod themselves. **/
-	static function isContentFolder(name:String):Bool
+	public static function isContentFolder(name:String):Bool
 		return ["characters", "stages", "data", "songs", "images", "music", "sounds", "fonts", "weeks", "scripts", "shaders", "videos", "custom_events",
 			"custom_notetypes", "objects", "triggers"].indexOf(name.toLowerCase()) >= 0;
+
+	// ------------------------------------------------------------------ saving (the final phase)
+
+	/** The mod folder editors save into ("" = the mods folder itself). Set in the editor list ("Working on"). **/
+	public static function workingMod():String
+	{
+		var m = options.Settings.workingMod;
+		#if sys
+		if (m != null && m != "" && !sys.FileSystem.exists("mods/" + m))
+			return "";
+		#end
+		return m == null ? "" : m;
+	}
+
+	/** Where editors save: mods/<working mod>/ (or mods/). The game's own files are never changed. **/
+	public static function saveRoot():String
+	{
+		var m = workingMod();
+		return m == "" ? "mods/" : "mods/" + m + "/";
+	}
+
+	/** Where to save a file by key, e.g. savePath("stages/stage.json") -> mods/MyMod/stages/stage.json. **/
+	public static inline function savePath(key:String):String
+		return saveRoot() + key;
+
+	/**
+		Where to save a file that was opened from `path`: the same place when it is already in the working mod (or
+		in a folder outside the game, picked with "Save as"), otherwise a copy in the working mod under `key`.
+	**/
+	public static function saveTarget(path:String, key:String):String
+	{
+		if (path != null)
+		{
+			path = path.replace("\\", "/");
+			var inGame = path.startsWith("assets/") || path.startsWith("mods/");
+			if (!inGame && path.indexOf("/assets/") < 0)
+				return path;
+			if (path.startsWith(saveRoot()) && (saveRoot() != "mods/" || !isInNamedMod(path)))
+				return path;
+		}
+		return savePath(key);
+	}
+
+	static function isInNamedMod(path:String):Bool
+	{
+		var rest = path.substr(5);
+		var slash = rest.indexOf("/");
+		return slash > 0 && !isContentFolder(rest.substr(0, slash));
+	}
+
+	/** Make a new mod folder (enabled) and return its name. **/
+	public static function createMod(name:String):String
+	{
+		#if sys
+		name = name.trim();
+		for (bad in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|"])
+			name = name.replace(bad, "");
+		if (name == "" || isContentFolder(name))
+			return null;
+		if (!sys.FileSystem.exists("mods/" + name))
+			sys.FileSystem.createDirectory("mods/" + name);
+		var list = sys.FileSystem.exists("mods/modsList.txt") ? sys.io.File.getContent("mods/modsList.txt") : "";
+		var has = false;
+		for (line in list.split("\n"))
+			if (line.trim().split("|")[0] == name)
+				has = true;
+		if (!has)
+			sys.io.File.saveContent("mods/modsList.txt", (list.trim() == "" ? "" : list.trim() + "\n") + name + "|1\n");
+		refreshMods();
+		#end
+		return name;
+	}
+
+	/** Is this mod folder turned off in mods/modsList.txt? **/
+	public static function modDisabled(name:String):Bool
+	{
+		#if sys
+		if (name == "" || !sys.FileSystem.exists("mods/modsList.txt"))
+			return false;
+		for (line in sys.io.File.getContent("mods/modsList.txt").split("\n"))
+		{
+			var p = line.trim().split("|");
+			if (p[0] == name && p.length > 1 && p[1].trim() == "0")
+				return true;
+		}
+		#end
+		return false;
+	}
 
 	/** Full path of a file by key, or null if it doesn't exist anywhere. **/
 	public static function resolve(key:String):String

@@ -68,7 +68,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public var camForced:Bool = false;
 	/** -1 none yet, 0 Boyfriend, 1 opponent, 2 Girlfriend **/
 	public var camTarget:Int = -1;
-	/** Song-wide settings of older charts (Claude Engine 2026-11-28 build). Not used with Character Camera triggers. **/
+	/** Song-wide settings of older charts (SylenEngine 2026-11-28 build). Not used with Character Camera triggers. **/
 	public var camSettings:CameraSettings;
 	/** The chart has Character Camera triggers: they decide where the camera looks. **/
 	public var useCharTriggers:Bool = false;
@@ -108,6 +108,8 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 
 	// ---- Beat zoom ("Beat Zoom" event; defaults = the original game)
 	public var bzOn:Bool = true;
+	/** The chart makes its own beat bumps (repeating Scale Group on camera / hud). **/
+	public var customBumps:Bool = false;
 	public var bzGame:Float = 0.015;
 	public var bzHud:Float = 0.03;
 	public var bzEvery:Int = 4;
@@ -129,15 +131,33 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	**/
 	public var viewScale:Float = 1;
 
+	/** The newer triggers (flash, bars, float, subtitles, extra characters, the "camera" group). **/
+	public var extras:SceneExtras;
+
 	var camZoom(get, set):Float;
+	var zoomBase:Float = 1;
+	var zoomApplied:Float = -1;
+	var zoomMulApplied:Float = 1;
 
-	inline function get_camZoom():Float
-		return cam.zoom / viewScale;
-
-	inline function set_camZoom(v:Float):Float
+	/** The camera's zoom without the "camera" group's size change (someone else changing cam.zoom is taken in). **/
+	function get_camZoom():Float
 	{
-		cam.zoom = v * viewScale;
+		if (cam.zoom != zoomApplied)
+			zoomBase = cam.zoom / (viewScale * zoomMulApplied);
+		return zoomBase;
+	}
+
+	function set_camZoom(v:Float):Float
+	{
+		zoomBase = v;
+		applyZoom();
 		return v;
+	}
+
+	function applyZoom():Void
+	{
+		zoomMulApplied = extras != null ? extras.zoomMul() : 1;
+		cam.zoom = zoomApplied = zoomBase * viewScale * zoomMulApplied;
 	}
 
 	/** Lean toward the note being sung (Options). The preview passes its own value. **/
@@ -158,14 +178,26 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		camSettings = CameraSettings.fromJson(song.camera);
 		if (events != null)
 			for (e in events)
+			{
 				if (e.name == CHAR_CAMERA)
 					useCharTriggers = true;
+				// Beat bumps made with repeating Scale Group triggers replace the built-in ones
+				if (e.name == "Scale Group" && e.value2 != null && e.value2.indexOf("every") >= 0)
+				{
+					var who = e.value1 == null ? "" : e.value1.toLowerCase();
+					if (who.indexOf("camera") >= 0 || who.indexOf("hud") >= 0)
+						customBumps = true;
+				}
+			}
+		if (customBumps)
+			bzOn = false;
 
 		// ---- Stage: stages/<name>.json (Psych Engine format), chosen by the chart or the song ----
 		curStage = (song.stage != null && song.stage != '') ? song.stage : stages.StageData.vanillaSongStage(song.song);
 		var stageFile = stages.StageData.getFile(curStage);
 		defaultCamZoom = stageZoom = stageFile.defaultZoom;
 		isPixelStage = stageFile.isPixelStage == true;
+		stageSpots = stageFile.extra_spots;
 		if (stageFile.camera_boyfriend != null)
 			bfCamOffset = stageFile.camera_boyfriend;
 		if (stageFile.camera_opponent != null)
@@ -242,6 +274,10 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		add(camFollow);
 		camMover = new FlxObject(0, 0, 1, 1);
 		add(camMover);
+		extras = new SceneExtras(this);
+		var cover:Dynamic = Reflect.field(song, "startCover");
+		if (cover != null)
+			extras.startCover(Std.string(cover));
 	}
 
 	/** Point the camera at its start position and start following. **/
@@ -326,6 +362,58 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		}
 	}
 
+	// ---- Cutscenes take the camera over (cutscenes.CutscenePlayer) ----
+	public var cutsceneCam(default, null):Bool = false;
+
+	/** Look at (x, y) at this zoom right now (a cutscene drives these every frame while it moves the camera). **/
+	public function cutsceneLook(x:Float, y:Float, zoom:Float):Void
+	{
+		if (!cutsceneCam)
+		{
+			cutsceneCam = true;
+			camMoving = false;
+			camForced = true;
+			cam.follow(camMover, LOCKON, 1);
+		}
+		camMover.setPosition(x, y);
+		cam.focusOn(camMover.getPosition());
+		camZoom = zoom;
+	}
+
+	/** Where the camera looks now, and its zoom (game units). **/
+	public function cameraNow():Array<Float>
+		return [cam.scroll.x + cam.width / 2, cam.scroll.y + cam.height / 2, camZoom];
+
+	/** Give the camera back to the song after a cutscene. **/
+	public function endCutsceneCamera(instant:Bool = false):Void
+	{
+		if (!cutsceneCam)
+			return;
+		cutsceneCam = false;
+		camForced = false;
+		defaultCamZoom = stageZoom;
+		cam.follow(camFollow, LOCKON, 0.04);
+		if (camTarget >= 0)
+			focusOn(camTarget, activeCam, instant);
+	}
+
+	/** A character, a stage object, or null. **/
+	public function findTarget(name:String):flixel.FlxSprite
+	{
+		if (name == null)
+			return null;
+		switch (name.trim().toLowerCase())
+		{
+			case "bf" | "boyfriend" | "player":
+				return boyfriend;
+			case "gf" | "girlfriend":
+				return gf;
+			case "dad" | "opponent":
+				return dad;
+		}
+		return stageObjects.get(name.trim());
+	}
+
 	/** Re-aim at the current character with its current settings (after a character moves, etc.). **/
 	public inline function refocus():Void
 		if (camTarget >= 0)
@@ -390,6 +478,19 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	/** Every frame: custom moves, leaning toward notes, zoom easing back after beat zooms. **/
 	public function updateCamera(elapsed:Float):Void
 	{
+		updateCameraInner(elapsed);
+		if (extras != null)
+		{
+			camZoom; // take in outside changes
+			applyZoom();
+			extras.applyCamera();
+		}
+	}
+
+	function updateCameraInner(elapsed:Float):Void
+	{
+		if (cutsceneCam)
+			return;
 		// A character the camera is on moved (Position Swap, Move Group…): the camera spot moves with it
 		if (focusChar != null)
 		{
@@ -468,6 +569,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			gf.dance();
 		if (boyfriend.animation.curAnim != null && !boyfriend.animation.curAnim.name.startsWith("sing"))
 			boyfriend.playAnim('idle');
+		extras.danceExtras(beat);
 	}
 
 	// =====================================================================
@@ -563,7 +665,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	public static function handles(name:String):Bool
 		return TriggerSystem.isTrigger(name) || [
 			"Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Camera Follow Pos", "Screen Shake", "Camera Settings", CHAR_CAMERA, BEAT_ZOOM,
-			POSITION_SWAP, "Stage Effect"
+			POSITION_SWAP, "Stage Effect", "Screen Flash", "Cinematic Bars", "Character Float", "Subtitles", "Add Character", "Remove Character"
 		].indexOf(name) >= 0;
 
 	/**
@@ -598,22 +700,75 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 			case "Play Animation":
 				if (instant)
 					return;
-				var ch = eventTarget(v2, dad);
-				if (ch.animation.getByName(v1) != null)
-					ch.playAnim(v1, true);
+				// v1: animation (", seconds" = go back to idle after that), v2: one or more characters
+				var parts = (v1 == null ? "" : v1).split(",");
+				var anim = parts[0].trim();
+				var secs = parts.length > 1 ? Std.parseFloat(parts[1]) : Math.NaN;
+				var who = v2 == null || v2.trim() == "" ? ["dad"] : v2.split(",");
+				for (w in who)
+				{
+					var ch = extras.character(w);
+					if (ch == null)
+						ch = eventTarget(w, dad);
+					if (ch.animation.getByName(anim) == null)
+						continue;
+					ch.playAnim(anim, true);
+					if (!Math.isNaN(secs) && secs > 0)
+					{
+						var c = ch;
+						triggers.at(time + secs * 1000, time, function()
+						{
+							if (c.animation.curAnim != null && c.animation.curAnim.name == anim)
+								c.dance();
+						});
+					}
+				}
 			case "Camera Settings":
-				// Older Claude Engine charts (song-wide camera settings, changed from here on)
+				// Older SylenEngine charts (song-wide camera settings, changed from here on)
 				var cs = camSettings.side(v1);
 				cs.applyText(v2);
 				var isBf = cs == camSettings.bf;
 				if (!useCharTriggers && camTarget == (isBf ? 0 : 1))
 					focus(!isBf, cs, instant);
 			case "Character Camera":
-				// One trigger: look at this character with this trigger's own settings
+				// One trigger: look at this character (or a spot) with this trigger's own settings
 				var cs = new CameraSide();
 				cs.applyText(v2);
 				camForced = false;
-				focusOn(isGf(v1) ? 2 : (isBf(v1) ? 0 : 1), cs, instant);
+				var w = v1 == null ? "" : v1.trim().toLowerCase();
+				if (w == "point" || w == "spot")
+					focusPoint(cs, instant);
+				else
+				{
+					var extra = extras.character(v1);
+					if (extra != null && extra != boyfriend && extra != dad && extra != gf)
+						focusExtra(extra, cs, instant);
+					else
+						focusOn(isGf(v1) ? 2 : (isBf(v1) ? 0 : 1), cs, instant);
+				}
+			case "Screen Flash":
+				if (!flashingLights && !instant)
+				{
+					var p = TriggerSystem.params(v2);
+					// flashing lights off: much gentler
+					if (p.exists("alpha"))
+						p.set("alpha", "" + Math.min(0.25, Std.parseFloat(p.get("alpha"))));
+					else
+						p.set("alpha", "0.25");
+					extras.flash(v1, p, time);
+				}
+				else
+					extras.flash(v1, TriggerSystem.params(v2), time);
+			case "Cinematic Bars":
+				extras.bars(v1, TriggerSystem.params(v2), time, instant);
+			case "Character Float":
+				extras.float(v1, TriggerSystem.params(v2), time);
+			case "Subtitles":
+				extras.subtitle(v1, TriggerSystem.params(v2), time);
+			case "Add Character":
+				extras.addCharacter(v1, TriggerSystem.params(v2), stageSpots);
+			case "Remove Character":
+				extras.removeCharacter(v1);
 			case "Beat Zoom":
 				applyBeatZoom(v1, v2);
 			case "Position Swap":
@@ -802,6 +957,10 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	{
 		triggers.resetAll();
 		effects.resetAll(true);
+		extras.reset();
+		var cover:Dynamic = Reflect.field(song, "startCover");
+		if (cover != null)
+			extras.startCover(Std.string(cover));
 		charsSwapped = notesSwapped = hudSwapped = false;
 		hudFrom = 0;
 		hudDur = 0;
@@ -812,7 +971,7 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 		defaultCamZoom = stageZoom;
 		camTarget = -1;
 		camSettings = CameraSettings.fromJson(song.camera);
-		bzOn = true;
+		bzOn = !customBumps;
 		bzGame = 0.015;
 		bzHud = 0.03;
 		bzEvery = 4;
@@ -874,5 +1033,40 @@ class SongScene extends FlxTypedGroup<FlxBasic>
 	{
 		super.update(elapsed);
 		effects.update(elapsed, songTime);
+		extras.update(songTime, elapsed);
+	}
+
+	override function destroy():Void
+	{
+		if (extras != null)
+			extras.dispose();
+		super.destroy();
+	}
+
+	/** Stage file "extra_spots": {"name": [x, y]} — where Add Character can put people. **/
+	public var stageSpots:Dynamic = null;
+
+	/** Look at a fixed spot (Character Camera "point": x / y are the spot). **/
+	function focusPoint(cs:CameraSide, instant:Bool):Void
+	{
+		camTarget = -1;
+		focusChar = null;
+		activeCam = cs;
+		camFollow.setPosition(0, 0);
+		applyCamera(cs, instant);
+	}
+
+	/** Look at an extra character (Add Character). **/
+	function focusExtra(ch:Character, cs:CameraSide, instant:Bool):Void
+	{
+		camTarget = -1;
+		activeCam = cs;
+		focusChar = ch;
+		focusCharX = ch.x;
+		focusCharY = ch.y;
+		var m = ch.getGraphicMidpoint();
+		camFollow.setPosition(m.x + ch.cameraPosition[0], m.y + ch.cameraPosition[1]);
+		m.put();
+		applyCamera(cs, instant);
 	}
 }

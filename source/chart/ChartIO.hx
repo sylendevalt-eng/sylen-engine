@@ -15,7 +15,7 @@ using StringTools;
 	   events stored as notes with lane -1, trailing junk after the JSON)
 	 - a separate `events.json` (Psych) merged into a chart
 
-	Writes: Psych Engine 1.0 format, so charts made in Claude Engine also play in Psych.
+	Writes: Psych Engine 1.0 format, so charts made in SylenEngine also play in Psych.
 **/
 class ChartIO
 {
@@ -41,6 +41,8 @@ class ChartIO
 	}
 
 	/** Parse chart text of any supported format. Throws a readable message if it is not a chart. **/
+	static var stride:Int = 0;
+
 	public static function parse(raw:String, ?sourcePath:String):Chart
 	{
 		lastWarnings = [];
@@ -72,21 +74,26 @@ class ChartIO
 		chart.sourceFormat = isV1 ? "psych_v1" : "legacy";
 
 		readMeta(chart, song);
-		// The Claude Engine extra file (<chart>.claude.json) wins over anything in the chart itself.
+		// The SylenEngine extra file (<chart>.claude.json) wins over anything in the chart itself.
 		var extras = readExtras(sourcePath);
 		if (extras != null)
 		{
 			var k = toFloat(Reflect.field(extras, "keys"));
 			if (!Math.isNaN(k))
 				chart.meta.keys = Std.int(k);
+			var st = toFloat(Reflect.field(extras, "stride"));
+			if (!Math.isNaN(st) && st > 0)
+				stride = Std.int(st);
 			chart.meta.camera = CameraSettings.fromJson(Reflect.field(extras, "camera"));
 		}
 		if (chart.meta.keys < NoteLayout.MIN_KEYS || chart.meta.keys > NoteLayout.MAX_KEYS)
 		{
-			lastWarnings.push('The chart asks for ${chart.meta.keys} keys; Claude Engine supports 1 to 9. Using ${NoteLayout.clampKeys(chart.meta.keys)}.');
+			lastWarnings.push('The chart asks for ${chart.meta.keys} keys; SylenEngine supports 1 to 9. Using ${NoteLayout.clampKeys(chart.meta.keys)}.');
 			chart.meta.keys = NoteLayout.clampKeys(chart.meta.keys);
 		}
-		var K = chart.meta.keys;
+		// Lanes per side in the file: more than the starting count when the song changes key amount later
+		var K = stride > chart.meta.keys ? NoteLayout.clampKeys(stride) : chart.meta.keys;
+		stride = 0;
 
 		var sections:Array<Dynamic> = Reflect.field(song, "notes");
 		var secIndex = 0;
@@ -108,6 +115,8 @@ class ChartIO
 			sec.mustHit = boolField(secData, "mustHitSection", true);
 			sec.gfSection = boolField(secData, "gfSection", false);
 			sec.altAnim = boolField(secData, "altAnim", false);
+			var nm:Dynamic = Reflect.field(secData, "name");
+			sec.name = nm == null ? "" : Std.string(nm);
 			sec.changeBPM = boolField(secData, "changeBPM", false);
 			var bpm:Null<Float> = Reflect.field(secData, "bpm");
 			sec.bpm = (bpm != null && !Math.isNaN(bpm)) ? bpm : 0;
@@ -175,7 +184,131 @@ class ChartIO
 
 		chart.sortNotes();
 		chart.sortEvents();
+		convertOldEvents(chart);
 		return chart;
+	}
+
+	/** The beat bumps as two Scale Group triggers (game camera and HUD), the way new charts get them. **/
+	public static function defaultBeatBumps(chart:Chart, ?at:Float):Array<ChartEvent>
+	{
+		if (at == null)
+			at = firstOpponentNote(chart);
+		return [
+			new ChartEvent(at, "Scale Group", "camera", "bump scale=1.015 every=4"),
+			new ChartEvent(at, "Scale Group", "hud", "bump scale=1.03 every=4")
+		];
+	}
+
+	/** Does the chart already have the beat bumps (repeating Scale Group on the camera or HUD)? **/
+	public static function hasBeatBumps(chart:Chart):Bool
+	{
+		for (e in chart.events)
+			if (e.name == "Scale Group" && e.value2.indexOf("every") >= 0)
+			{
+				var who = e.value1.toLowerCase();
+				if (who.indexOf("camera") >= 0 || who.indexOf("hud") >= 0)
+					return true;
+			}
+		return false;
+	}
+
+	static function firstOpponentNote(chart:Chart):Float
+	{
+		var t = Math.POSITIVE_INFINITY;
+		for (n in chart.notes)
+			if (n.strum == Chart.OPPONENT && n.time < t)
+				t = n.time;
+		return t == Math.POSITIVE_INFINITY ? 0 : t;
+	}
+
+	/**
+		Events that were replaced by more general triggers are turned into those triggers:
+		Beat Zoom → repeating Scale Group on camera / hud, Camera Trigger → Scale Group camera /
+		Character Camera point / Screen Shake / Screen Flash, Pulse Group → Colour Group bump,
+		Show/Hide Group → Fade Group. Nothing else changes.
+	**/
+	public static function convertOldEvents(chart:Chart):Void
+	{
+		var old = ["Beat Zoom", "Camera Trigger", "Pulse Group", "Show/Hide Group"];
+		if (!Lambda.exists(chart.events, function(e) return old.indexOf(e.name) >= 0))
+			return;
+		var out:Array<ChartEvent> = [];
+		var stageZoom = 1.0;
+		try
+		{
+			var st = (chart.meta.stage != null && chart.meta.stage != "") ? chart.meta.stage : stages.StageData.vanillaSongStage(chart.meta.song);
+			stageZoom = stages.StageData.getFile(st).defaultZoom;
+		}
+		catch (e:Dynamic) {}
+		if (stageZoom <= 0)
+			stageZoom = 1;
+		for (e in chart.events)
+		{
+			var p = triggers.TriggerSystem.params(e.value2);
+			inline function opt(k:String):String
+				return p.exists(k) ? " " + k + "=" + p.get(k) : "";
+			function add(name:String, v1:String, v2:String)
+			{
+				var ne = new ChartEvent(e.time, name, v1, v2.trim());
+				ne.shared = e.shared;
+				out.push(ne);
+			}
+			switch (e.name)
+			{
+				case "Beat Zoom":
+					var a = e.value1 == null ? "" : e.value1.trim().toLowerCase();
+					if (a == "off" || a == "false" || a == "0")
+					{
+						add("Scale Group", "camera, hud", "every=0");
+						continue;
+					}
+					var at = e.time;
+					if (a == "default" && e.time < 1)
+						at = firstOpponentNote(chart);
+					var game = p.exists("game") ? Std.parseFloat(p.get("game")) : 0.015;
+					var hud = p.exists("hud") ? Std.parseFloat(p.get("hud")) : 0.03;
+					var every = p.exists("every") ? p.get("every") : "4";
+					var speed = p.exists("speed") ? Std.parseFloat(p.get("speed")) : 1;
+					var back = "";
+					if (!Math.isNaN(speed) && speed > 0 && speed != 1)
+						back = " time=" + Math.round(60 / chart.bpmAtTime(at) * 0.75 / speed * 1000) / 1000;
+					for (pair in [{who: "camera", v: game}, {who: "hud", v: hud}])
+					{
+						var ne = new ChartEvent(at, "Scale Group", pair.who,
+							Math.isNaN(pair.v) || pair.v <= 0 ? "every=0" : "bump scale=" + (Math.round((1 + pair.v) * 10000) / 10000) + " every=" + every + back);
+						ne.shared = e.shared;
+						out.push(ne);
+					}
+				case "Camera Trigger":
+					var a = e.value1 == null ? "" : e.value1.trim().toLowerCase();
+					switch (a)
+					{
+						case "zoom":
+							var z = p.exists("zoom") ? Std.parseFloat(p.get("zoom")) : stageZoom;
+							add("Scale Group", "camera", "scale=" + (Math.round(z / stageZoom * 1000) / 1000) + opt("time") + opt("ease"));
+						case "move":
+							add("Character Camera", "point", "x=" + (p.exists("x") ? p.get("x") : "0") + " y=" + (p.exists("y") ? p.get("y") : "0") + opt("time")
+								+ opt("ease"));
+						case "shake":
+							add("Screen Shake", (p.exists("time") ? p.get("time") : "0.3") + ", " + (p.exists("shake") ? p.get("shake") : "0.02"), "");
+						case "flash":
+							add("Screen Flash", "1", "color=" + (p.exists("color") ? p.get("color") : "FFFFFF") + " out=" + (p.exists("time") ? p.get("time") : "0.5"));
+						default:
+							add("Scale Group", "camera", "scale=1" + opt("time") + opt("ease"));
+					}
+				case "Pulse Group":
+					add("Colour Group", e.value1, "bump color=" + (p.exists("color") ? p.get("color") : (p.exists("colour") ? p.get("colour") : "FFFFFF"))
+						+ " time=" + (p.exists("out") ? p.get("out") : "0.3"));
+				case "Show/Hide Group":
+					var mode = e.value2 == null ? "toggle" : e.value2.trim().toLowerCase();
+					add("Fade Group", e.value1, "alpha=" + (mode == "show" ? "1" : (mode == "hide" ? "0" : "toggle")) + " time=0");
+				default:
+					out.push(e);
+			}
+		}
+		chart.events = out;
+		chart.sortEvents();
+		lastWarnings.push("Older triggers (Beat Zoom, Camera Trigger, Pulse Group, Show/Hide Group) were turned into the newer ones. Save to keep the change.");
 	}
 
 	/** Psych events: [[time, [[name, v1, v2], ...]], ...] **/
@@ -250,6 +383,7 @@ class ChartIO
 			}
 		}
 		chart.sortEvents();
+		convertOldEvents(chart);
 	}
 
 	static function readMeta(chart:Chart, song:Dynamic):Void
@@ -311,7 +445,7 @@ class ChartIO
 			var i = chart.sectionAtTime(n.time);
 			if (i >= secNotes.length)
 				i = secNotes.length - 1;
-			var lane = n.column + (n.strum == Chart.PLAYER ? 0 : chart.meta.keys);
+			var lane = n.column + (n.strum == Chart.PLAYER ? 0 : chart.strideKeys());
 			var parts = [num(n.time), Std.string(lane), num(n.length)];
 			if (n.type != null && n.type.length > 0)
 				parts.push(Json.stringify(n.type));
@@ -344,6 +478,8 @@ class ChartIO
 			var s = chart.sections[si];
 			b.add("\t\t{\n");
 			b.add('\t\t\t"sectionBeats": ${num(s.beats)},\n');
+			if (s.name != null && s.name != "")
+				b.add('\t\t\t"name": ' + haxe.Json.stringify(s.name) + ',\n');
 			b.add('\t\t\t"mustHitSection": ${s.mustHit},\n');
 			b.add('\t\t\t"gfSection": ${s.gfSection},\n');
 			b.add('\t\t\t"altAnim": ${s.altAnim},\n');
@@ -370,15 +506,17 @@ class ChartIO
 	/** What a chart's extra file holds (null when it needs none: 4 keys and default camera). **/
 	public static function extrasFor(chart:Chart):Dynamic
 	{
-		if (chart.meta.keys == 4 && chart.meta.camera.isDefault())
+		if (chart.meta.keys == 4 && chart.meta.camera.isDefault() && chart.strideKeys() == 4)
 			return null;
 		var d:Dynamic = {keys: chart.meta.keys};
+		if (chart.strideKeys() != chart.meta.keys)
+			d.stride = chart.strideKeys();
 		if (!chart.meta.camera.isDefault())
 			d.camera = chart.meta.camera.toJson();
 		return d;
 	}
 
-	/** Claude Engine's extra settings for a chart (key count…), or null if there is no extra file. **/
+	/** SylenEngine's extra settings for a chart (key count…), or null if there is no extra file. **/
 	public static function readExtras(chartPath:String):Dynamic
 	{
 		var p = extrasPath(chartPath);
@@ -422,9 +560,13 @@ class ChartIO
 			catch (e:Dynamic)
 				data = {};
 		}
-		else if (chart.meta.keys == 4 && chart.meta.camera.isDefault())
+		else if (chart.meta.keys == 4 && chart.meta.camera.isDefault() && chart.strideKeys() == 4)
 			return;
 		Reflect.setField(data, "keys", chart.meta.keys);
+		if (chart.strideKeys() != chart.meta.keys)
+			Reflect.setField(data, "stride", chart.strideKeys());
+		else
+			Reflect.deleteField(data, "stride");
 		if (chart.meta.camera.isDefault())
 			Reflect.deleteField(data, "camera");
 		else
@@ -501,7 +643,7 @@ class ChartIO
 				i = secs.length - 1;
 			var sec = secs[i];
 			var isPlayer = n.strum == Chart.PLAYER;
-			var lane = n.column + ((isPlayer == sec.mustHitSection) ? 0 : chart.meta.keys);
+			var lane = n.column + ((isPlayer == sec.mustHitSection) ? 0 : chart.strideKeys());
 			sec.sectionNotes.push([n.time, lane, n.length, n.type]);
 		}
 		return {
@@ -516,12 +658,14 @@ class ChartIO
 			stage: chart.meta.stage,
 			offset: chart.meta.offset,
 			keys: chart.meta.keys,
+			stride: chart.strideKeys(),
 			camera: chart.meta.camera.toJson(),
 			// Psych note skin fields (kept in extraFields, written back unchanged when saving)
 			arrowSkin: chart.meta.extraFields.exists("arrowSkin") ? Std.string(chart.meta.extraFields.get("arrowSkin")) : null,
 			splashSkin: chart.meta.extraFields.exists("splashSkin") ? Std.string(chart.meta.extraFields.get("splashSkin")) : null,
 			countdown: chart.meta.extraFields.get("countdown") != false,
 			countdownStyle: extraString(chart, "countdownStyle"),
+			startCover: extraString(chart, "startCover"),
 			artist: extraString(chart, "artist"),
 			charter: extraString(chart, "charter"),
 			validScore: true
