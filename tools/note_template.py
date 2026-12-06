@@ -9,7 +9,8 @@ makes, in templates/:
   note-skin-pixel-example.png     filled with the Week 6 pixel arrows
   How to make a note skin.txt     the steps
 
-Rows: Left, Down, Up, Right, Middle (optional). Columns: Resting, Pressed, Lit up, Note, Hold, Hold end.
+Rows: Left, Down, Up, Right, Middle (optional). Columns: Resting, Pressed 1-2, Lit up 1-2, Note, Hold, Hold end.
+ (Version 1 had 6 columns: Resting, Pressed, Lit up, Note, Hold, Hold end; the game still reads those.)
 Each box is exactly the size the game uses. Only what is inside a box is used; the box's background can be
 transparent or one plain colour (the colour in its corners is removed).
 The game reads a finished drawing in the Notes editor → From pictures → "Use a template drawing…"
@@ -21,12 +22,12 @@ import os, xml.etree.ElementTree as ET
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "templates")
 ROWS = ["Left", "Down", "Up", "Right", "Middle\n(optional)"]
-COLS = ["Resting", "Pressed", "Lit up", "Note", "Hold", "Hold end"]
+COLS = ["Resting", "Pressed 1", "Pressed 2", "Lit up 1", "Lit up 2", "Note", "Hold", "Hold end"]
 
 # normal: box sizes per column (the game's frame sizes), slots of SLOT x SLOT
-NORMAL = {"slot": 260, "left": 150, "top": 80, "boxes": [(160, 160), (160, 160), (240, 240), (160, 160), (50, 44), (50, 64)]}
+NORMAL = {"slot": 260, "left": 150, "top": 80, "boxes": [(160, 160), (160, 160), (160, 160), (240, 240), (240, 240), (160, 160), (50, 44), (50, 64)]}
 # pixel: game pixels per box, drawn 10x bigger
-PIXEL = {"slot": 220, "left": 150, "top": 80, "zoom": 10, "boxes": [(17, 17), (17, 17), (17, 17), (17, 17), (7, 6), (7, 6)]}
+PIXEL = {"slot": 220, "left": 150, "top": 80, "zoom": 10, "boxes": [(17, 17)] * 5 + [(17, 17), (7, 6), (7, 6)]}
 
 
 def font(size, bold=False):
@@ -45,7 +46,7 @@ def box_rect(L, r, c):
 
 
 def template(L, title):
-    W = L["left"] + 6 * L["slot"] + 20
+    W = L["left"] + len(COLS) * L["slot"] + 20
     H = L["top"] + 5 * L["slot"] + 60
     im = Image.new("RGBA", (W, H), (255, 255, 255, 255))
     d = ImageDraw.Draw(im)
@@ -54,7 +55,7 @@ def template(L, title):
         d.text((L["left"] + c * L["slot"] + 10, L["top"] - 34), name, fill=(40, 40, 60), font=font(20, True))
     for r, name in enumerate(ROWS):
         d.multiline_text((16, L["top"] + r * L["slot"] + L["slot"] // 2 - 20), name, fill=(40, 40, 60), font=font(20, True))
-        for c in range(6):
+        for c in range(len(COLS)):
             x, y, w, h = box_rect(L, r, c)
             # the frame is drawn just outside the box; the inside is see-through
             d.rectangle([x - 3, y - 3, x + w + 2, y + h + 2], outline=(150, 150, 170), width=3)
@@ -69,7 +70,8 @@ def template(L, title):
                 for gx in range(0, w, z):
                     for gy in range(0, h, z):
                         d.rectangle([x + gx + 1, y + gy + 1, x + gx + z - 1, y + gy + z - 1], fill=(0, 0, 0, 0))
-    foot = "Draw inside the boxes only. Missing pictures are made for you (Resting, Pressed, Lit up, Hold, Hold end); each of Left, Down, Up and Right needs its Note."
+    foot = ("Draw inside the boxes only. Each of Left, Down, Up and Right needs its Note; everything else is optional and made for you. "
+            "Only one Pressed / Lit up frame? It gets a small squish / pop.")
     d.text((20, H - 40), foot, fill=(90, 90, 110), font=font(16))
     return im
 
@@ -97,7 +99,7 @@ def example_normal(im):
     cols = ["purple", "blue", "green", "red"]
     for r in range(4):
         D, C = dirs[r], cols[r]
-        names = ["arrow" + D.upper() + "0000", D + " press0000", D + " confirm0000", C + "0000", C + " hold piece0000",
+        names = ["arrow" + D.upper() + "0000", D + " press0000", D + " press0003", D + " confirm0000", D + " confirm0002", C + "0000", C + " hold piece0000",
                  ("pruple end hold0000" if r == 0 else C + " hold end0000")]
         for c, n in enumerate(names):
             x, y, w, h = box_rect(NORMAL, r, c)
@@ -110,7 +112,7 @@ def example_pixel(im):
     ends = Image.open(os.path.join(ROOT, "assets/images/weeb/pixelUI/arrowEnds.png")).convert("RGBA")
     z = PIXEL["zoom"]
     for r in range(4):
-        cells = [arrows.crop((r * 17, row * 17, r * 17 + 17, row * 17 + 17)) for row in (0, 1, 3, 1)]
+        cells = [arrows.crop((r * 17, row * 17, r * 17 + 17, row * 17 + 17)) for row in (0, 1, 2, 3, 4, 1)]
         cells += [ends.crop((r * 7, 0, r * 7 + 7, 6)), ends.crop((r * 7, 6, r * 7 + 7, 12))]
         for c, pic in enumerate(cells):
             x, y, w, h = box_rect(PIXEL, r, c)
@@ -127,13 +129,15 @@ GUIDE = """How to make a note skin with the template
 
 2. Draw your notes inside the boxes. Rows: Left, Down, Up, Right, Middle (only for 5, 7 and 9 keys).
    Columns:
-     Resting  - the arrow waiting at the top of the screen (usually grey)
-     Pressed  - the arrow while you hold the key but nothing is hit
-     Lit up   - the arrow when you hit a note (often brighter and bigger)
-     Note     - the note that scrolls up to the arrow
-     Hold     - one piece of a hold trail (it is repeated)
-     Hold end - the end of a hold trail
-   Only the Note box of Left, Down, Up and Right is needed. Empty boxes are made for you.
+     Resting      - the arrow waiting at the top of the screen (usually grey)
+     Pressed 1-2  - the arrow while you hold the key but nothing is hit (2 frames; it stays on frame 2)
+     Lit up 1-2   - the arrow when you hit a note (2 frames, often brighter and bigger)
+     Note         - the note that scrolls up to the arrow
+     Hold         - one piece of a hold trail (it is repeated)
+     Hold end     - the end of a hold trail
+   Only the Note box of Left, Down, Up and Right is needed. Empty boxes are made for you:
+     - only one Pressed frame drawn: it gets a small automatic squish
+     - only one Lit up frame drawn: it gets a small automatic pop
    Keep the box backgrounds see-through, or fill them with one plain colour (it is removed).
    Pixel template: every small square is one pixel of the game's pixel art.
 

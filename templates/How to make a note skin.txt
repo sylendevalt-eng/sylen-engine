@@ -6,13 +6,15 @@ How to make a note skin with the template
 
 2. Draw your notes inside the boxes. Rows: Left, Down, Up, Right, Middle (only for 5, 7 and 9 keys).
    Columns:
-     Resting  - the arrow waiting at the top of the screen (usually grey)
-     Pressed  - the arrow while you hold the key but nothing is hit
-     Lit up   - the arrow when you hit a note (often brighter and bigger)
-     Note     - the note that scrolls up to the arrow
-     Hold     - one piece of a hold trail (it is repeated)
-     Hold end - the end of a hold trail
-   Only the Note box of Left, Down, Up and Right is needed. Empty boxes are made for you.
+     Resting      - the arrow waiting at the top of the screen (usually grey)
+     Pressed 1-2  - the arrow while you hold the key but nothing is hit (2 frames; it stays on frame 2)
+     Lit up 1-2   - the arrow when you hit a note (2 frames, often brighter and bigger)
+     Note         - the note that scrolls up to the arrow
+     Hold         - one piece of a hold trail (it is repeated)
+     Hold end     - the end of a hold trail
+   Only the Note box of Left, Down, Up and Right is needed. Empty boxes are made for you:
+     - only one Pressed frame drawn: it gets a small automatic squish
+     - only one Lit up frame drawn: it gets a small automatic pop
    Keep the box backgrounds see-through, or fill them with one plain colour (it is removed).
    Pixel template: every small square is one pixel of the game's pixel art.
 

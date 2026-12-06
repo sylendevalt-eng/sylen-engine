@@ -87,7 +87,7 @@ class NoteImportState extends MusicBeatState
 			counts.push(crow);
 		}
 		add(UI.text(16, FlxG.height - 46, FlxG.width - 32,
-			"Only the Note pictures are needed. Missing parts are made for you: Resting = a grey copy, Pressed = a darker copy, Lit up = a brighter copy, Hold / Hold end = a strip in the note's colour. Middle is only used for 5, 7 and 9 keys (empty = the Up arrow, recoloured).",
+			"Only the Note pictures are needed. Missing parts are made for you: Resting = a grey copy, Pressed = a darker copy, Lit up = a brighter copy, Hold / Hold end = a strip in the note's colour. One Pressed / Lit up picture gets a small squish / pop. Middle is only for 5, 7 and 9 keys (empty = the Up arrow, recoloured).",
 			11, UI.TEXT_QUIET));
 
 		#if sys
@@ -97,7 +97,7 @@ class NoteImportState extends MusicBeatState
 		{
 			var img = load(tt);
 			if (img != null)
-				cutTemplate(img, img.width == 1490);
+				trace("Template: " + cutTemplate(img) + " boxes used");
 		}
 		#end
 		toast = new UIToast();
@@ -180,9 +180,20 @@ class NoteImportState extends MusicBeatState
 	}
 
 	// ---- the drawing template (templates/note-skin-template.png, made by tools/note_template.py) ----
-	// Box sizes per column (Resting, Pressed, Lit up, Note, Hold, Hold end); must match tools/note_template.py.
-	static var T_BOXES = [[160, 160], [160, 160], [240, 240], [160, 160], [50, 44], [50, 64]];
-	static var T_PIXEL_BOXES = [[17, 17], [17, 17], [17, 17], [17, 17], [7, 6], [7, 6]];
+	// Each layout: picture size, slot size, zoom (pixel art), box sizes per column and the cell each column fills
+	// (0 Resting, 1 Pressed, 2 Lit up, 3 Note, 4 Hold, 5 Hold end). Must match tools/note_template.py.
+	// The first version (6 columns, one Pressed / Lit up frame) still works.
+	static var T_LAYOUTS:Array<{w:Int, h:Int, slot:Int, zoom:Int, boxes:Array<Array<Int>>, parts:Array<Int>}> = [
+		{w: 2250, h: 1440, slot: 260, zoom: 1, parts: [0, 1, 1, 2, 2, 3, 4, 5],
+			boxes: [[160, 160], [160, 160], [160, 160], [240, 240], [240, 240], [160, 160], [50, 44], [50, 64]]},
+		{w: 1930, h: 1240, slot: 220, zoom: 10, parts: [0, 1, 1, 2, 2, 3, 4, 5],
+			boxes: [[17, 17], [17, 17], [17, 17], [17, 17], [17, 17], [17, 17], [7, 6], [7, 6]]},
+		{w: 1730, h: 1440, slot: 260, zoom: 1, parts: [0, 1, 2, 3, 4, 5], boxes: [[160, 160], [160, 160], [240, 240], [160, 160], [50, 44], [50, 64]]},
+		{w: 1490, h: 1240, slot: 220, zoom: 10, parts: [0, 1, 2, 3, 4, 5], boxes: [[17, 17], [17, 17], [17, 17], [17, 17], [7, 6], [7, 6]]}
+	];
+
+	/** The pictures came from a pixel-art template (resized without smoothing). **/
+	var pixelArt = false;
 
 	function useTemplate():Void
 	{
@@ -193,35 +204,45 @@ class NoteImportState extends MusicBeatState
 			var img = load(path.replace("\\", "/"));
 			if (img == null)
 				return;
-			var pixel = img.width == 1490 && img.height == 1240;
-			if (!pixel && !(img.width == 1730 && img.height == 1440))
+			var n = cutTemplate(img);
+			if (n < 0)
 			{
 				UIDialog.message("Not a template drawing",
 					"This picture isn't the size of the note skin template (" + img.width + " × " + img.height
 					+ "). Draw on templates/note-skin-template.png or note-skin-pixel-template.png and keep their size.");
 				return;
 			}
-			var n = cutTemplate(img, pixel);
 			refresh();
-			toast.show(n == 0 ? "Nothing was drawn in the boxes" : n + " boxes used" + (pixel ? " (pixel art, made bigger)" : "") + ". Check them, then Build skin…",
+			toast.show(n == 0 ? "Nothing was drawn in the boxes" : n + " boxes used" + (pixelArt ? " (pixel art, made bigger)" : "") + ". Check them, then Build skin…",
 				n == 0 ? UI.DANGER : UI.GOOD, 4);
 		});
 		fd.browse(lime.ui.FileDialogType.OPEN, "png", null, "Choose your drawing on the note skin template");
 		#end
 	}
 
-	/** Cut each box of a template drawing into its own picture and put them in the cells. Returns how many had something. **/
-	function cutTemplate(img:BitmapData, pixel:Bool):Int
+	/** Cut each box of a template drawing into its own picture and put them in the cells (two Pressed /
+		Lit up boxes = a 2-frame animation). Returns how many boxes had something, or -1 when it isn't a template. **/
+	function cutTemplate(img:BitmapData):Int
 	{
+		var L = null;
+		for (t in T_LAYOUTS)
+			if (t.w == img.width && t.h == img.height)
+				L = t;
+		if (L == null)
+			return -1;
 		var used = 0;
 		#if sys
-		var slot = pixel ? 220 : 260, zoom = pixel ? 10 : 1, left = 150, top = 80;
+		var pixel = L.zoom > 1;
+		pixelArt = pixel;
+		var slot = L.slot, zoom = L.zoom, left = 150, top = 80;
 		var dir = "cache/template-parts/" + DateTools.format(Date.now(), "%Y%m%d-%H%M%S") + "/";
 		sys.FileSystem.createDirectory(dir);
 		for (r in 0...5)
-			for (c in 0...6)
+		{
+			var found:Array<Array<String>> = [for (p in 0...6) []];
+			for (c in 0...L.boxes.length)
 			{
-				var bw = (pixel ? T_PIXEL_BOXES : T_BOXES)[c][0], bh = (pixel ? T_PIXEL_BOXES : T_BOXES)[c][1];
+				var bw = L.boxes[c][0], bh = L.boxes[c][1];
 				var w = bw * zoom, h = bh * zoom;
 				var x0 = left + c * slot + Std.int((slot - w) / 2), y0 = top + r * slot + Std.int((slot - h) / 2);
 				// read the box (pixel art: the middle of each square)
@@ -255,11 +276,16 @@ class NoteImportState extends MusicBeatState
 							big.fillRect(new Rectangle(x * k, y * k, k, k), cut.getPixel32(x, y));
 					cut = big;
 				}
-				var file = dir + DIRS[r] + "-" + PARTS[c] + ".png";
+				var pt = L.parts[c];
+				var file = dir + DIRS[r] + "-" + PARTS[pt] + "-" + found[pt].length + ".png";
 				sys.io.File.saveBytes(file, cut.encode(cut.rect, new PNGEncoderOptions()));
-				picked[r][c] = [file];
+				found[pt].push(file);
 				used++;
 			}
+			for (p in 0...6)
+				if (found[p].length > 0)
+					picked[r][p] = found[p];
+		}
 		#end
 		return used;
 	}
@@ -340,6 +366,16 @@ class NoteImportState extends MusicBeatState
 		return c;
 	}
 
+	/** A copy at another size (the automatic pop / squish of a single frame). **/
+	static function scaled(b:BitmapData, f:Float, smooth:Bool):BitmapData
+	{
+		var c = new BitmapData(Std.int(Math.max(1, Math.round(b.width * f))), Std.int(Math.max(1, Math.round(b.height * f))), true, 0);
+		var m = new openfl.geom.Matrix();
+		m.scale(c.width / b.width, c.height / b.height);
+		c.draw(b, m, null, null, null, smooth);
+		return c;
+	}
+
 	static function strip(colour:FlxColor, end:Bool):BitmapData
 	{
 		var b = new BitmapData(50, end ? 64 : 44, true, 0);
@@ -368,6 +404,11 @@ class NoteImportState extends MusicBeatState
 			var stat = pics(0, function() return [tinted(main, 1, 1, 1, true)]);
 			var press = pics(1, function() return [tinted(stat[0], 0.8, 0.8, 0.8)]);
 			var confirm = pics(2, function() return [tinted(main, 1.25, 1.25, 1.25)]);
+			// one frame only: a small automatic squish (pressed) / pop (lit up) before it
+			if (press.length == 1)
+				press = [scaled(press[0], 0.9, !pixelArt), press[0]];
+			if (confirm.length == 1)
+				confirm = [scaled(confirm[0], 1.1, !pixelArt), confirm[0]];
 			var hold = pics(4, function() return [strip(noteColour, false)]);
 			var end = pics(5, function() return [strip(noteColour, true)]);
 			var names = [

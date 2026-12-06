@@ -12,6 +12,8 @@ At the top of the **Editors** list: **Working on:** picks the mod your editors s
 - **Note skin template**: the game's `templates` folder has `note-skin-template.png` (and a pixel one, where each
   small square is one pixel), examples filled with the game's arrows, and *How to make a note skin.txt*. Draw in
   the boxes, then Notes → From pictures → **Use a template drawing…** fills the cells; **Build skin…** makes it.
+  Columns: Resting, Pressed 1–2, Lit up 1–2, Note, Hold, Hold end. Only one Pressed / Lit up frame drawn = a small
+  automatic squish / pop is added before it. Drawings on the first (6-column) template still work.
   (`tools/note_template.py` makes the templates.)
 - **HUD**: tabs *Countdown*, *Song card* and *Mod HUD* (the HUD layout a mod gives its songs).
 - **Options → My HUD layout & icon bop**: your own HUD layout and the icon bop (style, size, every N beats,
