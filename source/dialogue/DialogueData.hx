@@ -100,12 +100,17 @@ class DialogueFile
 		{
 			throw "The dialogue file isn't valid JSON (" + Std.string(e) + ")";
 		}
-		var arr:Array<Dynamic> = d == null ? null : d.dialogue;
-		if (arr == null)
+		var arr:Array<Dynamic> = d == null || !Reflect.isObject(d) ? null : Reflect.field(d, "dialogue");
+		if (arr == null || !Std.is(arr, Array))
 			throw "The dialogue file has no \"dialogue\" list";
 		var f = new DialogueFile();
 		for (o in arr)
 		{
+			if (o == null || !Reflect.isObject(o) || Std.is(o, String) || Std.is(o, Array))
+			{
+				trace("Dialogue: skipped a line that isn't {portrait, text, ...}: " + o);
+				continue;
+			}
 			var l = new DialogueLine();
 			if (o.portrait != null)
 				l.portrait = Std.string(o.portrait);
@@ -195,7 +200,7 @@ class DialogueFile
 			}
 			catch (e:Dynamic)
 			{
-				trace("Dialogue: " + key + ": " + e);
+				ModNotices.problem(key + " can't be used (" + ModNotices.why(e) + "): the song starts without it");
 				return null;
 			}
 		}
@@ -290,9 +295,10 @@ class PortraitFile
 				p.scale = s;
 		}
 		var arr:Array<Dynamic> = d.animations;
-		if (arr != null)
+		if (arr != null && Std.is(arr, Array))
 			for (a in arr)
-				p.animations.push({
+				if (a != null && Reflect.isObject(a) && !Std.is(a, String))
+					p.animations.push({
 					anim: Std.string(a.anim),
 					loop_name: a.loop_name == null ? "" : Std.string(a.loop_name),
 					loop_offsets: offsets(a.loop_offsets),

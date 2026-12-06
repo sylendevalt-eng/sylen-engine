@@ -95,7 +95,7 @@ class Song
 			}
 			catch (e:Dynamic)
 			{
-				trace('Could not read events.json: $e');
+				ModNotices.problem('data/' + Paths.formatSong(folder) + '/events.json has a mistake (' + ModNotices.why(e) + '): its events are skipped');
 			}
 		}
 		lastChart = chart;

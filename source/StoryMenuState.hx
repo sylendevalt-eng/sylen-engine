@@ -251,7 +251,10 @@ class StoryMenuState extends MusicBeatState
 		catch (e:Dynamic)
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
-			txtTracklist.text = "NO " + diffName.toUpperCase() + " CHART\nFOR " + songs[0].toUpperCase();
+			var msg = Std.string(e);
+			txtTracklist.text = (msg.startsWith("Chart not found") ? "NO " : "BROKEN ") + diffName.toUpperCase() + " CHART\nFOR " + songs[0].toUpperCase();
+			if (!msg.startsWith("Chart not found"))
+				ModNotices.problem("The " + diffName + " chart of " + songs[0] + " can't be read: " + msg);
 			return;
 		}
 		if (!stopspamming)
@@ -278,7 +281,7 @@ class StoryMenuState extends MusicBeatState
 		{
 			if (FlxG.sound.music != null)
 				FlxG.sound.music.stop();
-			FlxG.switchState(new PlayState());
+			LoadingState.go();
 		});
 	}
 

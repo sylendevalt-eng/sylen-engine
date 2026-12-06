@@ -118,8 +118,8 @@ class ChartIO
 			var nm:Dynamic = Reflect.field(secData, "name");
 			sec.name = nm == null ? "" : Std.string(nm);
 			sec.changeBPM = boolField(secData, "changeBPM", false);
-			var bpm:Null<Float> = Reflect.field(secData, "bpm");
-			sec.bpm = (bpm != null && !Math.isNaN(bpm)) ? bpm : 0;
+			var bpm:Float = toFloat(Reflect.field(secData, "bpm"));
+			sec.bpm = Math.isNaN(bpm) ? 0 : Math.min(bpm, Chart.MAX_BPM);
 			if (sec.changeBPM && sec.bpm <= 0)
 			{
 				lastWarnings.push('Section ${secIndex + 1} changes BPM to ${sec.bpm}; ignoring that change.');
@@ -152,6 +152,11 @@ class ChartIO
 						lastWarnings.push('Section ${secIndex + 1}: a note has an invalid time or lane; skipped.');
 						continue;
 					}
+					if (time > Chart.MAX_TIME)
+					{
+						lastWarnings.push('Section ${secIndex + 1}: a note is more than 3 hours into the song; skipped.');
+						continue;
+					}
 					if (lane < 0)
 					{
 						// Old Psych stored events as notes with lane -1: [time, -1, name, v1, v2]
@@ -171,6 +176,11 @@ class ChartIO
 					var length:Float = toFloat(arr[2]);
 					if (Math.isNaN(length) || length < 0)
 						length = 0;
+					if (length > Chart.MAX_HOLD)
+					{
+						lastWarnings.push('Section ${secIndex + 1}: a hold note is longer than 5 minutes; shortened.');
+						length = Chart.MAX_HOLD;
+					}
 					var type:String = noteTypeOf(arr[3]);
 					chart.notes.push(new ChartNote(time, isPlayer ? Chart.PLAYER : Chart.OPPONENT, column, length, type));
 				}
@@ -400,9 +410,14 @@ class ChartIO
 			lastWarnings.push('The chart has no valid BPM; using 100.');
 			bpm = 100;
 		}
+		if (bpm > Chart.MAX_BPM)
+		{
+			lastWarnings.push('The chart\'s BPM ($bpm) is too high; using ${Chart.MAX_BPM}.');
+			bpm = Chart.MAX_BPM;
+		}
 		m.bpm = bpm;
 		var speed = toFloat(Reflect.field(song, "speed"));
-		m.speed = (Math.isNaN(speed) || speed <= 0) ? 1 : speed;
+		m.speed = (Math.isNaN(speed) || speed <= 0) ? 1 : Math.min(speed, 20);
 		m.needsVoices = boolField(song, "needsVoices", true);
 		var offset = toFloat(Reflect.field(song, "offset"));
 		m.offset = Math.isNaN(offset) ? 0 : offset;

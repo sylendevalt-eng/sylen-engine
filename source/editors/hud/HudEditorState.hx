@@ -815,7 +815,7 @@ class HudEditorState extends MusicBeatState
 			FlxG.mouse.visible = false;
 			if (Main.fpsCounter != null)
 				Main.fpsCounter.visible = options.Settings.showFPS;
-			FlxG.switchState(new PlayState());
+			LoadingState.go();
 		}).open();
 	}
 

@@ -432,6 +432,9 @@ class PlayState extends MusicBeatState
 
 		Conductor.mapBPMChanges(SONG);
 		Conductor.changeBPM(SONG.bpm);
+		var cw = chart.ChartIO.lastWarnings;
+		if (cw != null && cw.length > 0)
+			ModNotices.problem(SONG.song + " chart: " + cw[0] + (cw.length > 1 ? " (and " + (cw.length - 1) + " more; F6 lists them)" : ""));
 
 		switch (SONG.song.toLowerCase())
 		{
@@ -1947,7 +1950,7 @@ class PlayState extends MusicBeatState
 		switch (name)
 		{
 			case "Change Scroll Speed":
-				var mult = Math.isNaN(f1) ? 1 : f1;
+				var mult = Math.isNaN(f1) || f1 <= 0 ? 1 : Math.min(f1, 20);
 				var target = baseScrollSpeed * mult;
 				if (Math.isNaN(f2) || f2 <= 0)
 					SONG.speed = target;
@@ -2682,7 +2685,7 @@ class PlayState extends MusicBeatState
 				PlayState.SONG = Song.loadFromJson(WeekData.chartName(PlayState.storyPlaylist[0], nextDiff), Paths.formatSong(PlayState.storyPlaylist[0]));
 				FlxG.sound.music.stop();
 
-				FlxG.switchState(new PlayState());
+				LoadingState.go();
 			}
 		}
 		else

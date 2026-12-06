@@ -273,7 +273,7 @@ class Chart
 		if (n == 0)
 			return i * 4 * crochetOf(meta.bpm);
 		var last = n - 1;
-		var endOfLast = secStartTime[last] + sections[last].beats * crochetOf(secBpm[last]);
+		var endOfLast = secStartTime[last] + (sections[last].beats > 0 ? sections[last].beats : 4) * crochetOf(secBpm[last]);
 		return endOfLast + (i - n) * 4 * crochetOf(secBpm[last]);
 	}
 
@@ -384,7 +384,9 @@ class Chart
 				out[1] = v;
 		}
 		for (i in 0...2)
-			if (out[i] != -1)
+			if (out[i] < 1)
+				out[i] = -1; // 0 or less keys: not a real change, ignored
+			else
 				out[i] = NoteLayout.clampKeys(out[i]);
 		return out;
 	}
@@ -426,16 +428,20 @@ class Chart
 	/** Make sure sections cover at least `timeMs` (adds 4-beat sections). **/
 	public function ensureSectionsUntil(timeMs:Float):Void
 	{
-		var added = false;
-		while (sectionsEndTime() < timeMs)
-		{
-			var mustHit = sections.length > 0 ? sections[sections.length - 1].mustHit : true;
+		if (secStartTime.length != sections.length)
+			rebuildTiming();
+		// a broken chart (a note hours away) must not make millions of sections
+		if (Math.isNaN(timeMs) || timeMs > MAX_TIME)
+			timeMs = MAX_TIME;
+		var end = sectionsEndTime();
+		if (end >= timeMs)
+			return;
+		var bpm = secBpm.length > 0 ? secBpm[secBpm.length - 1] : (meta.bpm > 0 ? meta.bpm : 100);
+		var need = Std.int(Math.min(Math.ceil((timeMs - end) / (4 * crochetOf(bpm))), 50000));
+		var mustHit = sections.length > 0 ? sections[sections.length - 1].mustHit : true;
+		for (i in 0...need)
 			sections.push(new ChartSection(4, mustHit));
-			rebuildTiming();
-			added = true;
-		}
-		if (!added && secStartTime.length != sections.length)
-			rebuildTiming();
+		rebuildTiming();
 	}
 
 	public function sortNotes():Void
@@ -456,6 +462,11 @@ class Chart
 	}
 
 	/** Strum line that a section "belongs" to for camera purposes. **/
+	/** Limits that keep a broken chart from freezing the game. **/
+	public static inline var MAX_BPM:Float = 10000;
+	public static inline var MAX_TIME:Float = 3 * 3600 * 1000;
+	public static inline var MAX_HOLD:Float = 5 * 60 * 1000;
+
 	public static inline var PLAYER:Int = 0;
 
 	public static inline var OPPONENT:Int = 1;

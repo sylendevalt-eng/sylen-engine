@@ -178,7 +178,14 @@ class FreeplayState extends MusicBeatState
 			catch (e:Dynamic)
 			{
 				FlxG.sound.play(Paths.sound('cancelMenu'));
-				infoText.text = "No " + diffName + " chart for this song";
+				var msg = Std.string(e);
+				if (msg.startsWith("Chart not found"))
+					infoText.text = "No " + diffName + " chart for this song";
+				else
+				{
+					infoText.text = "This chart has a mistake and can't be played";
+					ModNotices.problem("The " + diffName + " chart of " + s.name + " can't be read: " + msg);
+				}
 				return;
 			}
 			PlayState.isStoryMode = false;
@@ -186,7 +193,7 @@ class FreeplayState extends MusicBeatState
 			PlayState.difficultyName = diffName;
 			if (FlxG.sound.music != null)
 				FlxG.sound.music.stop();
-			FlxG.switchState(new PlayState());
+			LoadingState.go();
 		}
 	}
 

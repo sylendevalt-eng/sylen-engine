@@ -3594,7 +3594,7 @@ class ChartEditorState extends MusicBeatState
 		PlaytestResults.runs++;
 		audio.destroy();
 		FlxG.mouse.visible = false;
-		FlxG.switchState(new PlayState());
+		LoadingState.go();
 	}
 
 	// =====================================================================

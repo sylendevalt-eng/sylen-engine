@@ -137,7 +137,17 @@ class TitleState extends MusicBeatState
 		{
 			// CLAUDE_STORY=1: play it as a one-song story week instead (results + week total)
 			var parts = playSong.split(":");
-			PlayState.SONG = Song.loadFromJson(parts.length > 1 ? parts[1] : parts[0], parts[0]);
+			try
+			{
+				PlayState.SONG = Song.loadFromJson(parts.length > 1 ? parts[1] : parts[0], parts[0]);
+			}
+			catch (e:Dynamic)
+			{
+				// what Freeplay does with a chart it can't read: a message, no song
+				trace("TEST: chart could not be loaded: " + e);
+				FlxG.switchState(new FreeplayState());
+				return;
+			}
 			PlayState.isStoryMode = Sys.getEnv("CLAUDE_STORY") == "1";
 			if (PlayState.isStoryMode)
 			{
@@ -146,7 +156,7 @@ class TitleState extends MusicBeatState
 				PlayState.campaignStats = null;
 			}
 			PlayState.storyDifficulty = 1;
-			FlxG.switchState(new PlayState());
+			LoadingState.go();
 			return;
 		}
 		// CLAUDE_NOTES=colors | skin[:name] | import | types[:name] | hud | countdown | icons | songinfo  opens the note colour editor / Note Skin Editor / Note Editor

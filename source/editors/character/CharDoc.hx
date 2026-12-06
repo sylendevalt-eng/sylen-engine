@@ -102,8 +102,9 @@ class CharDoc
 		{
 			throw '"$name.json" is not a valid character file:\n$e';
 		}
-		if (data == null || data.animations == null)
+		if (data == null || !Reflect.isObject(data) || data.animations == null || !Std.is(data.animations, Array))
 			throw '"$name.json" has no "animations" list, so it is not a character file.';
+		data = Character.fix(data); // wrong types and empty entries are fixed or dropped
 		return new CharDoc(name, data, path);
 	}
 

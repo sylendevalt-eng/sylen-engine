@@ -125,7 +125,7 @@ class RuntimeShader extends FlxShader
 		}
 		catch (e:Dynamic)
 		{
-			trace('Shader "$shaderName" has a mistake and was turned off: $e');
+			ModNotices.problem('Shader "$shaderName" has a mistake and was turned off');
 			// draw normally instead
 			var prefix = fragmentSource.substr(0, fragmentSource.indexOf(glFragmentSource));
 			return super.__createGLProgram(vertexSource, prefix + plainFragment);

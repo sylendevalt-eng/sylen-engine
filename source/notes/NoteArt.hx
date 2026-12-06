@@ -87,7 +87,7 @@ class NoteSkins
 				}
 				catch (e:Dynamic)
 				{
-					trace('Note skin $name: could not read: $e');
+					ModNotices.problem('Note skin $name.json has a mistake (' + ModNotices.why(e) + ')');
 				}
 			}
 			if (s == null && Paths.exists('images/' + name + '.png'))

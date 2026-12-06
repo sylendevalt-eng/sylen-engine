@@ -126,7 +126,7 @@ class WeekData
 				}
 				catch (e:Dynamic)
 				{
-					trace('Bad week file $dir$n.json: $e');
+					ModNotices.problem('Week file $n.json has a mistake (' + ModNotices.why(e) + '): it is not in the menus');
 					continue;
 				}
 				var w = new WeekData(n, mod, d);

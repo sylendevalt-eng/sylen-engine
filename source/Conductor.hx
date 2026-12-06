@@ -87,7 +87,10 @@ class Conductor
 
 	public static function changeBPM(newBpm:Float)
 	{
-		bpm = newBpm;
+		// a broken BPM (0, negative, not a number, huge) would stop the song clock
+		if (Math.isNaN(newBpm) || newBpm <= 0)
+			newBpm = bpm > 0 ? bpm : 100;
+		bpm = Math.min(newBpm, chart.ChartData.Chart.MAX_BPM);
 
 		crochet = ((60 / bpm) * 1000);
 		stepCrochet = crochet / 4;

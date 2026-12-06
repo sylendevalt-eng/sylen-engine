@@ -236,8 +236,21 @@ class NoteSkinEditorState extends MusicBeatState
 		else
 		{
 			name = n;
-			data = Json.parse(chart.ChartIO.cleanJson(raw));
-			savedText = Json.stringify(data);
+			try
+			{
+				data = Json.parse(chart.ChartIO.cleanJson(raw));
+				if (data == null || !Reflect.isObject(data) || Std.is(data, Array))
+					throw "it is not a {…} list of settings";
+				savedText = Json.stringify(data);
+			}
+			catch (e:Dynamic)
+			{
+				// keep the broken file as it is; start from the defaults (saving writes a working file)
+				data = {image: "NOTE_assets", scale: 1};
+				savedText = "";
+				UIDialog.message("Can't read this skin", n + ".json has a mistake in it (" + Std.string(e)
+					+ "). The editor starts from the default settings; saving replaces the file.");
+			}
 		}
 		afterLoad();
 	}

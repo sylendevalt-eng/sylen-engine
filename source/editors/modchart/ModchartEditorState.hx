@@ -677,7 +677,7 @@ class ModchartEditorState extends MusicBeatState
 			data: Modchart.toText(data)
 		};
 		PlayState.hotReloadAt = Math.max(0, msAt(beat) - 500);
-		FlxG.switchState(new PlayState());
+		LoadingState.go();
 	}
 
 	/** Back from "Test from here" with the unsaved changes. **/

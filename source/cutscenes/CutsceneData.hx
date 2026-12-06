@@ -74,7 +74,7 @@ class CutsceneData
 		}
 		catch (e:Dynamic)
 		{
-			trace("Cutscene " + key(song, end) + ": " + e);
+			ModNotices.problem(key(song, end) + " has a mistake (" + ModNotices.why(e) + "): the cutscene is skipped");
 			return null;
 		}
 	}

@@ -106,7 +106,7 @@ class Modchart
 		}
 		catch (e:Dynamic)
 		{
-			trace("Modchart " + key(song) + ": " + e);
+			ModNotices.problem(key(song) + " has a mistake (" + ModNotices.why(e) + "): the song plays without the modchart");
 			return null;
 		}
 	}

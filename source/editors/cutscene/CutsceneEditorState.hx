@@ -826,7 +826,7 @@ class CutsceneEditorState extends MusicBeatState
 		var copy:CutsceneFile = {steps: data.steps.copy(), skippable: data.skippable, hideHud: data.hideHud};
 		CutsceneData.sort(copy);
 		PlayState.cutsceneTest = {file: copy, song: song, end: end, saved: savedText, data: CutsceneData.toText(data)};
-		FlxG.switchState(new PlayState());
+		LoadingState.go();
 	}
 
 	/** Back from "Test in game" with the unsaved steps. **/

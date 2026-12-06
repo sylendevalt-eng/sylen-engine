@@ -401,8 +401,18 @@ class WeeksEditorState extends MusicBeatState
 			var raw = Paths.getText('characters/' + c + '.json');
 			if (raw == null)
 				return;
-			var d:Dynamic = Json.parse(chart.ChartIO.cleanJson(raw));
-			var anims:Array<Dynamic> = d.animations != null ? d.animations : [];
+			var d:Dynamic = null;
+			try
+			{
+				d = Json.parse(chart.ChartIO.cleanJson(raw));
+			}
+			catch (e:Dynamic) {}
+			if (d == null || !Reflect.isObject(d))
+			{
+				toast.show(c + ".json has a mistake in it", UI.DANGER, 3);
+				return;
+			}
+			var anims:Array<Dynamic> = Std.is(d.animations, Array) ? [for (a in (d.animations : Array<Dynamic>)) if (a != null && Reflect.isObject(a)) a] : [];
 			function prefixOf(names:Array<String>):String
 			{
 				for (n in names)

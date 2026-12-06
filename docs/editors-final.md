@@ -74,8 +74,15 @@ One modchart per song (`data/<song>/modchart.json`), shared by all difficulties.
   before the game closes.
 - **F10 = Report a bug**: makes `bug-reports/report-<date>.zip` with a screenshot, the logs, your settings and
   what was playing. Send it with a few words about what you were doing.
-- For developers: `tools/test/stress.sh` opens every screen and presses random keys and clicks, and fails if
-  anything crashes.
+- **Mistakes in mod files** show a small note in the bottom-left corner (which file, what's wrong, what the game
+  does instead, e.g. "characters/x.json has a mistake: Boyfriend is shown instead"), once per file. Broken
+  characters, stages, charts, dialogue, cutscenes, modcharts, week files and note skins no longer crash the game;
+  silly values (BPM 0 or a billion, a hold note hours long, text where a number belongs) are fixed or limited.
+  Freeplay / Story mode say when a chart exists but can't be read.
+- A **Loading…** screen with the song's name shows while a song loads (instead of a black screen).
+- For developers: `tools/test/stress.sh [secs] [seed]` opens 30 screens and presses random keys, clicks, drags and
+  types strange values into fields (repeatable with the seed); `tools/test/broken.sh` plays and opens everything
+  with a mod full of broken files (`tools/test/make_broken_mod.py`) and fails on a crash or a frozen black screen.
 
 ## The name
 Claude Engine is now **SylenEngine**. The first time it starts it copies your old saves (settings, scores,

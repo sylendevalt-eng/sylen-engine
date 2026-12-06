@@ -673,8 +673,7 @@ class StageEditorState extends MusicBeatState
 			}
 			path = Paths.resolve(key);
 		}
-		if (file.objects == null)
-			file.objects = [];
+		file = StageData.fix(file);
 		// Every stage needs the three character slots somewhere in its layers
 		for (t in ["gfGroup", "dadGroup", "boyfriendGroup"])
 		{
@@ -1602,7 +1601,7 @@ class StageEditorState extends MusicBeatState
 			FlxG.mouse.visible = false;
 			if (Main.fpsCounter != null)
 				Main.fpsCounter.visible = options.Settings.showFPS;
-			FlxG.switchState(new PlayState());
+			LoadingState.go();
 		}).open();
 	}
 

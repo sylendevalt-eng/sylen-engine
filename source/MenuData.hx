@@ -376,7 +376,7 @@ class MenuData
 		}
 		catch (e:Dynamic)
 		{
-			trace('Could not read $key: $e');
+			ModNotices.problem('$key has a mistake (' + ModNotices.why(e) + '): the normal menu is used');
 			return null;
 		}
 	}

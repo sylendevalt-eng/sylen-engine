@@ -139,13 +139,70 @@ class Character extends FlxSprite
 			return null;
 		try
 		{
-			return cast Json.parse(raw);
+			var f = fix(Json.parse(raw));
+			if (f == null)
+				ModNotices.problem('characters/$name.json is not a character file: Boyfriend is shown instead');
+			return f;
 		}
 		catch (e:Dynamic)
 		{
-			trace('Character file "$name" is not valid JSON: $e');
+			ModNotices.problem('characters/$name.json has a mistake (' + ModNotices.why(e) + '): Boyfriend is shown instead');
 			return null;
 		}
+	}
+
+	/**
+		A character file with every value usable: text where a number belongs, lists that aren't lists,
+		empty entries and so on are fixed or dropped, so a mod's mistake can't crash the game. null = not a character at all.
+	**/
+	public static function fix(d:Dynamic):CharacterFile
+	{
+		if (d == null || !Reflect.isObject(d) || Std.is(d, String) || Std.is(d, Array))
+			return null;
+		inline function str(v:Dynamic):String
+			return v == null ? null : Std.string(v);
+		function num(v:Dynamic, def:Float):Float
+			return stages.StageData.num(v, def);
+		function pair(v:Dynamic):Array<Float>
+			return v != null && Std.is(v, Array) && (v : Array<Dynamic>).length >= 2 ? [num(v[0], 0), num(v[1], 0)] : null;
+		d.image = d.image == null ? "" : Std.string(d.image);
+		var anims:Array<Dynamic> = [];
+		if (d.animations != null && Std.is(d.animations, Array))
+			for (a in (d.animations : Array<Dynamic>))
+			{
+				if (a == null || !Reflect.isObject(a) || Std.is(a, String) || Std.is(a, Array) || a.anim == null || a.name == null)
+					continue;
+				a.anim = Std.string(a.anim);
+				a.name = Std.string(a.name);
+				var fps = num(a.fps, 24);
+				a.fps = fps > 0 ? fps : 24;
+				a.loop = a.loop == true;
+				if (a.indices != null)
+					a.indices = Std.is(a.indices, Array) ? [for (i in (a.indices : Array<Dynamic>)) if (!Math.isNaN(num(i, Math.NaN))) Std.int(num(i, 0))] : null;
+				a.offsets = pair(a.offsets);
+				anims.push(a);
+			}
+		d.animations = anims;
+		if (d.scale != null)
+		{
+			var s = num(d.scale, 1);
+			d.scale = s > 0 ? s : 1;
+		}
+		if (d.sing_duration != null)
+		{
+			var s = num(d.sing_duration, 4);
+			d.sing_duration = s > 0 ? s : 4;
+		}
+		d.healthicon = str(d.healthicon);
+		d.position = pair(d.position);
+		d.camera_position = pair(d.camera_position);
+		if (d.healthbar_colors != null)
+			d.healthbar_colors = Std.is(d.healthbar_colors, Array) && (d.healthbar_colors : Array<Dynamic>).length >= 3 ? [
+				for (i in 0...3) Std.int(Math.max(0, Math.min(255, num(d.healthbar_colors[i], 0))))
+			] : null;
+		d.note_splash = str(d.note_splash);
+		d.costume_of = str(d.costume_of);
+		return cast d;
 	}
 
 	/** Characters whose spritesheet could not be loaded this session (for the compatibility report). **/
@@ -160,7 +217,7 @@ class Character extends FlxSprite
 			// The picture or its animation data is missing: show Boyfriend instead of crashing
 			if (missingImages.indexOf(curCharacter) < 0)
 				missingImages.push(curCharacter);
-			trace('Character $curCharacter: spritesheet "${json.image}" could not be loaded, using $DEFAULT_CHARACTER');
+			ModNotices.problem('Character $curCharacter: its picture "${json.image}" was not found: Boyfriend is shown instead');
 			curCharacter = DEFAULT_CHARACTER;
 			applyFile(loadFile(DEFAULT_CHARACTER));
 			return;
@@ -201,6 +258,16 @@ class Character extends FlxSprite
 
 		noteSplash = json.note_splash != null ? json.note_splash : "";
 		danceIdle = animation.getByName('danceLeft') != null && animation.getByName('danceRight') != null;
+		if (animation.getNameList().length == 0 && curCharacter != DEFAULT_CHARACTER)
+		{
+			// Not one pose could be made from the sheet: show Boyfriend instead of a frozen picture
+			if (missingImages.indexOf(curCharacter) < 0)
+				missingImages.push(curCharacter);
+			ModNotices.problem('Character $curCharacter: none of its animations are in "${json.image}": Boyfriend is shown instead');
+			animOffsets = new Map();
+			curCharacter = DEFAULT_CHARACTER;
+			applyFile(loadFile(DEFAULT_CHARACTER));
+		}
 	}
 
 	/** Sparrow (png+xml) or packer (png+txt) atlas. "a,b" combines several sheets. **/

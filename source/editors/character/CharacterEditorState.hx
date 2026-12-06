@@ -2050,7 +2050,7 @@ class CharacterEditorState extends MusicBeatState
 				PlayState.storyDifficulty = 1;
 				PlayState.charEditorReturn = doc.name;
 				FlxG.mouse.visible = false;
-				FlxG.switchState(new PlayState());
+				LoadingState.go();
 			};
 			if (doc.isDirty() || doc.path == null)
 				UIDialog.confirm("Save first", "The game loads characters from their file, so the character is saved before testing.", "Save and test",

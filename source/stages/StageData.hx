@@ -83,36 +83,102 @@ class StageData
 		return 'stage';
 	}
 
+	/** A number from a stage file value (text or number); missing or broken = def. **/
+	public static function num(v:Dynamic, def:Float):Float
+	{
+		if (v == null)
+			return def;
+		var f = Std.is(v, Float) || Std.is(v, Int) ? (v : Float) : Std.parseFloat(Std.string(v));
+		return Math.isNaN(f) || !Math.isFinite(f) ? def : f;
+	}
+
+	static function pair(v:Dynamic, def:Array<Float>):Array<Float>
+	{
+		if (v == null || !Std.is(v, Array) || (v : Array<Dynamic>).length < 2)
+			return def;
+		return [num(v[0], def[0]), num(v[1], def[1])];
+	}
+
+	/**
+		A stage file with every value usable: wrong types (text for numbers, lists that aren't), missing
+		positions and entries that aren't objects are fixed or dropped, so a mod's mistake can't crash the game.
+	**/
+	public static function fix(d:Dynamic):StageFile
+	{
+		var f:Dynamic = d != null && Reflect.isObject(d) && !Std.is(d, String) && !Std.is(d, Array) ? d : dummy();
+		var z = num(f.defaultZoom, 0.9);
+		f.defaultZoom = z > 0 ? z : 0.9;
+		f.directory = f.directory == null ? "" : Std.string(f.directory);
+		f.boyfriend = pair(f.boyfriend, [770, 100]);
+		f.girlfriend = pair(f.girlfriend, [400, 130]);
+		f.opponent = pair(f.opponent, [100, 100]);
+		for (k in ["camera_boyfriend", "camera_opponent", "camera_girlfriend"])
+			Reflect.setField(f, k, pair(Reflect.field(f, k), [0, 0]));
+		for (k in ["camera_speed", "camera_boyfriend_zoom", "camera_opponent_zoom", "camera_girlfriend_zoom"])
+			if (Reflect.field(f, k) != null)
+				Reflect.setField(f, k, num(Reflect.field(f, k), k == "camera_speed" ? 1 : 0));
+		if (f.stageUI != null && !Std.is(f.stageUI, String))
+			f.stageUI = Std.string(f.stageUI);
+		var objs:Array<Dynamic> = [];
+		if (f.objects != null && Std.is(f.objects, Array))
+			for (o in (f.objects : Array<Dynamic>))
+			{
+				if (o == null || !Reflect.isObject(o) || Std.is(o, String) || Std.is(o, Array))
+					continue;
+				for (k in ["type", "name", "image", "animation", "color", "blend"])
+					if (Reflect.field(o, k) != null && !Std.is(Reflect.field(o, k), String))
+						Reflect.setField(o, k, Std.string(Reflect.field(o, k)));
+				for (k in ["x", "y", "alpha", "angle"])
+					if (Reflect.field(o, k) != null)
+						Reflect.setField(o, k, num(Reflect.field(o, k), k == "alpha" ? 1 : 0));
+				for (k in ["scale", "scroll"])
+				{
+					var v:Dynamic = Reflect.field(o, k);
+					if (v == null)
+						continue;
+					if (Std.is(v, Array))
+						Reflect.setField(o, k, pair(v, [1, 1]));
+					else if (Math.isNaN(num(v, Math.NaN)))
+						Reflect.deleteField(o, k);
+					else
+						Reflect.setField(o, k, num(v, 1));
+				}
+				objs.push(o);
+			}
+		f.objects = objs;
+		return cast f;
+	}
+
 	/** Load stages/<name>.json (mods first). Missing or broken files fall back to the default stage. **/
 	public static function getFile(name:String):StageFile
 	{
 		if (testOverride != null && testOverride.name == name)
 		{
-			var f:StageFile = cast Json.parse(Json.stringify(testOverride.file));
-			if (f.objects == null)
-				f.objects = [];
-			return f;
+			return fix(Json.parse(Json.stringify(testOverride.file)));
 		}
 		var raw = Paths.getText('stages/' + name + '.json');
 		if (raw != null)
 		{
 			try
 			{
-				var f:StageFile = cast Json.parse(raw);
-				if (f.objects == null)
-					f.objects = [];
-				return f;
+				return fix(Json.parse(raw));
 			}
 			catch (e:Dynamic)
 			{
-				trace('Stage "$name" is not valid JSON: $e');
+				ModNotices.problem('stages/$name.json has a mistake (' + ModNotices.why(e) + '): the default stage is used');
 			}
 		}
 		if (missing.indexOf(name) < 0)
 			missing.push(name);
 		trace('Stage "$name" not found, using the default stage');
 		var fallback = Paths.getText('stages/stage.json');
-		return fallback != null ? cast Json.parse(fallback) : dummy();
+		if (fallback != null)
+			try
+			{
+				return fix(Json.parse(fallback));
+			}
+			catch (e:Dynamic) {}
+		return dummy();
 	}
 
 	/**
@@ -259,6 +325,4 @@ class StageData
 		spr.visible = data.visible != false;
 	}
 
-	public static inline function num(v:Dynamic, def:Float):Float
-		return v == null ? def : (Std.isOfType(v, Float) || Std.isOfType(v, Int) ? v : Std.parseFloat(Std.string(v)));
 }
