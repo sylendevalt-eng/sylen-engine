@@ -82,6 +82,7 @@ class MidiImportPopup extends UIPopup
 	var probBtns:Array<UIButton> = [];
 	var problemsList:Array<{beat:Float, text:String}> = [];
 	var playBtn:UIButton;
+	var repeatBox:UICheckbox;
 	var fromStep:UIStepper;
 	var toStep:UIStepper;
 
@@ -178,7 +179,7 @@ class MidiImportPopup extends UIPopup
 		{
 			settings.mode = MODES[MODE_LABELS.indexOf(v)];
 			changed();
-		}, "Melody shape: higher notes move right, lower left. Random: varied. Fixed: C D E F… = left down up right. Pitch loop: pitch goes round the lanes."));
+		}, "Melody shape: each phrase spreads over the lanes by pitch, and the arrows move the way the melody moves (up = right, down = left). Random: varied. Fixed: C D E F… = left down up right. Pitch loop: pitch goes round the lanes."));
 		add(new UIButton(x + 316, y, 90, 22, "Reshuffle", function()
 		{
 			settings.seed++;
@@ -191,6 +192,12 @@ class MidiImportPopup extends UIPopup
 			changed();
 		}, "On: the same arrow never comes twice in a row within a beat (untick when you want jacks)");
 		add(jack);
+		repeatBox = new UICheckbox(x + 230, y + 2, "Repeat phrases", settings.repeatPhrases != false, function(v)
+		{
+			settings.repeatPhrases = v;
+			changed();
+		}, "On: a melody that comes back (a second chorus, a repeated hook, even moved up or down) gets the same arrows again (Melody / Random)");
+		add(repeatBox);
 		y += 26;
 		row(x, y, "Chords", new UIDropdown(x + 110, y, 200, CHORD_LABELS, CHORD_LABELS[0], function(v)
 		{
@@ -249,7 +256,7 @@ class MidiImportPopup extends UIPopup
 		y += 28;
 		add(new UICheckbox(x, y + 2, "Camera triggers", true, function(v) addCamera = v, "Add Character Camera triggers for who sings"));
 		add(new UICheckbox(x + 150, y + 2, "Also make Normal / Easy", false, function(v) easier = v,
-			"Easier difficulties from the same MIDI: Normal keeps ~70% of the notes (strong beats), Easy ~45% with no holds under a beat"));
+			"Easier difficulties from the same MIDI: Normal keeps ~70% of the notes (at most 2 at once), Easy ~45% (one at a time, no holds under a beat). Strong beats, the first note after a rest and the melody's high and low points stay"));
 		y += 28;
 		// Velocity (how hard a note is played) to note types
 		var typeNames = ["(off)"].concat(NoteTypes.list());
@@ -374,6 +381,7 @@ class MidiImportPopup extends UIPopup
 		quietStep.setValue(settings.quietVel != null ? settings.quietVel : 40);
 		loudDrop.setSelected(settings.loudType != null && settings.loudType != "" ? settings.loudType : "(off)");
 		quietDrop.setSelected(settings.quietType != null && settings.quietType != "" ? settings.quietType : "(off)");
+		repeatBox.checked = settings.repeatPhrases != false;
 		editor.toast.show("Preset loaded");
 		changed();
 	}
@@ -555,7 +563,8 @@ class MidiImportPopup extends UIPopup
 			while (beepNext < notes.length && noteMs(notes[beepNext]) <= now)
 			{
 				var n = notes[beepNext++];
-				FlxG.sound.play(Paths.music(n.strum == 0 ? 'hitsound' : 'hitsound_opp'), 0.5);
+				// the same beep files the chart editor uses (they live in assets/sounds/editor, not in music)
+				FlxG.sound.play(n.strum == 0 ? 'assets/sounds/editor/hitsound.ogg' : 'assets/sounds/editor/hitsound_opp.ogg', 0.5);
 			}
 			playheadBeat = beatAtMs(now - timeShift);
 			if (playheadBeat > viewBeat + viewBeats * 0.75)

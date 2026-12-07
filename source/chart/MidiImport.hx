@@ -37,6 +37,8 @@ typedef MidiImportSettings =
 	@:optional var loudVel:Null<Int>;
 	@:optional var quietType:String;
 	@:optional var quietVel:Null<Int>;
+	/** A melody that comes back (same rhythm and shape, even moved up or down) gets the same arrows again. null = on. **/
+	@:optional var repeatPhrases:Null<Bool>;
 }
 
 /** A finished note, in MIDI beats. strum: 0 = player, 1 = opponent. **/
@@ -79,7 +81,8 @@ class MidiImport
 			loudType: "",
 			loudVel: 100,
 			quietType: "",
-			quietVel: 40
+			quietVel: 40,
+			repeatPhrases: true
 		};
 
 	/** The note type a MIDI note gets from how loud it is ("" = normal). **/
@@ -167,6 +170,7 @@ class MidiImport
 		}
 		var out:Array<ImportedNote> = [];
 		var rng = new flixel.math.FlxRandom(s.seed);
+		var repeat = s.repeatPhrases != false && (s.mode == "melody" || s.mode == "random" || s.mode == null || s.mode == "");
 		for (strum in 0...2)
 		{
 			var list = sides[strum];
@@ -181,85 +185,102 @@ class MidiImport
 				else
 					groups.push([n]);
 			}
+			for (g in groups)
+				g.sort(function(a, b) return b.pitch - a.pitch); // highest first
+			// 3. Phrases: groups of notes between rests (a gap of 3/4 of a beat with nothing sounding, or 2 beats
+			//    between two starts); very long runs are cut every 16 notes
+			var phrases:Array<Array<Int>> = [];
+			var soundingUntil = -1;
+			for (gi in 0...groups.length)
+			{
+				var g = groups[gi];
+				var startTick = g[0].tick;
+				var cur = phrases.length > 0 ? phrases[phrases.length - 1] : null;
+				var newPhrase = cur == null || cur.length >= 16 || startTick - soundingUntil >= m.division * 0.75
+					|| startTick - groups[cur[cur.length - 1]][0].tick >= m.division * 2;
+				if (newPhrase)
+				{
+					cur = [];
+					phrases.push(cur);
+					soundingUntil = -1;
+				}
+				cur.push(gi);
+				for (n in g)
+					if (n.endTick > soundingUntil)
+						soundingUntil = n.endTick;
+			}
+
 			var prevLane = -1, prevPitch = -1, prevBeat = -100.0;
 			var lane = Std.int((s.keys - 1) / 2);
-			for (g in groups)
+			var memory:Map<String, Array<Int>> = new Map();
+			for (phrase in phrases)
 			{
-				g.sort(function(a, b) return b.pitch - a.pitch); // highest first
-				var keep = s.chords == "top" ? 1 : (s.chords == "two" ? 2 : s.keys);
-				var chord = g.slice(0, Std.int(Math.min(keep, s.keys)));
-				var lead = chord[0];
-				var beat = snapBeat(m.beatOf(lead.tick), s);
-				// 3. The lead note's lane
-				switch (s.mode)
+				var keepCount = s.chords == "top" ? 1 : (s.chords == "two" ? 2 : s.keys);
+				var leads = [for (gi in phrase) groups[gi][0]];
+				var beat0 = snapBeat(m.beatOf(leads[0].tick), s);
+				var minP = 999, maxP = -1;
+				for (l in leads)
 				{
-					case "random":
-						lane = rng.int(0, s.keys - 1);
-						if (s.avoidJacks && s.keys > 1)
-							while (lane == prevLane)
-								lane = rng.int(0, s.keys - 1);
-					case "fixed":
-						lane = whiteIndex(lead.pitch) % s.keys;
-					case "loop":
-						lane = lead.pitch % s.keys;
-					default: // melody shape
-						if (prevPitch < 0)
-							lane = Std.int((s.keys - 1) / 2);
-						else
-						{
-							var d = lead.pitch - prevPitch;
-							var step = d == 0 ? 0 : (Math.abs(d) <= 2 ? 1 : (Math.abs(d) <= 7 ? 2 : 3));
-							lane = prevLane + (d > 0 ? step : -step);
-							// bounce back from the edges so it keeps moving the way the melody does
-							if (lane >= s.keys)
-								lane = Std.int(Math.max(0, prevLane - 1));
-							if (lane < 0)
-								lane = Std.int(Math.min(s.keys - 1, prevLane + 1));
-						}
+					if (l.pitch < minP)
+						minP = l.pitch;
+					if (l.pitch > maxP)
+						maxP = l.pitch;
 				}
-				// 4. No jacks: the same arrow again soon (within a beat) moves to a neighbour
-				if (s.avoidJacks && s.keys > 1 && lane == prevLane && beat - prevBeat < 1.001)
-					lane = lane + 1 < s.keys ? lane + 1 : lane - 1;
-				var used:Array<Int> = [];
-				for (ci in 0...chord.length)
+				// the phrase's shape: rhythm (from its first note) + pitch moves (from its first note) + chord sizes
+				var key = "";
+				if (repeat)
 				{
-					var n = chord[ci];
-					var l = lane;
-					if (ci > 0)
+					var parts:Array<String> = [];
+					for (i in 0...phrase.length)
 					{
-						// other chord notes: the nearest free lanes, lower notes to the left
-						l = -1;
-						for (dist in 1...s.keys)
-						{
-							if (lane - dist >= 0 && used.indexOf(lane - dist) < 0)
-							{
-								l = lane - dist;
-								break;
-							}
-							if (lane + dist < s.keys && used.indexOf(lane + dist) < 0)
-							{
-								l = lane + dist;
-								break;
-							}
-						}
-						if (l < 0)
-							continue;
+						var g = groups[phrase[i]];
+						var b = snapBeat(m.beatOf(g[0].tick), s) - beat0;
+						parts.push(Math.round(b * 48) + "/" + (g[0].pitch - leads[0].pitch) + "/" + Std.int(Math.min(g.length, keepCount)));
 					}
-					used.push(l);
-					var len = m.beatOf(n.endTick - n.tick);
-					out.push({
-						beat: beat,
-						lengthBeats: len >= s.minHold ? len : 0,
-						lane: l,
-						strum: strum,
-						pitch: n.pitch,
-						weight: weightOf(beat),
-						type: velocityType(s, n.velocity)
-					});
+					key = parts.join(",");
 				}
-				prevLane = lane;
-				prevPitch = lead.pitch;
-				prevBeat = beat;
+				var remembered = repeat ? memory.get(key) : null;
+				var lanes:Array<Int> = [];
+				for (i in 0...phrase.length)
+				{
+					var lead = leads[i];
+					var beat = snapBeat(m.beatOf(lead.tick), s);
+					if (remembered != null)
+					{
+						lane = remembered[i];
+						// only the join with what came before may need a fix
+						if (i == 0 && s.avoidJacks && s.keys > 1 && lane == prevLane && beat - prevBeat < 1.001)
+							lane = lane + 1 < s.keys ? lane + 1 : lane - 1;
+					}
+					else
+					{
+						// 4. The lead note's lane
+						switch (s.mode)
+						{
+							case "random":
+								lane = rng.int(0, s.keys - 1);
+								if (s.avoidJacks && s.keys > 1)
+									while (lane == prevLane)
+										lane = rng.int(0, s.keys - 1);
+							case "fixed":
+								lane = whiteIndex(lead.pitch) % s.keys;
+							case "loop":
+								lane = lead.pitch % s.keys;
+							default: // melody shape
+								lane = melodyLane(s.keys, lead.pitch, prevPitch, prevLane, minP, maxP, i == 0);
+						}
+						// 5. No jacks: the same arrow again soon (within a beat) moves to a neighbour
+						if (s.avoidJacks && s.keys > 1 && lane == prevLane && beat - prevBeat < 1.001)
+							lane = lane + 1 < s.keys ? lane + 1 : lane - 1;
+					}
+					lanes.push(lane);
+					emitChord(out, groups[phrase[i]], lane, beat, strum, keepCount, m, s);
+					prevLane = lane;
+					prevPitch = lead.pitch;
+					prevBeat = beat;
+				}
+				if (repeat && remembered == null && phrase.length >= 3)
+					memory.set(key, lanes);
 			}
 		}
 		// 5. A hold never runs into the next note of the same lane
@@ -283,6 +304,86 @@ class MidiImport
 			}
 		}
 		return out;
+	}
+
+	/**
+		Melody shape: inside a phrase the notes are spread over the lanes by how high they are (its lowest note on
+		the left, its highest on the right), and the arrows always move the way the melody moves (up = right,
+		down = left, same note = same arrow). Phrases with only a small range fall back to stepping from the last arrow.
+	**/
+	static function melodyLane(keys:Int, pitch:Int, prevPitch:Int, prevLane:Int, minP:Int, maxP:Int, phraseStart:Bool):Int
+	{
+		if (keys <= 1)
+			return 0;
+		var d = prevPitch < 0 ? 0 : pitch - prevPitch;
+		if (maxP - minP >= 3)
+		{
+			var lane = Math.round((pitch - minP) / (maxP - minP) * (keys - 1));
+			if (prevLane >= 0 && !phraseStart)
+			{
+				if (d > 0 && lane <= prevLane)
+					lane = prevLane + 1 < keys ? prevLane + 1 : prevLane;
+				else if (d < 0 && lane >= prevLane)
+					lane = prevLane - 1 >= 0 ? prevLane - 1 : prevLane;
+				else if (d == 0)
+					lane = prevLane;
+			}
+			return lane;
+		}
+		if (prevPitch < 0 || prevLane < 0)
+			return Std.int((keys - 1) / 2);
+		var step = d == 0 ? 0 : (Math.abs(d) <= 2 ? 1 : (Math.abs(d) <= 7 ? 2 : 3));
+		var lane = prevLane + (d > 0 ? step : -step);
+		// bounce back from the edges so it keeps moving the way the melody does
+		if (lane >= keys)
+			lane = Std.int(Math.max(0, prevLane - 1));
+		if (lane < 0)
+			lane = Std.int(Math.min(keys - 1, prevLane + 1));
+		return lane;
+	}
+
+	/** One group of notes starting together: the lead note on `lane`, the rest on the nearest free lanes. **/
+	static function emitChord(out:Array<ImportedNote>, g:Array<MidiNote>, lane:Int, beat:Float, strum:Int, keepCount:Int, m:MidiFile,
+			s:MidiImportSettings):Void
+	{
+		var chord = g.slice(0, Std.int(Math.min(keepCount, s.keys)));
+		var used:Array<Int> = [];
+		for (ci in 0...chord.length)
+		{
+			var n = chord[ci];
+			var l = lane;
+			if (ci > 0)
+			{
+				// other chord notes: the nearest free lanes, lower notes to the left
+				l = -1;
+				for (dist in 1...s.keys)
+				{
+					if (lane - dist >= 0 && used.indexOf(lane - dist) < 0)
+					{
+						l = lane - dist;
+						break;
+					}
+					if (lane + dist < s.keys && used.indexOf(lane + dist) < 0)
+					{
+						l = lane + dist;
+						break;
+					}
+				}
+				if (l < 0)
+					continue;
+			}
+			used.push(l);
+			var len = m.beatOf(n.endTick - n.tick);
+			out.push({
+				beat: beat,
+				lengthBeats: len >= s.minHold ? len : 0,
+				lane: l,
+				strum: strum,
+				pitch: n.pitch,
+				weight: weightOf(beat),
+				type: velocityType(s, n.velocity)
+			});
+		}
 	}
 
 	static function snapBeat(beat:Float, s:MidiImportSettings):Float
@@ -316,31 +417,69 @@ class MidiImport
 	}
 
 	/**
-		An easier version: keep `keep` (0-1) of each side's notes, the strong-beat ones first, never two notes
-		closer than `minGap` beats; holds shorter than `minHold` beats become taps.
+		An easier version: keep `keep` (0-1) of each side's notes, never two closer than `minGap` beats; holds shorter
+		than `minHold` beats become taps and at most `maxChord` notes are kept at once. Which notes stay: strong
+		beats first, then the notes that give the melody its shape (the first note after a rest, its highest and
+		lowest points and where it turns round), then held notes.
 	**/
-	public static function thin(notes:Array<ImportedNote>, keep:Float, minGap:Float, minHold:Float):Array<ImportedNote>
+	public static function thin(notes:Array<ImportedNote>, keep:Float, minGap:Float, minHold:Float, maxChord:Int = 99):Array<ImportedNote>
 	{
 		var out:Array<ImportedNote> = [];
 		for (strum in 0...2)
 		{
 			var side = [for (n in notes) if (n.strum == strum) n];
+			side.sort(function(a, b) return a.beat < b.beat ? -1 : (a.beat > b.beat ? 1 : b.pitch - a.pitch));
+			// how much each note matters (same order as `side`)
+			var score:Array<Float> = [for (n in side) n.weight + (n.lengthBeats > 0 ? 0.5 : 0)];
+			// the lead (highest) note of each moment, in time order (indexes into `side`)
+			var leads:Array<Int> = [];
+			for (i in 0...side.length)
+				if (leads.length == 0 || Math.abs(side[leads[leads.length - 1]].beat - side[i].beat) > 0.001)
+					leads.push(i);
+			for (li in 0...leads.length)
+			{
+				var n = side[leads[li]];
+				var prev = li > 0 ? side[leads[li - 1]] : null;
+				var next = li + 1 < leads.length ? side[leads[li + 1]] : null;
+				if (prev == null || n.beat - (prev.beat + Math.max(prev.lengthBeats, 0.25)) >= 0.75)
+					score[leads[li]] += 1.5; // first note after a rest
+				if (prev != null && next != null)
+				{
+					var up = n.pitch - prev.pitch, down = next.pitch - n.pitch;
+					if ((up > 0 && down < 0) || (up < 0 && down > 0))
+						score[leads[li]] += 1; // the melody turns round here (a peak or a dip)
+				}
+			}
 			var target = Std.int(Math.ceil(side.length * keep));
-			var ranked = side.copy();
-			ranked.sort(function(a, b) return a.weight != b.weight ? (a.weight > b.weight ? -1 : 1) : (a.beat < b.beat ? -1 : 1));
+			var order = [for (i in 0...side.length) i];
+			order.sort(function(a, b)
+			{
+				if (score[a] != score[b])
+					return score[a] > score[b] ? -1 : 1;
+				// ties: earlier first
+				if (side[a].beat != side[b].beat)
+					return side[a].beat < side[b].beat ? -1 : 1;
+				return side[b].pitch - side[a].pitch;
+			});
+			var ranked = [for (i in order) side[i]];
 			var chosen:Array<ImportedNote> = [];
 			for (n in ranked)
 			{
 				if (chosen.length >= target)
 					break;
 				var close = false;
+				var together = 0;
 				for (c in chosen)
-					if (Math.abs(c.beat - n.beat) < minGap - 0.001 && c.beat != n.beat)
+				{
+					if (c.beat == n.beat)
+						together++;
+					else if (Math.abs(c.beat - n.beat) < minGap - 0.001)
 					{
 						close = true;
 						break;
 					}
-				if (!close)
+				}
+				if (!close && together < maxChord)
 					chosen.push(n);
 			}
 			for (n in chosen)

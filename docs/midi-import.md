@@ -18,8 +18,12 @@ biggest empty space between your two melodies and puts the split there.
 Tip: put the opponent's notes high in the piano roll and Boyfriend's low, with a gap between them.
 
 ### Arrows
-- **Melody shape** (default): notes going up move the arrows right, notes going down move them left.
+- **Melody shape** (default): each phrase (the notes between two rests) is spread over the lanes by pitch, its
+  lowest note on the left and its highest on the right, and the arrows always move the way the melody moves:
+  up = right, down = left, the same note = the same arrow.
   **Avoid jacks** (on by default) stops the same arrow being hit twice in a row. Untick it to allow jacks.
+  **Repeat phrases** (on by default, Melody shape and Random): a melody that comes back (a second chorus, a
+  repeated hook, even moved up or down) gets the same arrows as the first time, like a human charter would.
 - **Random**: random arrows, never the same one twice in a row. **Reshuffle** gives a new random layout.
 - **Fixed keys**: each pitch always gives the same arrow (C = left, D = down… looping).
 - **Pitch loop**: the pitch picks the arrow, going round the lanes.
@@ -39,8 +43,10 @@ grid, 50 = halfway.
 - **Sides**: both, opponent only or player only.
 - **Sections**: from / to, so you can import just one part.
 - **Camera triggers**: adds Character Camera triggers that follow whoever is singing.
-- **Also make Normal / Easy**: also writes thinner charts for the other difficulties (Normal keeps about 70% of
-  the notes, Easy about 45%, with no holds shorter than a beat). They are saved as their own difficulty files.
+- **Also make Normal / Easy**: also writes thinner charts for the other difficulties. Normal keeps about 70% of
+  the notes with at most 2 at once; Easy about 45%, one note at a time and no holds shorter than a beat. The
+  notes that stay are the ones on strong beats, the first note after a rest, the melody's high and low points
+  and held notes, so the easier charts keep the song's shape. They are saved as their own difficulty files.
 - **Preset** / **Save preset…**: saves all the importer's settings under a name for next time.
 
 ### Preview, stats and warnings

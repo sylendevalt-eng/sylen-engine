@@ -4005,7 +4005,7 @@ class ChartEditorState extends MusicBeatState
 		for (d in targets)
 		{
 			var keep = d == "normal" ? 0.7 : 0.45;
-			var list = MidiImport.thin(r.notes, keep, d == "normal" ? 0.25 : 0.5, d == "normal" ? r.settings.minHold : 1);
+			var list = MidiImport.thin(r.notes, keep, d == "normal" ? 0.25 : 0.5, d == "normal" ? r.settings.minHold : 1, d == "normal" ? 2 : 1);
 			var c = s.charts.get(d);
 			if (c == null || r.into == "fresh")
 			{
